@@ -17,7 +17,7 @@ const TEMPLATE =
   '<h2>Your OXRO sign-in code</h2>' +
   '<p>Use this 6-digit code to sign in to OXRO:</p>' +
   '<p style="font-size:28px;letter-spacing:6px;font-weight:700">{{ .Token }}</p>' +
-  '<p>This code expires in 1 hour. If you did not request it, you can ignore this email.</p>';
+  '<p>This code expires in 10 minutes. If you did not request it, you can ignore this email.</p>';
 
 function projectRef() {
   try {
@@ -98,7 +98,7 @@ async function main() {
     external_email_enabled: true,
     mailer_autoconfirm: false,
     mailer_otp_length: 6,
-    mailer_otp_exp: 3600,
+    mailer_otp_exp: 600,
     smtp_host: SMTP_HOST,
     smtp_port: SMTP_PORT,
     smtp_user: SMTP_USER,
@@ -121,7 +121,7 @@ async function main() {
   console.log(`  magic_link template  includes {{ .Token }} (6-digit code)`);
   console.log(`  confirmation template includes {{ .Token }} (6-digit code)`);
   console.log(`  mailer_otp_length    6`);
-  console.log(`  mailer_otp_exp       3600`);
+  console.log(`  mailer_otp_exp       600`);
 
   if (!APPLY) {
     console.log('\nDry run only. Re-run with --apply to patch the project.');
