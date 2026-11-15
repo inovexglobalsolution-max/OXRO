@@ -102,6 +102,7 @@ class _HomeScreenState extends State<HomeScreen>
   bool _switching = false;
   bool _scrolled = false;
   bool _showWelcome = false;
+  late final List<Widget> _tabChildren;
 
   @override
   void initState() {
@@ -123,8 +124,41 @@ class _HomeScreenState extends State<HomeScreen>
     )..forward();
     _tabFade = AnimationController(
       vsync: this,
-      duration: const Duration(milliseconds: 150),
+      duration: const Duration(milliseconds: 220),
     )..value = 1.0;
+    _tabChildren = [
+      _homeTab(),
+      CategoriesScreen(
+        onBack: () => _switchTab(0),
+        onOpen: (c) {
+          pushScreen(context, SubCategoryScreen(category: c));
+        },
+      ),
+      BagScreen(onShopNow: () => _switchTab(0), onOrders: () => _switchTab(3)),
+      OrdersScreen(onShopNow: () => _switchTab(0), onBag: () => _switchTab(2)),
+      ProfileScreen(
+        onBack: _backToHome,
+        onOrders: () => _switchTab(3),
+        onWishlist: () => pushScreen(
+          context,
+          WishlistScreen(onDiscover: () => _switchTab(0)),
+        ),
+        onNotifications: () => pushScreen(
+          context,
+          NotificationsScreen(
+            onOrders: () => _switchTab(3),
+            onOffer: () => _switchTab(0),
+          ),
+        ),
+        onAddresses: () =>
+            pushScreen(context, const AddressSelectionScreen(manageMode: true)),
+        onHelp: () =>
+            pushScreen(context, HelpScreen(onOrders: () => _switchTab(3))),
+        onSettings: () => pushScreen(context, const SettingsScreen()),
+        onWallet: () => pushScreen(context, const WalletScreen()),
+        onEdit: () => pushScreen(context, const EditProfileScreen()),
+      ),
+    ];
     _ambient = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 6000),
@@ -255,17 +289,23 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   int get _navIndex => switch (_tab) {
-    2 => 1,
+    2 => 2,
     _ => 0,
   };
 
   void _onNavTap(int i) {
     switch (i) {
       case 1:
-        _switchTab(2);
+        pushScreen(context, WishlistScreen(onDiscover: () => _switchTab(0)));
         return;
       case 2:
+        _switchTab(2);
+        return;
+      case 3:
         pushScreen(context, const DineoutScreen());
+        return;
+      case 4:
+        pushScreen(context, HelpScreen(onOrders: () => _switchTab(3)));
         return;
       default:
         _switchTab(0);
@@ -556,70 +596,21 @@ class _HomeScreenState extends State<HomeScreen>
         bottom: false,
         child: NotificationListener<ScrollNotification>(
           onNotification: handleNavScroll,
-          child: FadeTransition(
-            opacity: _tabFade,
+          child: AnimatedBuilder(
+            animation: _tabFade,
+            builder: (context, child) {
+              final t = Curves.easeOutCubic.transform(_tabFade.value);
+              return Transform.translate(
+                offset: Offset(26 * (1 - t), 0),
+                child: Opacity(opacity: t, child: child),
+              );
+            },
             child: Stack(
               children: [
-                IndexedStack(
-                  index: _tab,
-                  children: [
-                    _homeTab(),
-                    CategoriesScreen(
-                      onBack: () => _switchTab(0),
-                      onOpen: (c) {
-                        pushScreen(context, SubCategoryScreen(category: c));
-                      },
-                    ),
-                    BagScreen(
-                      onShopNow: () => _switchTab(0),
-                      onOrders: () => _switchTab(3),
-                    ),
-                    OrdersScreen(
-                      onShopNow: () => _switchTab(0),
-                      onBag: () => _switchTab(2),
-                    ),
-                    ProfileScreen(
-                      onBack: _backToHome,
-                      onOrders: () => _switchTab(3),
-                      onWishlist: () => pushScreen(
-                        context,
-                        WishlistScreen(onDiscover: () => _switchTab(0)),
-                      ),
-                      onNotifications: () => pushScreen(
-                        context,
-                        NotificationsScreen(
-                          onOrders: () => _switchTab(3),
-                          onOffer: () => _switchTab(0),
-                        ),
-                      ),
-                      onAddresses: () => pushScreen(
-                        context,
-                        const AddressSelectionScreen(manageMode: true),
-                      ),
-                      onHelp: () => pushScreen(
-                        context,
-                        HelpScreen(onOrders: () => _switchTab(3)),
-                      ),
-                      onSettings: () =>
-                          pushScreen(context, const SettingsScreen()),
-                      onWallet: () => pushScreen(context, const WalletScreen()),
-                      onEdit: () =>
-                          pushScreen(context, const EditProfileScreen()),
-                    ),
-                  ],
-                ),
+                IndexedStack(index: _tab, children: _tabChildren),
                 // Floating cart bar on every tab except Bag itself
                 // (Bag already shows totals). Slides up when non-empty.
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: _CartBar(
-                    visible: _tab != 2,
-                    onTap: () => _switchTab(2),
-                  ),
-                ),
-                // Premium welcome popup — once on first Home entry.
+                 // Premium welcome popup — once on first Home entry.
                 if (_showWelcome)
                   Positioned.fill(
                     child: WelcomePopup(

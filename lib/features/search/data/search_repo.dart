@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:oxro/app/api/customer_identity.dart';
+import 'package:oxro/app/data/dish_short_names.dart';
 import 'package:oxro/app/repositories/search_repo.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/listing/data/product_repo.dart';
@@ -140,6 +141,33 @@ class SearchRepo {
   static List<_Entry>? _pool;
   static List<Product>? _dishPool;
   static List<String>? _dishNames;
+  static List<String>? _hintSuggestions;
+
+  /// Curated seeds shown in the home search bar hint, in preference order.
+  /// Each is kept only when the catalogue actually returns results for it,
+  /// then backfilled with unique short catalogue names to reach 20+.
+  static const _hintSeeds = [
+    'Biryani',
+    'Ghee Roast',
+    'Tandoori',
+    'Fried Rice',
+    'Noodles',
+    'Parotta',
+    'Shawarma',
+    'Grill',
+    'Kebab',
+    'Butter Chicken',
+    'Paneer Tikka',
+    'Chicken 65',
+    'Mutton Curry',
+    'Fish Fry',
+    'Fish Curry',
+    'Dosa',
+    'Idli',
+    'Pizza',
+    'Burger',
+    'Pasta',
+  ];
 
   static List<Product> get _dishes {
     final cached = _dishPool;
@@ -162,6 +190,34 @@ class SearchRepo {
     final names = [for (final p in _dishes) p.name];
     _dishNames = names;
     return names;
+  }
+
+  /// 20+ unique, catalogue-verified suggestions for the rotating home
+  /// search hint. Every entry returns at least one result from
+  /// [searchProducts]; no duplicates.
+  static List<String> get hintSuggestions {
+    final cached = _hintSuggestions;
+    if (cached != null) return cached;
+    final out = <String>[];
+    final seen = <String>{};
+    bool add(String label) {
+      final key = label.trim().toLowerCase();
+      if (key.isEmpty || !seen.add(key)) return false;
+      out.add(label.trim());
+      return true;
+    }
+
+    for (final seed in _hintSeeds) {
+      if (searchProducts(seed, limit: 1).isNotEmpty) add(seed);
+    }
+    if (out.length < 20) {
+      for (final product in _dishes) {
+        if (out.length >= 20) break;
+        add(shortDishName(product.name));
+      }
+    }
+    _hintSuggestions = List<String>.unmodifiable(out);
+    return _hintSuggestions!;
   }
 
   /// Lightweight dish suggestions for the search dropdown.

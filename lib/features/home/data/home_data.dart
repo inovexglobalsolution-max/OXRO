@@ -186,6 +186,15 @@ class Product {
 
 final homeBanners = [
   HomeBanner(
+    title: 'FREE DELIVERY',
+    sub: '',
+    cta: '',
+    colors: [const Color(0xFF90CAF9), const Color(0xFFFFB74D)],
+    icon: Icons.workspace_premium_rounded,
+    imageUrl: FoodMedia.heroThali,
+    style: BannerStyle.premium,
+  ),
+  HomeBanner(
     title: 'ITEMS AT 50% OFF',
     sub: 'On your favourites this week',
     cta: 'Order now',
@@ -195,16 +204,6 @@ final homeBanners = [
     videoUrl: 'assets/videos/food_banners/banner_samosa.mp4',
     tag: '50% OFF',
     style: BannerStyle.sale,
-  ),
-  HomeBanner(
-    title: 'FREE DELIVERY',
-    sub: 'above ₹199',
-    cta: 'Join PREMIUM for 3 months at ₹1',
-    colors: [const Color(0xFFFFF7EC), const Color(0xFF4A0E24)],
-    icon: Icons.workspace_premium_rounded,
-    imageUrl: FoodMedia.heroThali,
-    videoUrl: 'assets/videos/food_banners/banner_south_meals.mp4',
-    style: BannerStyle.premium,
   ),
   HomeBanner(
     title: 'Biryani Fest',
@@ -243,7 +242,7 @@ final homeBanners = [
     colors: [const Color(0xFFE91E63), const Color(0xFF9C27B0)],
     icon: Icons.icecream_outlined,
     imageUrl: FoodMedia.heroDessert,
-    videoUrl: 'assets/videos/food_banners/banner_chai.mp4',
+    videoUrl: 'assets/videos/icecream.mp4',
     tag: '40% OFF',
   ),
   HomeBanner(
@@ -263,7 +262,7 @@ final homeBanners = [
     colors: [const Color(0xFFD97706), const Color(0xFF78350F)],
     icon: Icons.coffee_outlined,
     imageUrl: FoodMedia.coffee,
-    videoUrl: null,
+    videoUrl: 'assets/videos/corn_dog.mp4',
     tag: 'FROM ₹149',
   ),
   HomeBanner(

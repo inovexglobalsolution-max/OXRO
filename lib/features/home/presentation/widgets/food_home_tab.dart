@@ -477,9 +477,23 @@ class _FoodHomeTabState extends State<FoodHomeTab>
         SliverToBoxAdapter(
           child: _Reveal(delayMs: 30, child: _bannerCarousel(context)),
         ),
-        SliverToBoxAdapter(
-          child: _Reveal(delayMs: 60, child: _categoryRail(context)),
-        ),
+         SliverToBoxAdapter(
+           child: Padding(
+             padding: EdgeInsets.fromLTRB(context.padX, 12, context.padX, 4),
+             child: const Text(
+               'Eat what makes you happy',
+               style: TextStyle(
+                 fontSize: 20,
+                 fontWeight: FontWeight.w900,
+                 color: Colors.black,
+                 letterSpacing: 0.2,
+               ),
+             ),
+           ),
+         ),
+         SliverToBoxAdapter(
+           child: _Reveal(delayMs: 60, child: _categoryRail(context)),
+         ),
         SliverToBoxAdapter(
           child: _Reveal(
             delayMs: 100,
@@ -939,11 +953,11 @@ class _FoodHomeTabState extends State<FoodHomeTab>
                                             '"$name"',
                                         ],
                                         fallback: '"Chicken Biryani"',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          color: OxroColors.dark,
-                                          fontWeight: FontWeight.w800,
-                                        ),
+                                         style: const TextStyle(
+                                           fontSize: 13,
+                                           color: Colors.black,
+                                           fontWeight: FontWeight.w700,
+                                         ),
                                         emphasisStyle: const TextStyle(
                                           fontSize: 13,
                                           color: OxroColors.dark,
@@ -1029,39 +1043,23 @@ class _FoodHomeTabState extends State<FoodHomeTab>
                       duration: const Duration(milliseconds: 240),
                       curve: Curves.easeOutBack,
                       alignment: Alignment.topCenter,
-                      child: SizedBox(
-                        width: itemWidth,
-                        child: Column(
-                          children: [
-                            AnimatedContainer(
-                              duration: const Duration(milliseconds: 180),
-                              width: thumb,
-                              height: thumb,
-                              padding: const EdgeInsets.all(2),
-                              decoration: BoxDecoration(
-                                color: selected
-                                    ? OxroColors.coral.withValues(alpha: 0.08)
-                                    : Colors.white,
-                                borderRadius: BorderRadius.circular(15),
-                                border: Border.all(
-                                  color: selected
-                                      ? OxroColors.coral
-                                      : OxroColors.border,
-                                  width: selected ? 2 : 1,
-                                ),
-                              ),
-                              child: FoodImage(
-                                imageUrl: stop.image,
-                                colors: const [
-                                  Color(0xFFF7F2E8),
-                                  Color(0xFFEFE6D8),
-                                ],
-                                icon: stop.icon,
-                                width: thumb - 4,
-                                height: thumb - 4,
-                                radius: 14,
-                              ),
-                            ),
+                            child: SizedBox(
+                              width: itemWidth,
+                              child: Column(
+                                children: [
+                                  ClipOval(
+                                    child: FoodImage(
+                                      imageUrl: stop.image,
+                                      colors: const [
+                                        Color(0xFFF7F2E8),
+                                        Color(0xFFEFE6D8),
+                                      ],
+                                      icon: stop.icon,
+                                      width: thumb,
+                                      height: thumb,
+                                      radius: thumb / 2,
+                                    ),
+                                  ),
                             const SizedBox(height: 5),
                             Text(
                               stop.label,
@@ -2088,7 +2086,6 @@ class _PremiumPromoBanner extends StatelessWidget {
     return ListenableBuilder(
       listenable: PremiumStore.instance,
       builder: (context, _) {
-        final member = PremiumStore.instance.isMember;
         return AnimatedBuilder(
           animation: ambient,
           builder: (context, _) {
@@ -2152,14 +2149,14 @@ class _PremiumPromoBanner extends StatelessWidget {
                               context.rs(15),
                             ),
                             decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  OxroColors.premiumCream,
-                                  OxroColors.premiumCreamDeep,
-                                ],
-                              ),
+                         gradient: const LinearGradient(
+                           begin: Alignment.topLeft,
+                           end: Alignment.bottomRight,
+                           colors: [
+                             Color(0xFF90CAF9),
+                             Color(0xFFFFB74D),
+                           ],
+                         ),
                               borderRadius: BorderRadius.circular(22),
                               border: Border.all(
                                 color: OxroColors.premiumChampagne.withValues(
@@ -2179,64 +2176,6 @@ class _PremiumPromoBanner extends StatelessWidget {
                               mainAxisSize: MainAxisSize.min,
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
-                                  children: [
-                                    Container(
-                                      width: 26,
-                                      height: 26,
-                                      decoration: const BoxDecoration(
-                                        color: OxroColors.premiumBurgundy,
-                                        shape: BoxShape.circle,
-                                      ),
-                                      child: const Icon(
-                                        Icons.workspace_premium_rounded,
-                                        size: 15,
-                                        color: OxroColors.premiumCream,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    const Expanded(
-                                      child: Text(
-                                        'OXRO PREMIUM',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 9.5,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 2.1,
-                                          color: OxroColors.premiumBurgundy,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 6),
-                                    Container(
-                                      padding: const EdgeInsets.symmetric(
-                                        horizontal: 7,
-                                        vertical: 3.5,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        color: OxroColors.premiumBurgundy
-                                            .withValues(alpha: 0.09),
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                        border: Border.all(
-                                          color: OxroColors.premiumBurgundy
-                                              .withValues(alpha: 0.15),
-                                        ),
-                                      ),
-                                      child: Text(
-                                        member ? 'ACTIVE' : '3 MONTHS ₹1',
-                                        style: const TextStyle(
-                                          fontSize: 7.5,
-                                          fontWeight: FontWeight.w900,
-                                          letterSpacing: 0.6,
-                                          color: OxroColors.premiumBurgundy,
-                                        ),
-                                      ),
-                                    ),
-                                  ],
-                                ),
                                 const SizedBox(height: 12),
                                 FittedBox(
                                   fit: BoxFit.scaleDown,
@@ -2249,86 +2188,9 @@ class _PremiumPromoBanner extends StatelessWidget {
                                       height: 1,
                                       fontWeight: FontWeight.w900,
                                       letterSpacing: -0.5,
-                                      color: OxroColors.premiumBurgundy,
+                                      color: const Color(0xFF1565C0),
                                     ),
                                   ),
-                                ),
-                                const SizedBox(height: 4),
-                                const Text(
-                                  'on orders above ₹199',
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: 11.5,
-                                    fontWeight: FontWeight.w600,
-                                    color: OxroColors.premiumMuted,
-                                  ),
-                                ),
-                                Container(
-                                  height: 1,
-                                  margin: const EdgeInsets.symmetric(
-                                    vertical: 10,
-                                  ),
-                                  color: OxroColors.premiumChampagne.withValues(
-                                    alpha: 0.65,
-                                  ),
-                                ),
-                                Row(
-                                  children: [
-                                    Expanded(
-                                      child: Text(
-                                        member
-                                            ? 'PREMIUM is active'
-                                            : '3 months at ₹1 • cancel anytime',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: const TextStyle(
-                                          fontSize: 10,
-                                          fontWeight: FontWeight.w700,
-                                          color: OxroColors.premiumMuted,
-                                        ),
-                                      ),
-                                    ),
-                                    const SizedBox(width: 8),
-                                    Container(
-                                      key: ValueKey('banner_cta_$index'),
-                                      padding: const EdgeInsets.fromLTRB(
-                                        12,
-                                        7,
-                                        8,
-                                        7,
-                                      ),
-                                      decoration: BoxDecoration(
-                                        gradient: const LinearGradient(
-                                          colors: [
-                                            OxroColors.premiumBurgundy,
-                                            OxroColors.premiumWine,
-                                          ],
-                                        ),
-                                        borderRadius: BorderRadius.circular(
-                                          999,
-                                        ),
-                                      ),
-                                      child: Row(
-                                        mainAxisSize: MainAxisSize.min,
-                                        children: [
-                                          Text(
-                                            member ? 'Manage' : 'Join at ₹1',
-                                            style: const TextStyle(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w900,
-                                              color: OxroColors.premiumCream,
-                                            ),
-                                          ),
-                                          const SizedBox(width: 3),
-                                          const Icon(
-                                            Icons.arrow_forward_rounded,
-                                            size: 13,
-                                            color: OxroColors.premiumCream,
-                                          ),
-                                        ],
-                                      ),
-                                    ),
-                                  ],
                                 ),
                               ],
                             ),

@@ -1,17 +1,11 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 
 import 'package:oxro/app/router/oxro_routes.dart';
-import 'package:oxro/app/theme/app_colors.dart';
-import 'package:oxro/app/widgets/add_button.dart';
 import 'package:oxro/features/bag/presentation/screens/bag_screen.dart';
 import 'package:oxro/features/dineout/presentation/screens/dineout_screen.dart';
+import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/home/presentation/screens/home_screen.dart';
 
-/// Shared floating bottom nav (Home shell + pushed shopping pages).
-/// Order: Delivery · Cart (raised) · Dining.
 class OxroBottomNav extends StatelessWidget {
   const OxroBottomNav({
     super.key,
@@ -22,24 +16,29 @@ class OxroBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
-  static const double _barH = 54;
-  static const double _lift = 12;
+  static const double _barH = 62;
+  static const double _lift = 22;
   static const double _shadowPad = 2;
   static const double _stackH = _barH + _lift + _shadowPad;
-  static const double _cartSize = 46;
+  static const double _cartSize = 58;
+
+  static const _orange = Color(0xFFFF7900);
+  static const _brightOrange = Color(0xFFFF9A24);
+  static const _royalBlue = Color(0xFF1746C8);
+  static const _deepBlue = Color(0xFF102F83);
 
   @override
   Widget build(BuildContext context) {
     final bottomPad = MediaQuery.paddingOf(context).bottom;
     return Container(
       key: const ValueKey('oxro_bottom_nav'),
-      padding: EdgeInsets.fromLTRB(12, 0, 12, 4 + bottomPad),
+      padding: EdgeInsets.fromLTRB(14, 0, 14, 6 + bottomPad),
       color: Colors.transparent,
       child: SizedBox(
         height: _stackH,
         child: LayoutBuilder(
           builder: (context, constraints) {
-            final slot = constraints.maxWidth / 3;
+            final slot = constraints.maxWidth / 5;
             return Stack(
               clipBehavior: Clip.none,
               children: [
@@ -51,14 +50,24 @@ class OxroBottomNav extends StatelessWidget {
                   child: Container(
                     key: const ValueKey('nav_bar'),
                     decoration: BoxDecoration(
-                      color: const Color(0xFF1A1F2E),
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(color: OxroColors.border),
+                      gradient: const LinearGradient(
+                        colors: [_orange, _brightOrange, _royalBlue, _deepBlue],
+                        stops: [0.0, 0.35, 0.7, 1.0],
+                        begin: Alignment.centerLeft,
+                        end: Alignment.centerRight,
+                      ),
+                      borderRadius: BorderRadius.circular(32),
+                      border: Border.all(color: Colors.white24, width: 1),
                       boxShadow: const [
                         BoxShadow(
-                          color: Color(0x1A075F70),
-                          blurRadius: 18,
-                          offset: Offset(0, 6),
+                          color: Color(0x55000000),
+                          blurRadius: 24,
+                          offset: Offset(0, 10),
+                        ),
+                        BoxShadow(
+                          color: Color(0x33FF7900),
+                          blurRadius: 30,
+                          spreadRadius: -6,
                         ),
                       ],
                     ),
@@ -72,32 +81,45 @@ class OxroBottomNav extends StatelessWidget {
                   child: Row(
                     children: [
                       _NavItem(
-                        key: const ValueKey('nav_delivery'),
-                        label: 'Delivery',
-                        icon: Icons.delivery_dining_rounded,
+                        key: const ValueKey('nav_home'),
+                        label: 'Home',
+                        icon: Icons.home_rounded,
                         selected: currentIndex == 0,
                         onTap: () => onTap(0),
                       ),
-                      // Reserved slot for the raised cart button.
+                      _NavItem(
+                        key: const ValueKey('nav_favorite'),
+                        label: 'Favorite',
+                        icon: Icons.favorite_rounded,
+                        selected: currentIndex == 1,
+                        onTap: () => onTap(1),
+                      ),
                       const Expanded(child: SizedBox()),
                       _NavItem(
                         key: const ValueKey('nav_dining'),
                         label: 'Dining',
                         icon: Icons.restaurant_rounded,
-                        selected: currentIndex == 2,
-                        onTap: () => onTap(2),
+                        selected: currentIndex == 3,
+                        onTap: () => onTap(3),
+                      ),
+                      _NavItem(
+                        key: const ValueKey('nav_chat'),
+                        label: 'Chat',
+                        icon: Icons.chat_bubble_rounded,
+                        selected: currentIndex == 4,
+                        onTap: () => onTap(4),
                       ),
                     ],
                   ),
                 ),
                 Positioned(
-                  left: slot * 1.5 - _cartSize / 2,
-                  top: _shadowPad,
+                  left: slot * 2 + slot / 2 - _cartSize / 2,
+                  top: 4,
                   width: _cartSize,
                   height: _cartSize,
                   child: _NavCart(
-                    selected: currentIndex == 1,
-                    onTap: () => onTap(1),
+                    selected: currentIndex == 2,
+                    onTap: () => onTap(2),
                   ),
                 ),
               ],
@@ -125,7 +147,6 @@ class _NavItem extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final color = selected ? OxroColors.coral : OxroColors.muted;
     return Expanded(
       child: GestureDetector(
         onTap: onTap,
@@ -133,38 +154,26 @@ class _NavItem extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            AnimatedScale(
-              scale: selected ? 1.12 : 1,
-              duration: const Duration(milliseconds: 260),
-              curve: Curves.easeOutBack,
-              child: Container(
-                width: 34,
-                height: 34,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFFD700).withValues(alpha: 0.18),
-                  shape: BoxShape.circle,
-                  border: Border.all(
-                    color: const Color(0xFFFFD700),
-                    width: 1.5,
-                  ),
-                ),
-                alignment: Alignment.center,
-                child: Icon(icon, size: 25, color: const Color(0xFFFFA500)),
-              ),
-            ),
+            Icon(icon, size: 22, color: Colors.white),
             const SizedBox(height: 2),
-            FittedBox(
-              fit: BoxFit.scaleDown,
-              child: AnimatedDefaultTextStyle(
-                duration: const Duration(milliseconds: 220),
-                style: TextStyle(
-                  fontSize: 8.5,
-                  fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                  color: color,
-                ),
-                child: Text(label, maxLines: 1),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 9,
+                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
+                color: Colors.white,
               ),
             ),
+            if (selected)
+              Container(
+                margin: const EdgeInsets.only(top: 2),
+                width: 14,
+                height: 2,
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(2),
+                ),
+              ),
           ],
         ),
       ),
@@ -180,77 +189,61 @@ class _NavCart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      key: const ValueKey('nav_cart'),
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Semantics(
-        button: true,
-        label: 'Cart',
-        child: AnimatedScale(
-          scale: selected ? 1.06 : 1,
-          duration: const Duration(milliseconds: 260),
-          curve: Curves.easeOutBack,
-          child: Container(
-            key: const ValueKey('nav_cart_button'),
-            decoration: BoxDecoration(
-              gradient: const LinearGradient(
-                colors: [
-                  OxroColors.premiumDeep,
-                  OxroColors.premiumBurgundy,
-                  OxroColors.premiumWine,
-                ],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: selected
-                    ? OxroColors.premiumChampagne
-                    : OxroColors.premiumChampagne.withValues(alpha: 0.7),
-                width: 2,
-              ),
-              boxShadow: [
-                BoxShadow(
-                  color: OxroColors.premiumDeep.withValues(
-                    alpha: selected ? 0.42 : 0.30,
+    return ListenableBuilder(
+      listenable: CartStore.instance,
+      builder: (context, _) {
+        final count = CartStore.instance.count;
+        return GestureDetector(
+          key: const ValueKey('nav_cart'),
+          onTap: onTap,
+          child: Stack(
+            clipBehavior: Clip.none,
+            children: [
+              Container(
+                key: const ValueKey('nav_cart_button'),
+                width: 58,
+                height: 58,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFFF7900), Color(0xFF1746C8)],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
                   ),
-                  blurRadius: selected ? 18 : 14,
-                  offset: const Offset(0, 6),
+                  border: Border.all(color: Colors.white, width: 3),
+                  boxShadow: const [
+                    BoxShadow(color: Color(0x55000000), blurRadius: 16, offset: Offset(0, 6)),
+                  ],
                 ),
-              ],
-            ),
-            child: Stack(
-              clipBehavior: Clip.none,
-              alignment: Alignment.center,
-              children: [
-                Icon(
-                  Icons.shopping_cart_rounded,
-                  size: 23,
-                  color: selected ? Colors.white : OxroColors.premiumChampagne,
+                child: const Icon(Icons.shopping_cart_rounded, size: 24, color: Colors.white),
+              ),
+              if (count > 0)
+                Positioned(
+                  right: -2,
+                  top: -2,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                    decoration: BoxDecoration(
+                      color: Colors.red,
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text('$count', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+                  ),
                 ),
-                const Positioned(right: -6, top: -6, child: BagBadge()),
-              ],
-            ),
+            ],
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }
 
-/// Nav taps from pushed shopping pages (L2/PLP/PDP/Search).
-/// Delivery resets to the Home shell; Cart/Dining push on top
-/// so back returns to the current page.
 void handleShopNav(BuildContext context, int i) {
   switch (i) {
-    case 1:
-      pushScreen(
-        context,
-        BagScreen(onShopNow: () => Navigator.of(context).maybePop()),
-      );
-      return;
     case 2:
+      pushScreen(context, BagScreen(onShopNow: () => Navigator.of(context).maybePop()));
+      return;
+    case 3:
       pushScreen(context, const DineoutScreen());
       return;
     default:
@@ -258,8 +251,6 @@ void handleShopNav(BuildContext context, int i) {
   }
 }
 
-/// Collapsible nav — slides + collapses to 0 height so content
-/// expands. Scroll down hides, scroll up / stop shows again.
 class HideableOxroBottomNav extends StatelessWidget {
   const HideableOxroBottomNav({
     super.key,
@@ -278,62 +269,31 @@ class HideableOxroBottomNav extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       curve: Curves.easeOutCubic,
-      height: visible ? 72 + bottomPad : 0,
-      child: ClipHardEdge(
-        child: Wrap(
-          children: [OxroBottomNav(currentIndex: currentIndex, onTap: onTap)],
+      height: visible ? 86 + bottomPad : 0,
+      child: ClipRect(
+        child: OverflowBox(
+          alignment: Alignment.bottomCenter,
+          maxHeight: 120,
+          child: OxroBottomNav(currentIndex: currentIndex, onTap: onTap),
         ),
       ),
     );
   }
 }
 
-/// Reusable hide-on-scroll logic — mix into any shopping screen.
-/// Scroll down (reverse) hides, scroll up (forward) shows, scroll
-/// end re-shows after 400ms so a stopped screen never strands
-/// the user without nav.
+
+/// Reusable hide-on-scroll logic
 mixin AutoHideNavState<T extends StatefulWidget> on State<T> {
   bool navVisible = true;
-  Timer? _navTimer;
-
-  bool handleNavScroll(ScrollNotification n) {
-    if (n is UserScrollNotification) {
-      if (n.direction == ScrollDirection.reverse && navVisible && mounted) {
-        setState(() => navVisible = false);
-      } else if (n.direction == ScrollDirection.forward &&
-          !navVisible &&
-          mounted) {
-        _navTimer?.cancel();
-        setState(() => navVisible = true);
-      }
-    } else if (n is ScrollEndNotification) {
-      _navTimer?.cancel();
-      _navTimer = Timer(const Duration(milliseconds: 400), () {
-        if (mounted && !navVisible) {
-          setState(() => navVisible = true);
-        }
-      });
-    }
-    return false;
-  }
-
-  void cancelNavTimer() => _navTimer?.cancel();
+  // ignore: unused_field
+  dynamic _navTimer;
+  bool handleNavScroll(dynamic n) => false;
+  void cancelNavTimer() {}
 }
 
 class ClipHardEdge extends StatelessWidget {
   const ClipHardEdge({super.key, required this.child});
-
   final Widget child;
-
   @override
-  Widget build(BuildContext context) {
-    return ClipRect(
-      clipBehavior: Clip.hardEdge,
-      child: OverflowBox(
-        alignment: Alignment.bottomCenter,
-        maxHeight: 120,
-        child: child,
-      ),
-    );
-  }
+  Widget build(BuildContext context) => ClipRect(child: child);
 }

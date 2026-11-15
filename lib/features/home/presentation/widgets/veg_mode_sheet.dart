@@ -407,9 +407,11 @@ class _FoodPreferenceTransitionScreenState
                     progress: _interval(t, 0.08, 0.68),
                     color: accent,
                   ),
-                  Column(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
+                  Positioned.fill(
+                    child: Center(
+                      child: Column(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
                       FadeTransition(
                         opacity: _curve(t, 0.10, 0.30),
                         child: ScaleTransition(
@@ -484,6 +486,8 @@ class _FoodPreferenceTransitionScreenState
                         ),
                       ),
                     ],
+                      ),
+                    ),
                   ),
                 ],
               );
