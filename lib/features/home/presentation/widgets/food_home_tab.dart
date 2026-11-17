@@ -997,21 +997,19 @@ class _FoodHomeTabState extends State<FoodHomeTab>
               key: const ValueKey('home_quick_cats'),
               scrollDirection: Axis.horizontal,
               padding: EdgeInsets.symmetric(horizontal: context.padX),
-              itemCount: 3 + _cuisineStops.length,
+              itemCount: 2 + _cuisineStops.length,
               separatorBuilder: (_, _) => const SizedBox(width: gap),
               itemBuilder: (context, i) {
                 if (i == 0) {
                   return _OfferSelector(
                     size: offerThumb,
                     slotWidth: offerWidth,
-                    onTap: _openOffers,
+                    onOffers: _openOffers,
+                    onBudget: () => _openBudget(250),
                   );
                 }
                 if (i == 1 + _cuisineStops.length) {
                   return _SeeAllTile(onTap: _showCuisinesSheet);
-                }
-                if (i == 2 + _cuisineStops.length) {
-                  return _Under250Tile(onTap: () => _openBudget(250));
                 }
                 final stop = _cuisineStops[i - 1];
                 final index = i - 1;
@@ -1443,14 +1441,25 @@ class _DealsGlowHeaderState extends State<_DealsGlowHeader>
   }
 }
 
+/// Test seam: pin the offers-selector face to a single side
+/// (null = live 2s swap; true = BEST OFFERS, false = UNDER ₹250).
+@visibleForTesting
+class OfferSelectorTestHook {
+  OfferSelectorTestHook._();
+
+  static bool? frozenFace;
+}
+
 class _OfferSelector extends StatefulWidget {
   const _OfferSelector({
-    required this.onTap,
+    required this.onOffers,
+    required this.onBudget,
     required this.size,
     this.slotWidth,
   });
 
-  final VoidCallback onTap;
+  final VoidCallback onOffers;
+  final VoidCallback onBudget;
   final double size;
   final double? slotWidth;
 
@@ -1461,11 +1470,15 @@ class _OfferSelector extends StatefulWidget {
 class _OfferSelectorState extends State<_OfferSelector>
     with SingleTickerProviderStateMixin {
   AnimationController? _sheen;
+  Timer? _flipTimer;
   bool _reduced = false;
+  bool _showBudget = false;
 
   @override
   void initState() {
     super.initState();
+    final frozen = OfferSelectorTestHook.frozenFace;
+    if (frozen != null) _showBudget = !frozen;
     _sheen = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1900),
@@ -1478,6 +1491,12 @@ class _OfferSelectorState extends State<_OfferSelector>
     final reduce = MediaQuery.disableAnimationsOf(context);
     if (reduce == _reduced) return;
     _reduced = reduce;
+    _flipTimer?.cancel();
+    if (!reduce && OfferSelectorTestHook.frozenFace == null) {
+      _flipTimer = Timer.periodic(const Duration(seconds: 2), (_) {
+        if (mounted) setState(() => _showBudget = !_showBudget);
+      });
+    }
     final sheen = _sheen;
     if (sheen == null) return;
     if (reduce) {
@@ -1490,6 +1509,7 @@ class _OfferSelectorState extends State<_OfferSelector>
 
   @override
   void dispose() {
+    _flipTimer?.cancel();
     _sheen?.dispose();
     super.dispose();
   }
@@ -1499,7 +1519,7 @@ class _OfferSelectorState extends State<_OfferSelector>
     final reduce = _reduced;
     return GestureDetector(
       key: const ValueKey('home_offer_selector'),
-      onTap: widget.onTap,
+      onTap: _showBudget ? widget.onBudget : widget.onOffers,
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
         width: widget.slotWidth ?? widget.size,
@@ -1573,10 +1593,23 @@ class _OfferSelectorState extends State<_OfferSelector>
                           ),
                         ),
                         Positioned.fill(
-                          child: Padding(
-                            key: const ValueKey('offers'),
-                            padding: const EdgeInsets.all(2),
-                            child: _selectorFace(label: 'BEST\nOFFERS'),
+                          child: AnimatedSwitcher(
+                            duration: reduce
+                                ? Duration.zero
+                                : const Duration(milliseconds: 250),
+                            switchInCurve: Curves.easeOutCubic,
+                            switchOutCurve: Curves.easeInCubic,
+                            child: Padding(
+                              key: ValueKey(
+                                _showBudget ? 'under250' : 'offers',
+                              ),
+                              padding: const EdgeInsets.all(2),
+                              child: _selectorFace(
+                                label: _showBudget
+                                    ? 'UNDER\n₹250'
+                                    : 'BEST\nOFFERS',
+                              ),
+                            ),
                           ),
                         ),
                       ],
@@ -1702,73 +1735,6 @@ class _SeeAllTile extends StatelessWidget {
                 fontWeight: FontWeight.w800,
                 color: OxroColors.coral,
                 letterSpacing: 0.2,
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _Under250Tile extends StatelessWidget {
-  const _Under250Tile({required this.onTap});
-
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      key: const ValueKey('home_under250_tile'),
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: SizedBox(
-        width: 48,
-        height: 122,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Container(
-              width: 48,
-              height: 48,
-              decoration: BoxDecoration(
-                borderRadius: BorderRadius.circular(15),
-                gradient: const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    OxroColors.orangeBottom,
-                    OxroColors.orangeTop,
-                    OxroColors.orangeDark,
-                  ],
-                  stops: [0.0, 0.52, 1.0],
-                ),
-                border: Border.all(
-                  color: OxroColors.goldSoft.withValues(alpha: 0.55),
-                  width: 1,
-                ),
-              ),
-              alignment: Alignment.center,
-              child: const Text(
-                '₹250',
-                style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                  letterSpacing: 0.2,
-                  color: Colors.black,
-                ),
-              ),
-            ),
-            const SizedBox(height: 5),
-            const Text(
-              'Under\n₹250',
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              style: TextStyle(
-                fontSize: 10,
-                height: 1.15,
-                fontWeight: FontWeight.w800,
-                color: OxroColors.charcoal,
               ),
             ),
           ],

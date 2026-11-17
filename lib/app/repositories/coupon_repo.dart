@@ -31,11 +31,14 @@ class BookingRepo {
     return decoded['bookings'] is List ? decoded['bookings'] as List : const [];
   }
 
-  Future<bool> create({
+  /// Creates the booking. Returns the server booking id, or '' when
+  /// the request/parse failed (caller decides the fallback).
+  Future<String> create({
     required String restaurantId,
     required int guests,
     required String slot,
     String? note,
+    String? bookingDate,
   }) async {
     final res = await _client.post(
       '/dineout/bookings',
@@ -45,8 +48,33 @@ class BookingRepo {
         'guests': guests,
         'slot': slot,
         if (note != null && note.isNotEmpty) 'note': note,
+        if (bookingDate != null && bookingDate.isNotEmpty)
+          'bookingDate': bookingDate,
       },
     );
-    return res.statusCode == 201;
+    if (res.statusCode != 201) return '';
+    try {
+      final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+      final booking = decoded['booking'];
+      if (booking is Map && booking['id'] is String) {
+        return booking['id'] as String;
+      }
+      return '';
+    } catch (_) {
+      return '';
+    }
+  }
+
+  Future<bool> cancel(String bookingId) async {
+    try {
+      final res = await _client.post(
+        '/dineout/bookings/$bookingId/cancel',
+        body: {'customerId': CustomerIdentity.customerId},
+        timeout: const Duration(seconds: 8),
+      );
+      return res.statusCode == 200;
+    } catch (_) {
+      return false;
+    }
   }
 }

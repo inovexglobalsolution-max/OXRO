@@ -37,9 +37,9 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
   late final Animation<Offset> _btnSlide;
 
   static const _confettiColors = [
+    OxroColors.orangeTop,
     OxroColors.gold,
-    OxroColors.goldSoft,
-    OxroColors.premiumRose,
+    OxroColors.royalBlue,
     OxroColors.premiumChampagne,
     Colors.white,
   ];
@@ -166,8 +166,8 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
                                 width: circle + 44,
                                 height: circle + 44,
                                 decoration: BoxDecoration(
-                                  color: OxroColors.gold.withValues(
-                                    alpha: 0.12,
+                                  color: OxroColors.royalBlue.withValues(
+                                    alpha: 0.08,
                                   ),
                                   shape: BoxShape.circle,
                                 ),
@@ -175,10 +175,12 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
                               _ring(
                                 circle + 30 + 70 * _ring1.value,
                                 1 - _ring1.value,
+                                OxroColors.royalBlue,
                               ),
                               _ring(
                                 circle + 30 + 70 * _ring2.value,
                                 1 - _ring2.value,
+                                OxroColors.orangeTop,
                               ),
                               for (var i = 0; i < 22; i++)
                                 _dot(i, _confetti.value, wide: true),
@@ -193,25 +195,22 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
                                 child: Container(
                                   width: circle,
                                   height: circle,
-                                  decoration: const BoxDecoration(
+                                  decoration: BoxDecoration(
                                     shape: BoxShape.circle,
-                                    gradient: LinearGradient(
+                                    gradient: const LinearGradient(
                                       begin: Alignment.topLeft,
                                       end: Alignment.bottomRight,
                                       colors: [
-                                        OxroColors.gold,
-                                        OxroColors.orangeTop,
                                         OxroColors.orangeBottom,
+                                        OxroColors.orangeTop,
+                                        OxroColors.orangeDark,
                                       ],
                                       stops: [0.0, 0.55, 1.0],
                                     ),
-                                    boxShadow: [
-                                      BoxShadow(
-                                        color: Color(0x88D9A84E),
-                                        blurRadius: 34,
-                                        offset: Offset(0, 12),
-                                      ),
-                                    ],
+                                    border: Border.all(
+                                      color: OxroColors.royalBlue,
+                                      width: 2.5,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -241,7 +240,7 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
                                 fontSize: 17,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: 1.4,
-                                color: OxroColors.premiumInk,
+                                color: OxroColors.royalBlue,
                               ),
                             ),
                             const SizedBox(height: 4),
@@ -253,8 +252,8 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
                                 decoration: BoxDecoration(
                                   gradient: const LinearGradient(
                                     colors: [
-                                      OxroColors.gold,
-                                      OxroColors.goldSoft,
+                                      OxroColors.orangeTop,
+                                      OxroColors.royalBlue,
                                     ],
                                   ),
                                   borderRadius: BorderRadius.circular(2),
@@ -269,7 +268,7 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
                               style: const TextStyle(
                                 fontSize: 11.5,
                                 fontWeight: FontWeight.w600,
-                                color: OxroColors.premiumMuted,
+                                color: Color(0xFF4B5563),
                               ),
                             ),
                           ],
@@ -321,14 +320,7 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: OxroColors.premiumChampagne),
-        boxShadow: const [
-          BoxShadow(
-            color: Color(0x33D9A84E),
-            blurRadius: 28,
-            offset: Offset(0, 10),
-          ),
-        ],
+        border: Border.all(color: const Color(0xFFFFE0B2)),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -367,7 +359,7 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
                         fontSize: 15,
                         fontWeight: FontWeight.w900,
                         letterSpacing: 0.8,
-                        color: OxroColors.premiumInk,
+                        color: OxroColors.royalBlue,
                       ),
                     ),
                     const SizedBox(height: 2),
@@ -377,7 +369,7 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
                         fontSize: 11.5,
-                        color: OxroColors.premiumMuted,
+                        color: Color(0xFF6B7280),
                         fontWeight: FontWeight.w600,
                       ),
                     ),
@@ -398,6 +390,13 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
               ),
               _factCell(
                 context,
+                icon: Icons.calendar_today_rounded,
+                value: r.dateLabel,
+                label: 'Date',
+                tileKey: const ValueKey('reservation_success_date'),
+              ),
+              _factCell(
+                context,
                 icon: Icons.schedule_rounded,
                 value: r.slot,
                 label: 'Time',
@@ -415,16 +414,18 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
             decoration: BoxDecoration(
-              color: OxroColors.premiumCream,
+              color: const Color(0xFFFFF3E0),
               borderRadius: BorderRadius.circular(8),
-              border: Border.all(color: OxroColors.premiumChampagne),
+              border: Border.all(
+                color: OxroColors.orangeTop.withValues(alpha: 0.35),
+              ),
             ),
             child: Row(
               children: [
                 const Icon(
                   Icons.tag_rounded,
                   size: 12,
-                  color: OxroColors.premiumMuted,
+                  color: OxroColors.orangeDark,
                 ),
                 const SizedBox(width: 4),
                 Expanded(
@@ -435,8 +436,8 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 10.5,
-                      fontWeight: FontWeight.w700,
-                      color: OxroColors.premiumInk,
+                      fontWeight: FontWeight.w800,
+                      color: OxroColors.royalBlue,
                     ),
                   ),
                 ),
@@ -459,7 +460,7 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
       child: Column(
         key: tileKey,
         children: [
-          Icon(icon, size: 17, color: OxroColors.premiumRose),
+          Icon(icon, size: 17, color: OxroColors.royalBlue),
           const SizedBox(height: 2),
           Text(
             value,
@@ -469,7 +470,7 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
             style: const TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w900,
-              color: OxroColors.premiumInk,
+              color: OxroColors.royalBlue,
             ),
           ),
           const SizedBox(height: 1),
@@ -477,7 +478,7 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
             label,
             style: const TextStyle(
               fontSize: 9.5,
-              color: OxroColors.premiumMuted,
+              color: Color(0xFF6B7280),
               fontWeight: FontWeight.w600,
             ),
           ),
@@ -486,14 +487,14 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
     );
   }
 
-  Widget _ring(double size, double opacity) {
+  Widget _ring(double size, double opacity, Color color) {
     return Container(
       width: size,
       height: size,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
         border: Border.all(
-          color: OxroColors.gold.withValues(alpha: 0.6 * opacity),
+          color: color.withValues(alpha: 0.55 * opacity),
           width: 3,
         ),
       ),
@@ -548,18 +549,16 @@ class _ShineBtn extends StatelessWidget {
       child: DecoratedBox(
         decoration: BoxDecoration(
           borderRadius: BorderRadius.circular(16),
-          gradient: const LinearGradient(
+          gradient: LinearGradient(
             begin: Alignment.centerLeft,
             end: Alignment.centerRight,
-            colors: [OxroColors.gold, OxroColors.orangeTop, OxroColors.gold],
+            colors: [
+              OxroColors.orangeTop,
+              OxroColors.orangeBottom,
+              OxroColors.royalBlue,
+            ],
+            stops: [0.0, 0.55, 1.0],
           ),
-          boxShadow: [
-            BoxShadow(
-              color: Color(0x66D9A84E),
-              blurRadius: 18,
-              offset: Offset(0, 6),
-            ),
-          ],
         ),
         child: Material(
           type: MaterialType.transparency,
@@ -677,33 +676,40 @@ class _ReservationBgPainter extends CustomPainter {
     final h = size.height;
     final t2 = t * math.pi * 2;
 
-    // Deep burgundy vignette (top) into warm cream (bottom).
+    // Warm ivory base into soft champagne — no dark vignette.
     final bg = Paint()
       ..shader = const LinearGradient(
         begin: Alignment.topCenter,
         end: Alignment.bottomCenter,
-        colors: [
-          Color(0xFF3A0F1F),
-          Color(0xFF54203B),
-          Color(0xFF7A3049),
-          OxroColors.premiumCream,
-          OxroColors.premiumCream,
-        ],
-        stops: [0.0, 0.22, 0.38, 0.55, 1.0],
+        colors: [Color(0xFFFFFBF5), Color(0xFFFFF3E2)],
       ).createShader(Offset.zero & size);
     canvas.drawRect(Offset.zero & size, bg);
 
-    // Gold sparkles breathing above the burgundy.
+    // Soft orange glow radiating from the tick position.
+    final glow = Paint()
+      ..shader = RadialGradient(
+        center: const Alignment(0, -0.55),
+        radius: 0.85,
+        colors: [
+          OxroColors.orangeTop.withValues(alpha: 0.22),
+          OxroColors.orangeTop.withValues(alpha: 0.06),
+          OxroColors.orangeTop.withValues(alpha: 0.0),
+        ],
+        stops: const [0.0, 0.45, 1.0],
+      ).createShader(Offset.zero & size);
+    canvas.drawRect(Offset.zero & size, glow);
+
+    // Subtle navy sparkle dust — faint, never darken edges.
     for (var i = 0; i < _sparkles.length; i++) {
       final s = _sparkles[i];
       final phase = (t2 + i * 0.7).clamp(0.0, math.pi * 2);
-      final tw = ((math.sin(phase) + 1) / 2) * 0.9 + 0.1;
+      final tw = ((math.sin(phase) + 1) / 2) * 0.8 + 0.2;
       final paint = Paint()
-        ..color = OxroColors.goldSoft.withValues(alpha: tw * 0.85)
-        ..strokeWidth = 1.6;
+        ..color = OxroColors.royalBlue.withValues(alpha: tw * 0.45)
+        ..strokeWidth = 1.4;
       final cx = s.dx * w;
-      final cy = s.dy * h * 0.55;
-      final len = 3.0 + 3.5 * tw;
+      final cy = s.dy * h;
+      final len = 2.6 + 3.0 * tw;
       canvas.drawLine(Offset(cx - len, cy), Offset(cx + len, cy), paint);
       canvas.drawLine(Offset(cx, cy - len), Offset(cx, cy + len), paint);
     }

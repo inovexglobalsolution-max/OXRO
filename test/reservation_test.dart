@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:oxro/app/data/dining_dates.dart';
 import 'package:oxro/features/dineout/data/reservation.dart';
 import 'package:oxro/features/dineout/presentation/screens/dineout_detail_screen.dart';
 import 'package:oxro/features/dineout/presentation/screens/dineout_screen.dart';
@@ -35,6 +36,7 @@ void main() {
           distanceKm: 2.1,
           guests: 2,
           slot: '7:00 PM',
+          date: '2026-11-17',
           status: ReservationStatus.confirmed,
           createdAtMs: i,
         ),
@@ -58,6 +60,7 @@ void main() {
       distanceKm: 5.2,
       guests: 4,
       slot: '8:00 PM',
+      date: '2026-11-18',
       status: ReservationStatus.confirmed,
       createdAtMs: 42,
     );
@@ -65,6 +68,8 @@ void main() {
     expect(back.id, r.id);
     expect(back.guests, 4);
     expect(back.slot, '8:00 PM');
+    expect(back.date, '2026-11-18');
+    expect(back.dateLabel, '18 Nov');
     expect(back.status, ReservationStatus.confirmed);
     expect(back.isConfirmed, isTrue);
   });
@@ -107,6 +112,11 @@ void main() {
       findsOneWidget,
     );
 
+    expect(
+      find.byKey(const ValueKey('reservation_success_date')),
+      findsOneWidget,
+    );
+
     // Tap-to-continue → tracking screen.
     await tester.tap(find.byKey(const ValueKey('reservation_view_track')));
     await _settle(tester);
@@ -124,6 +134,10 @@ void main() {
     );
     expect(
       find.byKey(const ValueKey('reservation_track_slot')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('reservation_track_date')),
       findsOneWidget,
     );
     expect(find.byKey(const ValueKey('reservation_track_ref')), findsOneWidget);
@@ -146,6 +160,7 @@ void main() {
 
     // Reservation persisted locally.
     expect(ReservationStore.instance.all, isNotEmpty);
+    expect(ReservationStore.instance.latest!.date, threeDays().first.isoDate);
     expect(ReservationStore.instance.latest!.restaurantId, 'd_verandah');
     expect(ReservationStore.instance.latest!.isConfirmed, isTrue);
 
@@ -177,6 +192,23 @@ void main() {
     await _settle(tester);
     expect(find.byKey(const ValueKey('dineout_detail_screen')), findsOneWidget);
     expect(ReservationStore.instance.all.length, 1);
+    await _dispose(tester);
+  });
+
+  testWidgets('Booking for tomorrow stores tomorrow ISO date', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(home: DineoutDetailScreen(restaurantId: 'd_verandah')),
+    );
+    await _settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('dineout_date_1')));
+    await _settle(tester);
+    final tomorrowLabel = threeDays()[1].chipLabel;
+    expect(find.textContaining(tomorrowLabel), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey('dineout_book')));
+    await _settle(tester);
+    expect(ReservationStore.instance.latest!.date, threeDays()[1].isoDate);
     await _dispose(tester);
   });
 

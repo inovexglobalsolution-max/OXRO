@@ -1,7 +1,8 @@
-import 'package:flutter/material.dart';
+﻿import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:oxro/app/data/dining_dates.dart';
 import 'package:oxro/features/dineout/data/dineout_repo.dart';
 import 'package:oxro/features/dineout/presentation/screens/dineout_detail_screen.dart';
 import 'package:oxro/features/dineout/presentation/screens/dineout_screen.dart';
@@ -99,7 +100,7 @@ void main() {
     );
     await _settle(tester);
 
-    await tester.tap(find.byKey(const ValueKey('dineout_guests_4')));
+    await tester.tap(find.byKey(const ValueKey('dineout_guests_6')));
     await _settle(tester);
     final slot = find.byKey(const ValueKey('dineout_slot_800'));
     await tester.dragUntilVisible(
@@ -110,7 +111,25 @@ void main() {
     await _settle(tester);
     await tester.tap(slot);
     await _settle(tester);
-    expect(find.text('4 guests • 8:00 PM'), findsOneWidget);
+    final todayLabel = threeDays().first.chipLabel;
+    expect(find.text('6 guests • $todayLabel • 8:00 PM'), findsOneWidget);
+
+    // Date picker: only three days — today / tomorrow / day after tomorrow.
+    expect(find.byKey(const ValueKey('dineout_date_0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('dineout_date_1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('dineout_date_2')), findsOneWidget);
+    expect(find.byKey(const ValueKey('dineout_date_3')), findsNothing);
+
+    // Switch to tomorrow → summary updates.
+    await tester.tap(find.byKey(const ValueKey('dineout_date_1')));
+    await _settle(tester);
+    final tomorrowLabel = threeDays()[1].chipLabel;
+    expect(find.text('6 guests • $tomorrowLabel • 8:00 PM'), findsOneWidget);
+
+    // Switch back to today before booking.
+    await tester.tap(find.byKey(const ValueKey('dineout_date_0')));
+    await _settle(tester);
+    expect(find.text('6 guests • $todayLabel • 8:00 PM'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('dineout_book')));
     await _settle(tester);

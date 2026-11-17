@@ -6,6 +6,7 @@ import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/filter_chip_row.dart';
 import 'package:oxro/app/widgets/food_image.dart';
 import 'package:oxro/app/widgets/rating_chip.dart';
+import 'package:oxro/app/data/dining_dates.dart';
 import 'package:oxro/features/dineout/data/dineout_repo.dart';
 import 'package:oxro_pricing/oxro_pricing.dart';
 import 'package:oxro/features/dineout/data/reservation.dart';
@@ -22,10 +23,14 @@ class DineoutDetailScreen extends StatefulWidget {
 
 class _DineoutDetailScreenState extends State<DineoutDetailScreen> {
   int _guests = 2;
+  int _dayIndex = 0;
   late String _slot;
   bool _booking = false;
 
   DineoutRestaurant? get _restaurant => DineoutRepo.byId(widget.restaurantId);
+
+  List<DiningDate> get _days => threeDays();
+  DiningDate get _date => _days[_dayIndex];
 
   @override
   void initState() {
@@ -107,6 +112,7 @@ class _DineoutDetailScreenState extends State<DineoutDetailScreen> {
         distanceKm: restaurant.distanceKm,
         guests: _guests,
         slot: _slot,
+        date: _date.isoDate,
       );
       if (!mounted) return;
       Navigator.of(context).pushAndRemoveUntil(
@@ -135,7 +141,12 @@ class _DineoutDetailScreenState extends State<DineoutDetailScreen> {
         bottom: false,
         child: ListView(
           key: const ValueKey('dineout_detail_scroll'),
-          padding: EdgeInsets.only(bottom: context.rs(24)),
+          padding: EdgeInsets.fromLTRB(
+            0,
+            0,
+            0,
+            context.isShortScreen ? 88 : 96,
+          ),
           children: [
             _hero(context, restaurant),
             Padding(
@@ -230,14 +241,14 @@ class _DineoutDetailScreenState extends State<DineoutDetailScreen> {
                       ),
                     ),
                   ],
-                  const SizedBox(height: 22),
+                  SizedBox(height: context.isShortScreen ? 6 : 22),
                   _sectionTitle(context, 'Guests'),
                   const SizedBox(height: 10),
                   FilterChipRow(
                     key: const ValueKey('dineout_guests'),
                     padding: EdgeInsets.zero,
                     chips: [
-                      for (final g in const [2, 4, 6, 8])
+                      for (final g in const [2, 6])
                         OxroFilterChip(
                           key: ValueKey('dineout_guests_$g'),
                           label: '$g guests',
@@ -246,20 +257,38 @@ class _DineoutDetailScreenState extends State<DineoutDetailScreen> {
                         ),
                       OxroFilterChip(
                         key: const ValueKey('dineout_guests_custom'),
-                        label: _guests > 8 ? '$_guests guests' : 'Custom',
-                        selected: _guests > 8,
+                        label: _guests != 2 && _guests != 6
+                            ? '$_guests guests'
+                            : 'Custom',
+                        selected: _guests != 2 && _guests != 6,
                         onTap: _pickCustomGuests,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 20),
+                  SizedBox(height: context.isShortScreen ? 8 : 20),
+                  _sectionTitle(context, 'Pick a date'),
+                  const SizedBox(height: 10),
+                  FilterChipRow(
+                    key: const ValueKey('dineout_dates'),
+                    padding: EdgeInsets.zero,
+                    chips: [
+                      for (final day in _days)
+                        OxroFilterChip(
+                          key: ValueKey('dineout_date_${day.offset}'),
+                          label: day.chipLabel,
+                          selected: _dayIndex == day.offset,
+                          onTap: () => setState(() => _dayIndex = day.offset),
+                        ),
+                    ],
+                  ),
+                  SizedBox(height: context.isShortScreen ? 8 : 20),
                   _sectionTitle(context, 'Pick a time'),
                   const SizedBox(height: 10),
                   FilterChipRow(
                     key: const ValueKey('dineout_slots'),
                     padding: EdgeInsets.zero,
                     chips: [
-                      for (final slot in restaurant.slots)
+                      for (final slot in restaurant.slots.take(3))
                         OxroFilterChip(
                           key: ValueKey(
                             'dineout_slot_${slot.replaceAll(RegExp('[^0-9]'), '')}',
@@ -270,15 +299,15 @@ class _DineoutDetailScreenState extends State<DineoutDetailScreen> {
                         ),
                       OxroFilterChip(
                         key: const ValueKey('dineout_slot_custom'),
-                        label: restaurant.slots.contains(_slot)
+                        label: restaurant.slots.take(3).contains(_slot)
                             ? 'Custom'
                             : _slot,
-                        selected: !restaurant.slots.contains(_slot),
+                        selected: !restaurant.slots.take(3).contains(_slot),
                         onTap: _pickCustomSlot,
                       ),
                     ],
                   ),
-                  const SizedBox(height: 22),
+                  SizedBox(height: context.isShortScreen ? 6 : 22),
                   _sectionTitle(context, 'About this place'),
                   const SizedBox(height: 7),
                   Text(
@@ -349,7 +378,7 @@ class _DineoutDetailScreenState extends State<DineoutDetailScreen> {
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '$_guests guests • $_slot',
+                      '$_guests guests • ${_date.chipLabel} • $_slot',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(
@@ -413,7 +442,9 @@ class _DineoutDetailScreenState extends State<DineoutDetailScreen> {
           colors: const [Color(0xFFFFE3CB), Color(0xFFFFC79B)],
           icon: Icons.restaurant_outlined,
           width: double.infinity,
-          height: context.isSmallPhone ? 190 : 224,
+          height: context.isShortScreen
+              ? 150
+              : (context.isSmallPhone ? 190 : 224),
           radius: 0,
         ),
         const Positioned.fill(

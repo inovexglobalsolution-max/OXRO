@@ -14,6 +14,7 @@ import 'package:oxro/features/auth/presentation/screens/login_screen.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
 import 'package:oxro/features/coupons/data/coupon_store.dart';
+import 'package:oxro/features/dineout/data/reservation.dart';
 import 'package:oxro/features/help/data/support_store.dart';
 import 'package:oxro/features/home/data/food_preference_store.dart';
 import 'package:oxro/features/home/presentation/screens/home_screen.dart';
@@ -72,6 +73,7 @@ class _SplashScreenState extends State<SplashScreen> {
         cap(SupportStore.instance.load()),
         cap(NotifStore.instance.load()),
         cap(CouponStore.load()),
+        cap(ReservationStore.instance.load()),
         Future.delayed(const Duration(milliseconds: 1800)),
       ]);
     } catch (_) {

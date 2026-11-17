@@ -134,8 +134,45 @@ async function create(customerId, data = {}) {
   return { booking: fromRow(row) };
 }
 
+async function cancel(customerId, id) {
+  const bookingId = String(id || '').trim();
+  if (!bookingId) return { error: 'Booking id is required', code: 400 };
+  const sb = getSupabase();
+  if (!sb) {
+    const list0 = bookings.get(customerId) || [];
+    const r = list0.find((b) => b.id === bookingId);
+    if (!r) return { error: 'Booking not found', code: 404 };
+    if (r.bookingStatus === 'cancelled') {
+      r.updatedAt = nowIso();
+      return { booking: r, duplicate: true };
+    }
+    r.bookingStatus = 'cancelled';
+    r.updatedAt = nowIso();
+    return { booking: r };
+  }
+  const { data: r, error: rErr } = await sb
+    .from('dineout_bookings')
+    .select('*')
+    .eq('id', bookingId)
+    .eq('customer_id', customerId)
+    .maybeSingle();
+  if (rErr) throw dbError(rErr, 'dineout.cancel.read');
+  if (!r) return { error: 'Booking not found', code: 404 };
+  if (r.booking_status === 'cancelled') {
+    return { booking: fromRow(r), duplicate: true };
+  }
+  const { data, error } = await sb
+    .from('dineout_bookings')
+    .update({ booking_status: 'cancelled', updated_at: nowIso() })
+    .eq('id', bookingId)
+    .select('*')
+    .single();
+  if (error) throw dbError(error, 'dineout.cancel');
+  return { booking: fromRow(data) };
+}
+
 function resetForTests() {
   bookings.clear();
 }
 
-module.exports = { list, create, resetForTests, findByPayment };
+module.exports = { list, create, resetForTests, findByPayment, cancel };

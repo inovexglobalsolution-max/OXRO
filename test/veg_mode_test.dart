@@ -6,6 +6,7 @@ import 'package:oxro/app/widgets/dish_row.dart';
 import 'package:oxro/app/widgets/restaurant_card.dart';
 import 'package:oxro/features/home/data/food_preference_store.dart';
 import 'package:oxro/features/home/presentation/screens/home_screen.dart';
+import 'package:oxro/features/home/presentation/widgets/food_home_tab.dart';
 import 'package:oxro/features/premium/data/premium_store.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 import 'package:oxro/features/restaurants/presentation/screens/restaurant_screen.dart';
@@ -185,6 +186,10 @@ void main() {
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+
+    // Pin the offers selector on the BEST OFFERS face (no 2s timer in tests).
+    OfferSelectorTestHook.frozenFace = true;
+    addTearDown(() => OfferSelectorTestHook.frozenFace = null);
 
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);

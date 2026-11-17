@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/features/bag/presentation/screens/bag_screen.dart';
+import 'package:oxro/features/dineout/data/reservation.dart';
 import 'package:oxro/features/dineout/presentation/screens/dineout_screen.dart';
 import 'package:oxro/app/widgets/add_button.dart';
 import 'package:oxro/features/home/presentation/screens/home_screen.dart';
@@ -95,12 +96,16 @@ class OxroBottomNav extends StatelessWidget {
                         onTap: () => onTap(1),
                       ),
                       const Expanded(child: SizedBox()),
-                      _NavItem(
-                        key: const ValueKey('nav_dining'),
-                        label: 'Dining',
-                        icon: Icons.restaurant_rounded,
-                        selected: currentIndex == 3,
-                        onTap: () => onTap(3),
+                      ListenableBuilder(
+                        listenable: ReservationStore.instance,
+                        builder: (context, _) => _NavItem(
+                          key: const ValueKey('nav_dining'),
+                          label: 'Dining',
+                          icon: Icons.restaurant_rounded,
+                          selected: currentIndex == 3,
+                          onTap: () => onTap(3),
+                          badge: ReservationStore.instance.activeCount,
+                        ),
                       ),
                       _NavItem(
                         key: const ValueKey('nav_chat'),
@@ -138,12 +143,14 @@ class _NavItem extends StatelessWidget {
     required this.icon,
     required this.selected,
     required this.onTap,
+    this.badge = 0,
   });
 
   final String label;
   final IconData icon;
   final bool selected;
   final VoidCallback onTap;
+  final int badge;
 
   @override
   Widget build(BuildContext context) {
@@ -154,7 +161,41 @@ class _NavItem extends StatelessWidget {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 22, color: Colors.white),
+            Stack(
+              clipBehavior: Clip.none,
+              children: [
+                Icon(icon, size: 22, color: Colors.white),
+                if (badge > 0)
+                  Positioned(
+                    right: -12,
+                    top: -6,
+                    child: Container(
+                      key: const ValueKey('dining_badge_count'),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 5,
+                        vertical: 1,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(10),
+                        border: Border.all(
+                          color: const Color(0xFFFF7900),
+                          width: 1.5,
+                        ),
+                      ),
+                      child: Text(
+                        badge > 9 ? '9+' : '$badge',
+                        style: const TextStyle(
+                          fontSize: 8.5,
+                          fontWeight: FontWeight.w900,
+                          height: 1.1,
+                          color: Color(0xFFFF7900),
+                        ),
+                      ),
+                    ),
+                  ),
+              ],
+            ),
             const SizedBox(height: 2),
             Text(
               label,

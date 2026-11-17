@@ -6,7 +6,9 @@ import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/filter_chip_row.dart';
 import 'package:oxro/features/dineout/data/dineout_repo.dart';
+import 'package:oxro/features/dineout/data/reservation.dart';
 import 'package:oxro/features/dineout/presentation/screens/dineout_detail_screen.dart';
+import 'package:oxro/features/dineout/presentation/screens/reservations_screen.dart';
 import 'package:oxro/features/dineout/presentation/widgets/dineout_card.dart';
 
 class DineoutScreen extends StatefulWidget {
@@ -201,7 +203,7 @@ class _DineoutScreenState extends State<DineoutScreen>
             ),
           ),
           Container(
-            padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
             decoration: BoxDecoration(
               color: OxroColors.primary.withValues(alpha: 0.10),
               borderRadius: BorderRadius.circular(20),
@@ -218,13 +220,80 @@ class _DineoutScreenState extends State<DineoutScreen>
                 Text(
                   'Book a table',
                   style: TextStyle(
-                    fontSize: 10,
+                    fontSize: 9,
                     fontWeight: FontWeight.w800,
                     color: OxroColors.primary,
                   ),
                 ),
               ],
             ),
+          ),
+          const SizedBox(width: 6),
+          ListenableBuilder(
+            listenable: ReservationStore.instance,
+            builder: (context, _) {
+              final count = ReservationStore.instance.activeCount;
+              final wide = MediaQuery.sizeOf(context).width >= 380;
+              return Material(
+                color: OxroColors.pageBg,
+                borderRadius: BorderRadius.circular(20),
+                child: InkWell(
+                  key: const ValueKey('dineout_my_bookings'),
+                  borderRadius: BorderRadius.circular(20),
+                  onTap: () => pushScreen(context, const ReservationsScreen()),
+                  child: Padding(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 6,
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        const Icon(
+                          Icons.receipt_long_rounded,
+                          size: 15,
+                          color: OxroColors.charcoal,
+                        ),
+                        if (wide) ...[
+                          const SizedBox(width: 5),
+                          const Text(
+                            'My reservations',
+                            style: TextStyle(
+                              fontSize: 9.5,
+                              fontWeight: FontWeight.w800,
+                              color: OxroColors.charcoal,
+                            ),
+                          ),
+                        ],
+                        if (count > 0) ...[
+                          const SizedBox(width: 4),
+                          Container(
+                            key: const ValueKey('dineout_bookings_count'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: OxroColors.royalBlue,
+                              borderRadius: BorderRadius.circular(10),
+                            ),
+                            child: Text(
+                              '$count',
+                              style: const TextStyle(
+                                fontSize: 9.5,
+                                fontWeight: FontWeight.w900,
+                                height: 1.1,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              );
+            },
           ),
         ],
       ),

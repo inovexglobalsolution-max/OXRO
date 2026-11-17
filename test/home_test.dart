@@ -5,6 +5,7 @@ import 'package:oxro/app/data/dish_short_names.dart';
 import 'package:oxro/features/home/presentation/screens/home_screen.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 import 'package:oxro/features/search/data/search_repo.dart';
+import 'package:oxro/features/home/presentation/widgets/food_home_tab.dart';
 
 Future<void> _settle(WidgetTester tester) async {
   for (var i = 0; i < 4; i++) {
@@ -241,6 +242,9 @@ void main() {
   testWidgets('Reference nav opens budget category, dining, account + orders', (
     tester,
   ) async {
+    // Pin the offers selector on the UNDER ₹250 face (no 2s timer in tests).
+    OfferSelectorTestHook.frozenFace = false;
+    addTearDown(() => OfferSelectorTestHook.frozenFace = null);
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
@@ -253,22 +257,7 @@ void main() {
     expect(find.byKey(const ValueKey('home_offer_selector')), findsOneWidget);
     expect(find.byKey(const ValueKey('nav_account')), findsNothing);
 
-    // The cuisine rail scrolls horizontally — reveal the Under ₹250 tile
-    // by scrolling the page up (rail clears the bottom nav) and flinging
-    // the rail itself.
-    await tester.drag(
-      find.byKey(const ValueKey('home_scroll')),
-      const Offset(0, -400),
-    );
-    await _settle(tester);
-    final rail = find.byKey(const ValueKey('home_quick_cats'));
-    for (var i = 0; i < 2; i++) {
-      await tester.fling(rail, const Offset(-300, 0), 2000);
-      await _settle(tester);
-    }
-    await tester.drag(rail, const Offset(-120, 0));
-    await _settle(tester);
-    final tile = find.byKey(const ValueKey('home_under250_tile'));
+    final tile = find.byKey(const ValueKey('home_offer_selector'));
     expect(tile, findsOneWidget);
     await tester.tap(tile);
     await _settle(tester);
