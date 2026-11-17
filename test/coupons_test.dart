@@ -65,8 +65,7 @@ void main() {
     final ranked = CouponStore.eligibleFor(4000);
     expect(ranked.first.code, 'OXRO500');
     // Small cart: only FREESHIP.
-    expect(
-        CouponStore.eligibleFor(600).map((c) => c.code), ['FREESHIP']);
+    expect(CouponStore.eligibleFor(600).map((c) => c.code), ['FREESHIP']);
   });
 
   test('FREESHIP waives shipping in toPay', () {
@@ -86,16 +85,12 @@ void main() {
     CartStore.instance.add(_p);
     CartStore.instance.add(_p);
     CartStore.instance.add(_p); // 4000
-    await tester.pumpWidget(
-        const MaterialApp(home: CouponsScreen()));
+    await tester.pumpWidget(const MaterialApp(home: CouponsScreen()));
     await _settle(tester);
 
-    expect(find.byKey(const ValueKey('coupons_scroll')),
-        findsOneWidget);
-    expect(find.byKey(const ValueKey('coupon_card_OXRO500')),
-        findsOneWidget);
-    await tester.tap(
-        find.byKey(const ValueKey('coupon_apply_OXRO500')));
+    expect(find.byKey(const ValueKey('coupons_scroll')), findsOneWidget);
+    expect(find.byKey(const ValueKey('coupon_card_OXRO500')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('coupon_apply_OXRO500')));
     await _settle(tester);
     expect(PaymentStore.instance.coupon, 'OXRO500');
     expect(PaymentStore.instance.discount, 500);
@@ -106,8 +101,7 @@ void main() {
   testWidgets('Checkout offers link opens coupons', (tester) async {
     CartStore.instance.add(_p);
     AddressStore.instance.save(_addr);
-    await tester.pumpWidget(
-        const MaterialApp(home: CheckoutScreen()));
+    await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
     await _settle(tester);
 
     await tester.scrollUntilVisible(
@@ -115,11 +109,9 @@ void main() {
       300,
     );
     await _settle(tester);
-    await tester.tap(
-        find.byKey(const ValueKey('coupon_offers_link')));
+    await tester.tap(find.byKey(const ValueKey('coupon_offers_link')));
     await _settle(tester);
-    expect(find.byKey(const ValueKey('coupons_scroll')),
-        findsOneWidget);
+    expect(find.byKey(const ValueKey('coupons_scroll')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
@@ -131,11 +123,9 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       CartStore.resetForTests();
       CartStore.instance.add(_p);
-      await tester.pumpWidget(
-          const MaterialApp(home: CouponsScreen()));
+      await tester.pumpWidget(const MaterialApp(home: CouponsScreen()));
       await _settle(tester);
-      expect(tester.takeException(), isNull,
-          reason: 'coupons at $size');
+      expect(tester.takeException(), isNull, reason: 'coupons at $size');
       await _dispose(tester);
     }
   });

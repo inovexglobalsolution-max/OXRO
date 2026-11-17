@@ -41,6 +41,14 @@ class WishlistScreen extends StatelessWidget {
                   ),
                   child: Row(
                     children: [
+                      IconButton(
+                        key: const ValueKey('wish_back'),
+                        onPressed: () => Navigator.of(context).maybePop(),
+                        icon: const Icon(
+                          Icons.arrow_back,
+                          color: OxroColors.charcoal,
+                        ),
+                      ),
                       const Expanded(
                         child: Text(
                           'Wishlist',

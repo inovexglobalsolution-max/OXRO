@@ -610,7 +610,16 @@ class _HomeScreenState extends State<HomeScreen>
                 IndexedStack(index: _tab, children: _tabChildren),
                 // Floating cart bar on every tab except Bag itself
                 // (Bag already shows totals). Slides up when non-empty.
-                 // Premium welcome popup — once on first Home entry.
+                Positioned(
+                  left: 0,
+                  right: 0,
+                  bottom: 6,
+                  child: _CartBar(
+                    visible: _tab != 2,
+                    onTap: () => _switchTab(2),
+                  ),
+                ),
+                // Premium welcome popup — once on first Home entry.
                 if (_showWelcome)
                   Positioned.fill(
                     child: WelcomePopup(

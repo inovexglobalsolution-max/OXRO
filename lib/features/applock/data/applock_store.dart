@@ -66,8 +66,7 @@ class ApplockStore extends ChangeNotifier {
     return h.toRadixString(16);
   }
 
-  static bool validFormat(String pin) =>
-      RegExp(r'^\d{4}$').hasMatch(pin);
+  static bool validFormat(String pin) => RegExp(r'^\d{4}$').hasMatch(pin);
 
   Future<void> load() async {
     final p = await SharedPreferences.getInstance();
@@ -99,8 +98,7 @@ class ApplockStore extends ChangeNotifier {
     }
     _fails++;
     final backoff = [5, 10, 20, 30][(_fails - 1).clamp(0, 3)];
-    _lockedUntil =
-        DateTime.now().add(Duration(seconds: backoff));
+    _lockedUntil = DateTime.now().add(Duration(seconds: backoff));
     notifyListeners();
     return false;
   }

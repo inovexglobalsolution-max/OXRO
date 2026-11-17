@@ -1,14 +1,16 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:oxro/features/dineout/data/dineout_repo.dart';
 import 'package:oxro/features/dineout/presentation/screens/dineout_detail_screen.dart';
 import 'package:oxro/features/dineout/presentation/screens/dineout_screen.dart';
 
 Future<void> _settle(WidgetTester tester) async {
-  for (var i = 0; i < 5; i++) {
-    await tester.pump(const Duration(milliseconds: 250));
+  for (var i = 0; i < 6; i++) {
+    await tester.pump(const Duration(milliseconds: 300));
   }
+  // Settle past the celebration entrance animation (1.5s) so CTAs are tappable.
 }
 
 Future<void> _dispose(WidgetTester tester) async {
@@ -16,6 +18,10 @@ Future<void> _dispose(WidgetTester tester) async {
 }
 
 void main() {
+  setUp(() {
+    SharedPreferences.setMockInitialValues({});
+  });
+
   test('Dineout repo filters by cuisine + query', () {
     expect(DineoutRepo.all.length, 6);
     expect(DineoutRepo.filter(cuisine: 'Italian').length, 2);
@@ -108,8 +114,9 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('dineout_book')));
     await _settle(tester);
+    // Tapping Book opens the celebration confirmation screen.
     expect(
-      find.textContaining('Table request sent for 4 at 8:00 PM'),
+      find.byKey(const ValueKey('reservation_success_tick')),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);

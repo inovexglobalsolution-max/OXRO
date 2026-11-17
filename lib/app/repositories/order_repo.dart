@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 
 import 'package:flutter/foundation.dart';
 
@@ -155,9 +154,6 @@ class OrderRepo {
     } on TimeoutException catch (e) {
       debugPrint('OrderRepo.fetchOrders: timeout — $e');
       return null;
-    } on SocketException catch (e) {
-      debugPrint('OrderRepo.fetchOrders: socket — $e');
-      return null;
     } catch (e) {
       debugPrint('OrderRepo.fetchOrders: $e');
       return null;
@@ -178,9 +174,6 @@ class OrderRepo {
           : null;
     } on TimeoutException catch (e) {
       debugPrint('OrderRepo.fetchOrderById: timeout — $e');
-      return null;
-    } on SocketException catch (e) {
-      debugPrint('OrderRepo.fetchOrderById: socket — $e');
       return null;
     } catch (e) {
       debugPrint('OrderRepo.fetchOrderById: $e');
@@ -204,9 +197,6 @@ class OrderRepo {
       return LiveTracking.fromJson(decoded);
     } on TimeoutException catch (e) {
       debugPrint('OrderRepo.fetchLiveTracking: timeout — $e');
-      return null;
-    } on SocketException catch (e) {
-      debugPrint('OrderRepo.fetchLiveTracking: socket — $e');
       return null;
     } on FormatException catch (e) {
       debugPrint('OrderRepo.fetchLiveTracking: bad JSON — $e');
@@ -250,9 +240,6 @@ class OrderRepo {
           : null;
     } on TimeoutException catch (e) {
       debugPrint('OrderRepo.placeOrder: timeout — $e');
-      return null;
-    } on SocketException catch (e) {
-      debugPrint('OrderRepo.placeOrder: socket — $e');
       return null;
     } on FormatException catch (e) {
       debugPrint('OrderRepo.placeOrder: bad JSON — $e');

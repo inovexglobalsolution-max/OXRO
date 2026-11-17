@@ -36,8 +36,7 @@ void main() {
     expect(ProfileStore.instance.isLoggedIn, isFalse);
     expect(ProfileStore.instance.displayName, 'Guest User');
 
-    await ProfileStore.instance
-        .save(email: 'priya@oxro.in', name: 'Priya');
+    await ProfileStore.instance.save(email: 'priya@oxro.in', name: 'Priya');
     expect(ProfileStore.instance.isLoggedIn, isTrue);
     expect(ProfileStore.instance.displayName, 'Priya');
 
@@ -56,11 +55,9 @@ void main() {
   });
 
   test('updateName validates', () async {
-    await ProfileStore.instance
-        .save(email: 'a@b.co', name: 'Abc Def');
+    await ProfileStore.instance.save(email: 'a@b.co', name: 'Abc Def');
     expect(await ProfileStore.instance.updateName('x'), isFalse);
-    expect(await ProfileStore.instance.updateName('Ravi Kumar'),
-        isTrue);
+    expect(await ProfileStore.instance.updateName('Ravi Kumar'), isTrue);
     expect(ProfileStore.instance.displayName, 'Ravi Kumar');
   });
 
@@ -72,8 +69,7 @@ void main() {
 
     await ProfileStore.instance.save(email: 'a@b.co', name: 'Abc');
     expect(await ProfileStore.instance.updatePhone('123'), isFalse);
-    expect(await ProfileStore.instance.updatePhone('9876543210'),
-        isTrue);
+    expect(await ProfileStore.instance.updatePhone('9876543210'), isTrue);
     expect(ProfileStore.instance.phone, '9876543210');
 
     // Restart persists phone.
@@ -89,8 +85,7 @@ void main() {
   test('onboarding flag persists, logout keeps it', () async {
     await ProfileStore.instance.markOnboardingSeen();
     expect(ProfileStore.instance.seenOnboarding, isTrue);
-    await ProfileStore.instance
-        .save(email: 'a@b.co', name: 'Abc');
+    await ProfileStore.instance.save(email: 'a@b.co', name: 'Abc');
     await ProfileStore.instance.logout();
     expect(ProfileStore.instance.seenOnboarding, isTrue);
     ProfileStore.resetForTests();
@@ -121,9 +116,7 @@ void main() {
   });
 
   test('avatar rejects corrupt + oversized data', () async {
-    SharedPreferences.setMockInitialValues({
-      'oxro_avatar': 'not-base64%%',
-    });
+    SharedPreferences.setMockInitialValues({'oxro_avatar': 'not-base64%%'});
     await ProfileStore.instance.load();
     expect(ProfileStore.instance.hasAvatar, isFalse);
 
@@ -132,8 +125,9 @@ void main() {
     expect(ProfileStore.instance.hasAvatar, isFalse);
   });
 
-  testWidgets('Home shows uploaded avatar, fallback without one',
-      (tester) async {
+  testWidgets('Home shows uploaded avatar, fallback without one', (
+    tester,
+  ) async {
     await ProfileStore.instance.save(email: 'a@b.co', name: 'Abc');
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
@@ -168,8 +162,7 @@ void main() {
   testWidgets('Edit avatar shows photo + remove option', (tester) async {
     await ProfileStore.instance.save(email: 'a@b.co', name: 'Abc');
     await ProfileStore.instance.setAvatar(_pngBytes);
-    await tester.pumpWidget(
-        const MaterialApp(home: EditProfileScreen()));
+    await tester.pumpWidget(const MaterialApp(home: EditProfileScreen()));
     await _settle(tester);
     expect(find.byKey(const ValueKey('avatar_image')), findsOneWidget);
 
@@ -188,26 +181,20 @@ void main() {
       'oxro_seen_onboarding': true,
     });
     ProfileStore.resetForTests();
-    await tester.pumpWidget(
-        const MaterialApp(home: SplashScreen()));
+    await tester.pumpWidget(const MaterialApp(home: SplashScreen()));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 2200));
     await _settle(tester);
-    expect(find.byKey(const ValueKey('home_quick_cats')),
-        findsOneWidget);
+    expect(find.byKey(const ValueKey('home_quick_cats')), findsOneWidget);
     expect(tester.takeException(), isNull);
     ProfileStore.resetForTests();
     await _dispose(tester);
   });
 
-  testWidgets('Splash goes to Login when seen but logged out',
-      (tester) async {
-    SharedPreferences.setMockInitialValues({
-      'oxro_seen_onboarding': true,
-    });
+  testWidgets('Splash goes to Login when seen but logged out', (tester) async {
+    SharedPreferences.setMockInitialValues({'oxro_seen_onboarding': true});
     ProfileStore.resetForTests();
-    await tester.pumpWidget(
-        const MaterialApp(home: SplashScreen()));
+    await tester.pumpWidget(const MaterialApp(home: SplashScreen()));
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 2200));
     await _settle(tester);
@@ -218,22 +205,17 @@ void main() {
   });
 
   testWidgets('Edit screen saves name', (tester) async {
-    await ProfileStore.instance
-        .save(email: 'a@b.co', name: 'Old Name');
-    await tester.pumpWidget(
-        const MaterialApp(home: EditProfileScreen()));
+    await ProfileStore.instance.save(email: 'a@b.co', name: 'Old Name');
+    await tester.pumpWidget(const MaterialApp(home: EditProfileScreen()));
     await _settle(tester);
 
     expect(find.byKey(const ValueKey('edit_name')), findsOneWidget);
-    await tester.enterText(
-        find.byKey(const ValueKey('edit_name')), 'x');
+    await tester.enterText(find.byKey(const ValueKey('edit_name')), 'x');
     await tester.tap(find.byKey(const ValueKey('edit_save')));
     await _settle(tester);
-    expect(find.text('Enter a valid name (min 3 letters)'),
-        findsOneWidget);
+    expect(find.text('Enter a valid name (min 3 letters)'), findsOneWidget);
 
-    await tester.enterText(
-        find.byKey(const ValueKey('edit_name')), 'New Name');
+    await tester.enterText(find.byKey(const ValueKey('edit_name')), 'New Name');
     await tester.tap(find.byKey(const ValueKey('edit_save')));
     await _settle(tester);
     expect(ProfileStore.instance.displayName, 'New Name');
@@ -242,8 +224,7 @@ void main() {
   });
 
   testWidgets('Account shows saved name + edit opens', (tester) async {
-    await ProfileStore.instance
-        .save(email: 'priya@oxro.in', name: 'Priya');
+    await ProfileStore.instance.save(email: 'priya@oxro.in', name: 'Priya');
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
@@ -267,26 +248,24 @@ void main() {
   });
 
   testWidgets('Edit saves phone + rejects bad phone', (tester) async {
-    await ProfileStore.instance
-        .save(email: 'a@b.co', name: 'Old Name');
-    await tester.pumpWidget(
-        const MaterialApp(home: EditProfileScreen()));
+    await ProfileStore.instance.save(email: 'a@b.co', name: 'Old Name');
+    await tester.pumpWidget(const MaterialApp(home: EditProfileScreen()));
     await _settle(tester);
 
     expect(find.byKey(const ValueKey('edit_phone')), findsOneWidget);
     expect(find.text('+91'), findsOneWidget);
 
-    await tester.enterText(
-        find.byKey(const ValueKey('edit_name')), 'New Name');
-    await tester.enterText(
-        find.byKey(const ValueKey('edit_phone')), '123');
+    await tester.enterText(find.byKey(const ValueKey('edit_name')), 'New Name');
+    await tester.enterText(find.byKey(const ValueKey('edit_phone')), '123');
     await tester.tap(find.byKey(const ValueKey('edit_save')));
     await _settle(tester);
     expect(find.text('Enter valid 10-digit mobile'), findsOneWidget);
     expect(ProfileStore.instance.phone, isNull);
 
     await tester.enterText(
-        find.byKey(const ValueKey('edit_phone')), '9876543210');
+      find.byKey(const ValueKey('edit_phone')),
+      '9876543210',
+    );
     await tester.tap(find.byKey(const ValueKey('edit_save')));
     await _settle(tester);
     // Saved state shows before auto-pop.
@@ -302,11 +281,9 @@ void main() {
       tester.view.physicalSize = size;
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
-      await tester.pumpWidget(
-          const MaterialApp(home: EditProfileScreen()));
+      await tester.pumpWidget(const MaterialApp(home: EditProfileScreen()));
       await _settle(tester);
-      expect(tester.takeException(), isNull,
-          reason: 'edit at $size');
+      expect(tester.takeException(), isNull, reason: 'edit at $size');
       await _dispose(tester);
     }
   });

@@ -14,6 +14,7 @@ class OrderBill {
     required this.discountPaise,
     required this.grandTotalPaise,
     required this.configVersion,
+    this.donationPaise = 0,
   });
 
   final int itemSubtotalPaise;
@@ -27,6 +28,9 @@ class OrderBill {
   final int grandTotalPaise;
   final int configVersion;
 
+  /// OXRO Foundation donation included in grandTotalPaise.
+  final int donationPaise;
+
   Map<String, dynamic> toJson() => {
     'itemSubtotalPaise': itemSubtotalPaise,
     'packagingPaise': packagingPaise,
@@ -38,6 +42,7 @@ class OrderBill {
     'discountPaise': discountPaise,
     'grandTotalPaise': grandTotalPaise,
     'configVersion': configVersion,
+    'donationPaise': donationPaise,
   };
 
   static OrderBill fromJson(Map<String, dynamic> m) => OrderBill(
@@ -51,5 +56,6 @@ class OrderBill {
     discountPaise: (m['discountPaise'] as num?)?.toInt() ?? 0,
     grandTotalPaise: (m['grandTotalPaise'] as num?)?.toInt() ?? 0,
     configVersion: (m['configVersion'] as num?)?.toInt() ?? 1,
+    donationPaise: (m['donationPaise'] as num?)?.toInt() ?? 0,
   );
 }

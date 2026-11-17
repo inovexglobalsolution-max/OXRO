@@ -225,6 +225,12 @@ const checkoutController = {
     return res.status(201).json({ order: created.order || order });
   },
 
+  /** Public gateway config for the app (merchant VPA for direct UPI intent). */
+  gatewayConfig: (req, res) => {
+    const merchantVpa = String(process.env.OXRO_MERCHANT_VPA || '').trim();
+    return res.status(200).json({ merchantVpa, merchantName: 'OXRO' });
+  },
+
   /** Create a Razorpay order (server-side, keeps key_secret secret). */
   createRazorpayOrder: async (req, res) => {
     const keyId = process.env.RAZORPAY_KEY_ID;

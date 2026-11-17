@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/features/bag/presentation/screens/bag_screen.dart';
 import 'package:oxro/features/dineout/presentation/screens/dineout_screen.dart';
-import 'package:oxro/features/cart/data/cart_store.dart';
+import 'package:oxro/app/widgets/add_button.dart';
 import 'package:oxro/features/home/presentation/screens/home_screen.dart';
 
 class OxroBottomNav extends StatelessWidget {
@@ -189,51 +189,41 @@ class _NavCart extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: CartStore.instance,
-      builder: (context, _) {
-        final count = CartStore.instance.count;
-        return GestureDetector(
-          key: const ValueKey('nav_cart'),
-          onTap: onTap,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              Container(
-                key: const ValueKey('nav_cart_button'),
-                width: 58,
-                height: 58,
-                decoration: BoxDecoration(
-                  shape: BoxShape.circle,
-                  gradient: const LinearGradient(
-                    colors: [Color(0xFFFF7900), Color(0xFF1746C8)],
-                    begin: Alignment.topLeft,
-                    end: Alignment.bottomRight,
-                  ),
-                  border: Border.all(color: Colors.white, width: 3),
-                  boxShadow: const [
-                    BoxShadow(color: Color(0x55000000), blurRadius: 16, offset: Offset(0, 6)),
-                  ],
-                ),
-                child: const Icon(Icons.shopping_cart_rounded, size: 24, color: Colors.white),
+    return GestureDetector(
+      key: const ValueKey('nav_cart'),
+      onTap: onTap,
+      child: Stack(
+        clipBehavior: Clip.none,
+        children: [
+          Container(
+            key: const ValueKey('nav_cart_button'),
+            width: 58,
+            height: 58,
+            decoration: BoxDecoration(
+              shape: BoxShape.circle,
+              gradient: const LinearGradient(
+                colors: [Color(0xFFFF7900), Color(0xFF1746C8)],
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
               ),
-              if (count > 0)
-                Positioned(
-                  right: -2,
-                  top: -2,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
-                    decoration: BoxDecoration(
-                      color: Colors.red,
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Text('$count', style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
-                  ),
+              border: Border.all(color: Colors.white, width: 3),
+              boxShadow: const [
+                BoxShadow(
+                  color: Color(0x55000000),
+                  blurRadius: 16,
+                  offset: Offset(0, 6),
                 ),
-            ],
+              ],
+            ),
+            child: const Icon(
+              Icons.shopping_cart_rounded,
+              size: 24,
+              color: Colors.white,
+            ),
           ),
-        );
-      },
+          const Positioned(right: -2, top: -2, child: BagBadge()),
+        ],
+      ),
     );
   }
 }
@@ -241,7 +231,10 @@ class _NavCart extends StatelessWidget {
 void handleShopNav(BuildContext context, int i) {
   switch (i) {
     case 2:
-      pushScreen(context, BagScreen(onShopNow: () => Navigator.of(context).maybePop()));
+      pushScreen(
+        context,
+        BagScreen(onShopNow: () => Navigator.of(context).maybePop()),
+      );
       return;
     case 3:
       pushScreen(context, const DineoutScreen());
@@ -280,7 +273,6 @@ class HideableOxroBottomNav extends StatelessWidget {
     );
   }
 }
-
 
 /// Reusable hide-on-scroll logic
 mixin AutoHideNavState<T extends StatefulWidget> on State<T> {

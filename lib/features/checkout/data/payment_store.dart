@@ -28,7 +28,7 @@ const paymentSubs = {
 ///
 /// The bill is computed by [PricingEngine] from [PricingConfigStore] so the
 /// platform fee, taxes, delivery and tip all come from one versioned source.
-/// Totals: items + delivery + platform fee + GST + tip − coupon.
+/// Totals: items + delivery + platform fee + GST + tip − coupon + donation.
 class PaymentStore extends ChangeNotifier {
   PaymentStore._();
 
@@ -39,8 +39,10 @@ class PaymentStore extends ChangeNotifier {
   static void resetForTests() {
     instance._method = PaymentMethod.upi;
     instance._paymentLabel = paymentLabels[PaymentMethod.upi]!;
+    instance._upiApp = null;
     instance._coupon = '';
     instance._tipPaise = 0;
+    instance._donationPaise = 0;
     instance._codCashAmount = null;
     instance._codChangePreference = null;
     instance._codTxnId = null;
@@ -53,6 +55,11 @@ class PaymentStore extends ChangeNotifier {
   PaymentMethod _method = PaymentMethod.upi;
   String _paymentLabel = paymentLabels[PaymentMethod.upi]!;
 
+  /// Which UPI app the customer picked for the direct intent path
+  /// ('gpay' | 'phonepe' | 'paytm' | 'whatsapp' | 'any'), or null when the
+  /// selection has no direct-intent target (cards, COD, UPI-ID, etc.).
+  String? _upiApp;
+
   /// Applied coupon code only — discount/shipping are recomputed live
   /// from the current cart so shrinking the bag auto-invalidates
   /// stale savings (no money-loss window).
@@ -61,6 +68,10 @@ class PaymentStore extends ChangeNotifier {
 
   /// Customer tip in paise (100% passed to the delivery partner).
   int _tipPaise = 0;
+
+  /// OXRO Foundation donation in paise — kept separate from the
+  /// delivery partner tip; rides on top of the quote everywhere.
+  int _donationPaise = 0;
 
   /// Smart Change: cash amount entered by customer for COD (rupees).
   double? _codCashAmount;
@@ -113,6 +124,13 @@ class PaymentStore extends ChangeNotifier {
   PaymentMethod get method => _method;
   String get coupon => _coupon;
   int get tipPaise => _tipPaise;
+  int get donationPaise => _donationPaise;
+
+  /// The selected UPI app for the direct-intent path, or null.
+  String? get upiApp => _upiApp;
+
+  /// Foundation donation in rupees.
+  int get donation => _donationPaise ~/ 100;
 
   /// Smart Change: cash amount entered by customer for COD (rupees).
   double? get codCashAmount => _codCashAmount;
@@ -168,6 +186,13 @@ class PaymentStore extends ChangeNotifier {
     notifyListeners();
   }
 
+  void setDonationPaise(int paise) {
+    final v = paise < 0 ? 0 : paise;
+    if (v == _donationPaise) return;
+    _donationPaise = v;
+    notifyListeners();
+  }
+
   void setCodCashAmount(double? amount) {
     if (amount == _codCashAmount) return;
     _codCashAmount = amount;
@@ -209,8 +234,9 @@ class PaymentStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void select(PaymentMethod m, {String? label}) {
+  void select(PaymentMethod m, {String? label, String? upiApp}) {
     _method = m;
+    _upiApp = m == PaymentMethod.upi ? upiApp : null;
     if (label != null) {
       _paymentLabel = label;
     } else {
@@ -310,8 +336,8 @@ class PaymentStore extends ChangeNotifier {
   /// food-conversion phase groups this per restaurant for split orders.
   OrderQuote get quote => quoteForItemsTotal(itemsTotal);
 
-  int get toPay => quote.grandTotalPaise ~/ 100;
+  int get toPay => (quote.grandTotalPaise + _donationPaise) ~/ 100;
 
   /// Exact grand total in paise (for invoices/tests).
-  int get toPayPaise => quote.grandTotalPaise;
+  int get toPayPaise => quote.grandTotalPaise + _donationPaise;
 }

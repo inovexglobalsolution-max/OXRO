@@ -10,23 +10,31 @@ void main() {
     final labels = <String>{};
     var subCount = 0;
     for (final c in foodCategories) {
-      expect(labels.add(c.label), isTrue,
-          reason: 'duplicate category ${c.label}');
+      expect(
+        labels.add(c.label),
+        isTrue,
+        reason: 'duplicate category ${c.label}',
+      );
       final subs = subcategoriesFor(c.label);
-      expect(subs, isNotEmpty,
-          reason: '${c.label} has no sub-categories');
+      expect(subs, isNotEmpty, reason: '${c.label} has no sub-categories');
       final subSet = <String>{};
       for (final s in subs) {
-        expect(subSet.add(s), isTrue,
-            reason: 'duplicate sub "$s" in ${c.label}');
+        expect(
+          subSet.add(s),
+          isTrue,
+          reason: 'duplicate sub "$s" in ${c.label}',
+        );
       }
       subCount += subs.length;
     }
 
     expect(subCount, 291);
     for (final key in foodSubcategories.keys) {
-      expect(labels.contains(key), isTrue,
-          reason: 'orphan sub-category group "$key"');
+      expect(
+        labels.contains(key),
+        isTrue,
+        reason: 'orphan sub-category group "$key"',
+      );
     }
   });
 

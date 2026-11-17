@@ -103,6 +103,11 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
+    await tester.drag(
+      find.byKey(const ValueKey('home_scroll')),
+      const Offset(0, -400),
+    );
+    await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('food_cuisine_3')));
     await _settle(tester);
     expect(find.byKey(const ValueKey('restaurant_list')), findsOneWidget);

@@ -38,10 +38,12 @@ void main() {
     );
     await _settle(tester);
 
-    // Shared nav: Delivery · Cart · Dining, account tab removed.
-    expect(find.text('Delivery'), findsOneWidget);
+    // Shared nav: Home · Favorite · Cart · Dining · Chat.
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Favorite'), findsOneWidget);
     expect(find.byKey(const ValueKey('nav_cart')), findsOneWidget);
     expect(find.text('Dining'), findsOneWidget);
+    expect(find.text('Chat'), findsOneWidget);
     expect(find.byKey(const ValueKey('nav_under250')), findsNothing);
     expect(find.byKey(const ValueKey('nav_account')), findsNothing);
     expect(tester.takeException(), isNull);
@@ -84,7 +86,7 @@ void main() {
     );
     await _settle(tester);
 
-    await tester.tap(find.byKey(const ValueKey('nav_delivery')));
+    await tester.tap(find.byKey(const ValueKey('nav_home')));
     await _settle(tester);
     expect(find.byKey(const ValueKey('home_quick_cats')), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -111,7 +113,7 @@ void main() {
     final nav = find.byKey(const ValueKey('oxro_bottom_nav'));
     expect(nav, findsOneWidget);
     expect(
-      find.descendant(of: nav, matching: find.text('Delivery')),
+      find.descendant(of: nav, matching: find.text('Home')),
       findsOneWidget,
     );
     expect(

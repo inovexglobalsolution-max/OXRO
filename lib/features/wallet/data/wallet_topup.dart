@@ -69,6 +69,10 @@ class WalletTopUp {
   static bool get canAttemptPayment =>
       debugFlowOverride != null || CustomerIdentity.networkEnabled;
 
+  /// Production gate for the test seam — true when a widget test drives the
+  /// flow through [debugFlowOverride] (screens skip UI gates in that case).
+  static bool get flowOverrideActive => debugFlowOverride != null;
+
   static Future<WalletTopUpResult> run(int rupees) async {
     final validationError = WalletTopUp.validationError(rupees);
     if (validationError != null) {

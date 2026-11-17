@@ -29,12 +29,13 @@ void main() {
   setUp(CartStore.resetForTests);
   tearDown(CartStore.resetForTests);
 
-  testWidgets('PLP shows floating bar when cart non-empty',
-      (tester) async {
+  testWidgets('PLP shows floating bar when cart non-empty', (tester) async {
     CartStore.instance.add(_p);
-    await tester.pumpWidget(const MaterialApp(
-      home: ProductListingScreen(title: 'T', leafs: ['L1']),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ProductListingScreen(title: 'T', leafs: ['L1']),
+      ),
+    );
     await _settle(tester);
 
     expect(find.byKey(const ValueKey('cart_bar')), findsOneWidget);
@@ -42,22 +43,23 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('PLP hides floating bar when cart empty',
-      (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-      home: ProductListingScreen(title: 'T', leafs: ['L1']),
-    ));
+  testWidgets('PLP hides floating bar when cart empty', (tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ProductListingScreen(title: 'T', leafs: ['L1']),
+      ),
+    );
     await _settle(tester);
 
     expect(find.byKey(const ValueKey('cart_bar')), findsNothing);
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('PDP has no floating bar (sticky bar only)',
-      (tester) async {
+  testWidgets('PDP has no floating bar (sticky bar only)', (tester) async {
     CartStore.instance.add(_p);
     await tester.pumpWidget(
-        const MaterialApp(home: ProductDetailScreen(product: _p)));
+      const MaterialApp(home: ProductDetailScreen(product: _p)),
+    );
     await _settle(tester);
 
     // Floating bar removed from PDP — content never covered.
@@ -68,11 +70,9 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('Search shows floating bar when cart non-empty',
-      (tester) async {
+  testWidgets('Search shows floating bar when cart non-empty', (tester) async {
     CartStore.instance.add(_p);
-    await tester.pumpWidget(
-        const MaterialApp(home: SearchScreen()));
+    await tester.pumpWidget(const MaterialApp(home: SearchScreen()));
     await _settle(tester);
 
     expect(find.byKey(const ValueKey('cart_bar')), findsOneWidget);
@@ -81,9 +81,11 @@ void main() {
 
   testWidgets('GO opens Bag from PLP', (tester) async {
     CartStore.instance.add(_p);
-    await tester.pumpWidget(const MaterialApp(
-      home: ProductListingScreen(title: 'T', leafs: ['L1']),
-    ));
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ProductListingScreen(title: 'T', leafs: ['L1']),
+      ),
+    );
     await _settle(tester);
 
     await tester.tap(find.byKey(const ValueKey('cart_bar_go')));

@@ -1,6 +1,5 @@
 import 'dart:async';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -8,6 +7,7 @@ import 'package:flutter/foundation.dart';
 import 'package:oxro/app/api/api_client.dart';
 import 'package:oxro/app/api/auth_interceptor.dart';
 import 'package:oxro/app/api/customer_identity.dart';
+import 'package:oxro/app/platform/platform_env.dart';
 
 /// Server-confirmed Smart Change activation.
 class SmartChangeActivation {
@@ -153,16 +153,16 @@ class SmartChangeRepo {
       throw const SmartChangeException(
         'OXRO Smart Change server is not responding. Check that the backend is running and try again.',
       );
-    } on SocketException catch (e) {
-      debugPrint('SmartChangeRepo.activate: socket — $e');
-      throw const SmartChangeException(
-        'Could not reach OXRO Smart Change. Please try again.',
-      );
     } on FormatException catch (e) {
       debugPrint('SmartChangeRepo.activate: bad JSON — $e');
       throw const SmartChangeException('Smart Change activation failed');
     } catch (e) {
       debugPrint('SmartChangeRepo.activate: $e');
+      if (isSocketException(e)) {
+        throw const SmartChangeException(
+          'Could not reach OXRO Smart Change. Please try again.',
+        );
+      }
       throw SmartChangeException('Smart Change activation failed: $e');
     }
   }

@@ -155,9 +155,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
                                   color: OxroColors.charcoal,
-                                  fontFeatures: [
-                                    FontFeature.tabularFigures(),
-                                  ],
+                                  fontFeatures: [FontFeature.tabularFigures()],
                                 ),
                               ),
                             ),
@@ -286,7 +284,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                       : null,
                                   'platform_${quote.platformFeePaise}',
                                 ),
-                                 if (quote.tipPaise > 0) ...[
+                                if (quote.tipPaise > 0) ...[
                                   const SizedBox(height: 2),
                                   _billRow(
                                     context,

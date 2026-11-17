@@ -40,6 +40,13 @@ class OxroColors {
   static const homeBg = Color(0xFFF7F7F7);
   static const coral = Color(0xFFFF5A5F);
 
+  // OXRO logo palette — orange square + blue dot of the app logo.
+  static const logoOrangeTop = Color(0xFFFF8A00);
+  static const logoOrangeMid = Color(0xFFFF6A00);
+  static const logoOrangeBottom = Color(0xFFFF3D00);
+  static const logoBlueTop = Color(0xFF1E9BF0);
+  static const logoBlueBottom = Color(0xFF1F6FEB);
+
   // OXRO PREMIUM — burgundy + cream membership palette.
   static const premiumDeep = Color(0xFF2A0714);
   static const premiumBurgundy = Color(0xFF4A0E24);

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/filter_chip_row.dart';
@@ -7,9 +8,8 @@ import 'package:oxro/app/widgets/food_image.dart';
 import 'package:oxro/app/widgets/rating_chip.dart';
 import 'package:oxro/features/dineout/data/dineout_repo.dart';
 import 'package:oxro_pricing/oxro_pricing.dart';
-import 'package:oxro/features/dineout/data/reservation_payment.dart';
-import 'package:oxro/features/dineout/presentation/screens/reservation_payment_screen.dart';
-import 'package:oxro/app/widgets/oxro_snack.dart';
+import 'package:oxro/features/dineout/data/reservation.dart';
+import 'package:oxro/features/dineout/presentation/screens/reservation_success_screen.dart';
 
 class DineoutDetailScreen extends StatefulWidget {
   const DineoutDetailScreen({super.key, required this.restaurantId});
@@ -97,24 +97,23 @@ class _DineoutDetailScreenState extends State<DineoutDetailScreen> {
 
   Future<void> _book(DineoutRestaurant restaurant) async {
     if (_booking) return;
-    if (!ReservationPayment.canAttemptPayment) {
-      showOxroSnack(
-        context,
-        'Table request sent for $_guests at $_slot — we’ll confirm soon',
-      );
-      return;
-    }
     setState(() => _booking = true);
     try {
-      await Navigator.of(context).push<ReservationPaymentResult>(
-        MaterialPageRoute(
-          builder: (_) => ReservationPaymentScreen(
-            restaurantId: restaurant.id,
-            restaurantName: restaurant.name,
-            guests: _guests,
-            slot: _slot,
-          ),
+      final reservation = await ReservationService.create(
+        restaurantId: restaurant.id,
+        restaurantName: restaurant.name,
+        restaurantArea: restaurant.area,
+        imageUrl: restaurant.imageUrl,
+        distanceKm: restaurant.distanceKm,
+        guests: _guests,
+        slot: _slot,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        OxroPageRoute(
+          builder: (_) => ReservationSuccessScreen(reservation: reservation),
         ),
+        (route) => route.isFirst,
       );
     } finally {
       if (mounted) setState(() => _booking = false);
@@ -361,7 +360,7 @@ class _DineoutDetailScreenState extends State<DineoutDetailScreen> {
                     ),
                     const SizedBox(height: 2),
                     const Text(
-                      '₹7 fee · online only',
+                      'Free booking',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 10, color: OxroColors.muted),

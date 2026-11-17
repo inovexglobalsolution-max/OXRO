@@ -1,14 +1,39 @@
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 
 import 'package:flutter/material.dart';
 import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import 'package:oxro/app/api/api_client.dart';
 import 'package:oxro/app/api/customer_identity.dart';
+import 'package:oxro/features/checkout/data/gateway_config.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
+import 'package:oxro/features/checkout/data/upi_intent.dart';
 
-/// Payment gateway. Real Razorpay checkout for UPI/Card; COD handled by caller.
+/// Result of [PaymentGateway.charge].
+///
+/// [upiIntentLaunched] is true when the bill was handed to the UPI app
+/// directly (unverified, fire-and-forget). Callers then hold the order
+/// behind an "I've paid" confirmation instead of treating it as paid.
+class ChargeResult {
+  const ChargeResult({
+    required this.success,
+    this.upiIntentLaunched = false,
+    this.upiApp,
+  });
+
+  final bool success;
+  final bool upiIntentLaunched;
+  final String? upiApp;
+
+  static const failed = ChargeResult(success: false);
+  static const cod = ChargeResult(success: true);
+  static const paid = ChargeResult(success: true);
+}
+
+/// Payment gateway. Real Razorpay checkout for UPI/Card; direct UPI intent
+/// for UPI apps; COD handled by the caller.
 class PaymentGateway {
   PaymentGateway._();
 
@@ -20,23 +45,79 @@ class PaymentGateway {
   void failNextForTests() => _failNext = true;
 
   @visibleForTesting
-  void resetForTests() => _failNext = false;
+  void resetForTests() {
+    _failNext = false;
+    debugForceUpiIntent = false;
+    debugLaunchFails = false;
+    debugLastUpiUri = null;
+  }
 
-  Future<bool> charge(
+  /// Test hook: when true (and [CustomerIdentity.networkEnabled] is false,
+  /// i.e. under `FLUTTER_TEST`), the mock path records the intent URI in
+  /// [debugLastUpiUri] and reports the intent as launched.
+  @visibleForTesting
+  bool debugForceUpiIntent = false;
+
+  /// Test hook: force the launch to fail so the caller falls back to Razorpay.
+  @visibleForTesting
+  bool debugLaunchFails = false;
+
+  /// Test hook: last `upi://pay` URI built by the direct-intent path.
+  @visibleForTesting
+  String? debugLastUpiUri;
+
+  Future<ChargeResult> charge(
     PaymentMethod method,
     int amountPaise, {
     BuildContext? context,
   }) async {
-    if (method == PaymentMethod.cod) return true;
+    if (method == PaymentMethod.cod) return ChargeResult.cod;
 
-    // Test / offline / no-UI path: keep the legacy mock so widget tests stay deterministic.
+    final store = PaymentStore.instance;
+    final upiApp = method == PaymentMethod.upi ? store.upiApp : null;
+
+    // Test / offline / no-UI path: keep the legacy mock so widget tests stay
+    // deterministic, but still model the direct-intent branch when a test
+    // opts in via [debugForceUpiIntent].
     if (context == null || !CustomerIdentity.networkEnabled) {
+      if (debugForceUpiIntent && upiApp != null) {
+        debugLastUpiUri = _buildIntentUri(amountPaise, upiApp: upiApp);
+        if (debugLaunchFails) {
+          // Launch failed → caller falls back to the Razorpay mock (success).
+          return ChargeResult.paid;
+        }
+        return ChargeResult(
+          success: true,
+          upiIntentLaunched: true,
+          upiApp: upiApp,
+        );
+      }
       await Future<void>.delayed(const Duration(milliseconds: 1000));
       if (_failNext) {
         _failNext = false;
-        return false;
+        return ChargeResult.failed;
       }
-      return true;
+      return ChargeResult.paid;
+    }
+
+    // Direct UPI intent: hand the bill straight to the chosen UPI app.
+    if (upiApp != null) {
+      final config = await GatewayConfigStore.instance.load();
+      if (config.upiIntentAvailable && Platform.isAndroid) {
+        final uri = Uri.parse(
+          _buildIntentUri(amountPaise, config: config, upiApp: upiApp),
+        );
+        debugLastUpiUri = uri.toString();
+        final launched = await launchUpiIntent(uri, upiApp: upiApp);
+        if (launched) {
+          return ChargeResult(
+            success: true,
+            upiIntentLaunched: true,
+            upiApp: upiApp,
+          );
+        }
+        // Launch failed — fall through to the Razorpay checkout.
+      }
     }
 
     final client = ApiClient();
@@ -55,12 +136,14 @@ class PaymentGateway {
         debugPrint(
           'PaymentGateway: create order HTTP ${createRes.statusCode} ${createRes.body}',
         );
-        return false;
+        return ChargeResult.failed;
       }
       final created = jsonDecode(createRes.body) as Map<String, dynamic>;
       final keyId = created['keyId'] as String?;
       final razorpayOrderId = created['razorpayOrderId'] as String?;
-      if (keyId == null || razorpayOrderId == null) return false;
+      if (keyId == null || razorpayOrderId == null) {
+        return ChargeResult.failed;
+      }
 
       // 2. Open Razorpay checkout (GPay/UPI/Cards).
       final completer = Completer<Map<String, dynamic>?>();
@@ -102,7 +185,7 @@ class PaymentGateway {
       );
       razorpay.clear();
 
-      if (result == null) return false;
+      if (result == null) return ChargeResult.failed;
 
       // 3. Verify signature server-side.
       final verifyRes = await client.post(
@@ -114,10 +197,30 @@ class PaymentGateway {
         },
         timeout: const Duration(seconds: 30),
       );
-      return verifyRes.statusCode == 200;
+      return (verifyRes.statusCode == 200)
+          ? ChargeResult.paid
+          : ChargeResult.failed;
     } catch (e, st) {
       debugPrint('PaymentGateway.charge: $e\n$st');
-      return false;
+      return ChargeResult.failed;
     }
+  }
+
+  String _buildIntentUri(
+    int amountPaise, {
+    GatewayConfig? config,
+    String? upiApp,
+  }) {
+    final vpa = config?.merchantVpa ?? 'oxro@okaxis';
+    final paise = amountPaise < 0 ? 0 : amountPaise;
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    final uri = buildUpiPayUri(
+      merchantVpa: vpa,
+      merchantName: config?.merchantName ?? 'OXRO',
+      amountPaise: paise,
+      transactionRef: 'oxro_$ts',
+      transactionNote: 'OXRO order payment',
+    );
+    return uri.toString();
   }
 }

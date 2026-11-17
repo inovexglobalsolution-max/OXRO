@@ -3,7 +3,8 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:google_maps_flutter/google_maps_flutter.dart';
+import 'package:flutter_map/flutter_map.dart';
+import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:share_plus/share_plus.dart';
 import 'package:oxro_pricing/oxro_pricing.dart';
@@ -32,8 +33,8 @@ import 'package:oxro/features/restaurants/data/restaurant.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 import 'package:oxro/features/restaurants/presentation/screens/restaurant_screen.dart';
 
-const _headerGreen = Color(0xFF15803D);
-const _headerGreenSoft = Color(0xFF166534);
+const _headerGreen = Color(0xFFFF6A00);
+const _headerGreenSoft = Color(0xFFE65100);
 
 class TrackingScreen extends StatefulWidget {
   const TrackingScreen({super.key, required this.orderId});
@@ -55,7 +56,10 @@ class _TrackingScreenState extends State<TrackingScreen>
   final _directions = DirectionsClient();
   final _scroll = ScrollController();
 
-  GoogleMapController? _mapController;
+  final _mapController = MapController();
+  final _connectivity = Connectivity();
+  StreamSubscription<List<ConnectivityResult>>? _connSub;
+  bool _mapOnline = true;
   Timer? _poll;
   LiveTracking? _live;
   List<latlng.LatLng> _routePoints = const [];
@@ -86,6 +90,7 @@ class _TrackingScreenState extends State<TrackingScreen>
       duration: const Duration(milliseconds: 1800),
     )..repeat(reverse: true);
     _scroll.addListener(_onScroll);
+    _watchConnectivity();
     _poll = Timer.periodic(const Duration(seconds: 15), (_) => _refreshLive());
     WidgetsBinding.instance.addPostFrameCallback(
       (_) => _refreshLive(force: true),
@@ -95,15 +100,50 @@ class _TrackingScreenState extends State<TrackingScreen>
   @override
   void dispose() {
     _poll?.cancel();
+    _connSub?.cancel();
     _customInstructionController.dispose();
     _ambient.dispose();
     _entry.dispose();
-    _mapController?.dispose();
     _scroll
       ..removeListener(_onScroll)
       ..dispose();
     _collapse.dispose();
     super.dispose();
+  }
+
+  /// Tracks connectivity so the live map swaps to the existing offline
+  /// card immediately on disconnect and recovers automatically on reconnect.
+  /// Plugin calls are guarded — under `flutter test` the platform channel
+  /// is absent and the map stays in its default online state.
+  Future<void> _watchConnectivity() async {
+    try {
+      final initial = await _connectivity.checkConnectivity();
+      final online = _anyOnline(initial);
+      if (mounted && online != _mapOnline) {
+        setState(() => _mapOnline = online);
+      } else {
+        _mapOnline = online;
+      }
+    } catch (_) {
+      _mapOnline = true;
+    }
+    try {
+      _connSub = _connectivity.onConnectivityChanged.listen(
+        (results) => _onConnectivityChanged(_anyOnline(results)),
+        onError: (_) {},
+      );
+    } catch (_) {
+      _connSub = null;
+    }
+  }
+
+  static bool _anyOnline(List<ConnectivityResult> results) =>
+      results.any((r) => r != ConnectivityResult.none);
+
+  void _onConnectivityChanged(bool online) {
+    if (!mounted || online == _mapOnline) return;
+    setState(() => _mapOnline = online);
+    if (online) _refreshLive(force: true);
   }
 
   void _onScroll() {
@@ -717,10 +757,10 @@ class _TrackingScreenState extends State<TrackingScreen>
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
-          if (!CustomerIdentity.networkEnabled)
+          if (!CustomerIdentity.networkEnabled || !_mapOnline)
             _mapOfflineFallback()
           else
-            _googleMap(status: status, eta: eta, live: live),
+            _osmMap(status: status, eta: eta, live: live),
           // ETA pill overlay
           Positioned(
             left: 10,
@@ -822,7 +862,7 @@ class _TrackingScreenState extends State<TrackingScreen>
     return '$eta min ETA';
   }
 
-  Widget _googleMap({
+  Widget _osmMap({
     required OrderStatus status,
     required int eta,
     required LiveTracking? live,
@@ -834,63 +874,78 @@ class _TrackingScreenState extends State<TrackingScreen>
     if (customerLat == null || customerLng == null) {
       return _mapOfflineFallback();
     }
-    final customer = LatLng(customerLat, customerLng);
+    final customer = latlng.LatLng(customerLat, customerLng);
     final displayed = _displayedPartner;
     final partnerLat = live?.partnerLat;
     final partnerLng = live?.partnerLng;
-    final LatLng? partner = displayed != null
-        ? LatLng(displayed.latitude, displayed.longitude)
-        : (partnerLat != null && partnerLng != null
-              ? LatLng(partnerLat, partnerLng)
-              : null);
+    final latlng.LatLng? partner =
+        displayed ??
+        (partnerLat != null && partnerLng != null
+            ? latlng.LatLng(partnerLat, partnerLng)
+            : null);
 
-    final markers = <Marker>{
-      Marker(
-        markerId: const MarkerId('customer_destination'),
-        position: customer,
-        infoWindow: const InfoWindow(title: 'Delivery address'),
-        icon: BitmapDescriptor.defaultMarkerWithHue(BitmapDescriptor.hueBlue),
+    return FlutterMap(
+      mapController: _mapController,
+      options: MapOptions(
+        initialCenter: customer,
+        initialZoom: 13,
+        minZoom: 4,
+        maxZoom: 19,
+        onMapReady: () => _fitCamera(customer, partner),
       ),
-      if (partner != null)
-        Marker(
-          markerId: const MarkerId('delivery_partner'),
-          position: partner,
-          infoWindow: InfoWindow(
-            title: live?.partnerName ?? 'Delivery partner',
-            snippet: _routeDistanceKm != null
-                ? '${_routeDistanceKm!.toStringAsFixed(1)} km away'
-                : 'En route',
-          ),
-          icon: BitmapDescriptor.defaultMarkerWithHue(
-            BitmapDescriptor.hueGreen,
-          ),
+      children: [
+        TileLayer(
+          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
+          userAgentPackageName: 'com.oxro.app',
         ),
-    };
-
-    return GoogleMap(
-      initialCameraPosition: CameraPosition(target: customer, zoom: 13),
-      onMapCreated: (controller) {
-        _mapController = controller;
-        _fitCamera(customer, partner);
-      },
-      markers: markers,
-      polylines: _routePoints.length >= 2
-          ? {
-              Polyline(
-                polylineId: const PolylineId('delivery_route'),
-                color: const Color(0xFF4285F4),
-                width: 5,
-                points: _routePoints
-                    .map((p) => LatLng(p.latitude, p.longitude))
-                    .toList(),
+        if (_routePoints.length >= 2)
+          PolylineLayer(
+            polylines: [
+               Polyline(
+                 points: _routePoints,
+                 color: const Color(0xFFFF6A00),
+                 strokeWidth: 5,
+               ),
+            ],
+          ),
+        MarkerLayer(
+          markers: [
+            Marker(
+              point: customer,
+              width: 40,
+              height: 40,
+              child: const Tooltip(
+                message: 'Delivery address',
+                child: Icon(
+                  Icons.location_on_rounded,
+                  size: 40,
+                  color: Color(0xFF2563EB),
+                ),
               ),
-            }
-          : const {},
-      myLocationButtonEnabled: false,
-      zoomControlsEnabled: false,
-      compassEnabled: false,
-      mapToolbarEnabled: false,
-      liteModeEnabled: false,
+            ),
+            if (partner != null)
+              Marker(
+                point: partner,
+                width: 44,
+                height: 44,
+                child: Tooltip(
+                  message: _routeDistanceKm != null
+                      ? '${live?.partnerName ?? 'Delivery partner'} • '
+                            '${_routeDistanceKm!.toStringAsFixed(1)} km away'
+                      : live?.partnerName ?? 'Delivery partner',
+                   child: Icon(
+                     Icons.delivery_dining_rounded,
+                     size: 44,
+                     color: const Color(0xFFFF6A00),
+                   ),
+                ),
+              ),
+          ],
+        ),
+        const SimpleAttributionWidget(
+          source: Text('© OpenStreetMap contributors'),
+        ),
+      ],
     );
   }
 
@@ -927,22 +982,18 @@ class _TrackingScreenState extends State<TrackingScreen>
     );
   }
 
-  Future<void> _fitCamera(LatLng customer, LatLng? partner) async {
+  void _fitCamera(latlng.LatLng customer, latlng.LatLng? partner) {
     if (partner == null) {
-      await _mapController?.animateCamera(
-        CameraUpdate.newCameraPosition(
-          CameraPosition(target: customer, zoom: 13),
-        ),
-      );
+      _mapController.move(customer, 13);
       return;
     }
     final bounds = _boundsFor([customer, partner]);
-    await _mapController?.animateCamera(
-      CameraUpdate.newLatLngBounds(bounds, 72),
+    _mapController.fitCamera(
+      CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(72)),
     );
   }
 
-  LatLngBounds _boundsFor(List<LatLng> points) {
+  LatLngBounds _boundsFor(List<latlng.LatLng> points) {
     var minLat = points.first.latitude;
     var maxLat = points.first.latitude;
     var minLng = points.first.longitude;
@@ -954,21 +1005,18 @@ class _TrackingScreenState extends State<TrackingScreen>
       if (p.longitude > maxLng) maxLng = p.longitude;
     }
     return LatLngBounds(
-      southwest: LatLng(minLat, minLng),
-      northeast: LatLng(maxLat, maxLng),
+      latlng.LatLng(minLat, minLng),
+      latlng.LatLng(maxLat, maxLng),
     );
   }
 
-  Future<void> _recenterCamera() async {
-    if (_mapController == null) return;
+  void _recenterCamera() {
     final live = _live;
     final customer = AddressStore.instance.address;
     final lat = live?.customerLat ?? customer?.latitude;
     final lng = live?.customerLng ?? customer?.longitude;
     if (lat == null || lng == null) return;
-    await _mapController!.animateCamera(
-      CameraUpdate.newLatLngZoom(LatLng(lat, lng), 14),
-    );
+    _mapController.move(latlng.LatLng(lat, lng), 14);
   }
 
   // ─── partner ────────────────────────────────────────────────

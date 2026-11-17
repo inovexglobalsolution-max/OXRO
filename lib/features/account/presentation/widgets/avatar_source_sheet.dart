@@ -55,8 +55,7 @@ Future<void> showAvatarSourceSheet(
               tileKey: const ValueKey('avatar_camera'),
               icon: Icons.photo_camera_rounded,
               label: 'Take a photo',
-              onTap: () =>
-                  Navigator.of(sheetContext).pop(_AvatarAction.camera),
+              onTap: () => Navigator.of(sheetContext).pop(_AvatarAction.camera),
             ),
             SizedBox(height: context.rs(8)),
             _SheetTile(
@@ -93,9 +92,7 @@ Future<void> showAvatarSourceSheet(
 
   try {
     final bytes = await AvatarPicker.instance.pick(
-      action == _AvatarAction.camera
-          ? ImageSource.camera
-          : ImageSource.gallery,
+      action == _AvatarAction.camera ? ImageSource.camera : ImageSource.gallery,
     );
     if (bytes == null) return;
     final err = await ProfileStore.instance.setAvatar(bytes);

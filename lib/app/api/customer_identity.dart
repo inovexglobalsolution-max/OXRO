@@ -1,8 +1,8 @@
-import 'dart:io';
 import 'dart:math' as math;
 
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:oxro/app/platform/platform_env.dart';
 import 'package:oxro/features/account/data/profile_store.dart';
 
 /// Stable customer identity shared by every API call.
@@ -45,6 +45,5 @@ class CustomerIdentity {
   }
 
   /// Network calls stay off under `flutter test` (fake-async + no server).
-  static bool get networkEnabled =>
-      Platform.environment['FLUTTER_TEST'] != 'true';
+  static bool get networkEnabled => readEnvironment('FLUTTER_TEST') != 'true';
 }

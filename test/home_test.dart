@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:oxro/app/data/dish_short_names.dart';
 import 'package:oxro/features/home/presentation/screens/home_screen.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 import 'package:oxro/features/search/data/search_repo.dart';
@@ -32,7 +33,7 @@ void main() {
     expect(find.byKey(const ValueKey('home_cuisine_strip')), findsOneWidget);
     expect(find.byKey(const ValueKey('home_quick_cats')), findsOneWidget);
     expect(find.byKey(const ValueKey('home_promo_hero')), findsOneWidget);
-    expect(find.byKey(const ValueKey('banner_cta_0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('premium_banner_card_0')), findsOneWidget);
     expect(find.byKey(const ValueKey('home_dineout_banner')), findsNothing);
     expect(find.byKey(const ValueKey('home_service_strip')), findsNothing);
     final scroll = find.byKey(const ValueKey('home_scroll'));
@@ -74,6 +75,11 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
+    await tester.drag(
+      find.byKey(const ValueKey('home_scroll')),
+      const Offset(0, -400),
+    );
+    await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('food_cuisine_1')));
     await _settle(tester);
 
@@ -141,17 +147,19 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('First banner opens a restaurant listing', (tester) async {
+  testWidgets('First banner opens the PREMIUM membership screen', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
-    final cta = find.byKey(const ValueKey('banner_cta_0'));
-    await tester.ensureVisible(cta);
+    final banner = find.byKey(const ValueKey('food_banner_0'));
+    await tester.ensureVisible(banner);
     await _settle(tester);
-    await tester.tap(cta);
+    await tester.tap(banner);
     await _settle(tester);
 
-    expect(find.byKey(const ValueKey('restaurant_list')), findsOneWidget);
+    expect(find.byKey(const ValueKey('premium_screen')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
@@ -184,9 +192,9 @@ void main() {
     final before = current();
     expect(before, isNotEmpty);
     expect(
-      SearchRepo.dishNames.any((n) => before.contains(n)),
+      SearchRepo.dishNames.any((n) => before.contains(shortDishName(n))),
       isTrue,
-      reason: 'hint should show a dish name',
+      reason: 'hint should show a short dish name',
     );
 
     await tester.pump(const Duration(milliseconds: 3300));
@@ -206,8 +214,13 @@ void main() {
     final hint = find.byKey(const ValueKey('food_search_hint'));
     expect(hint, findsOneWidget);
     expect(
-      find.descendant(of: hint, matching: find.byType(FittedBox)),
+      find.descendant(of: hint, matching: find.byType(Text)),
       findsOneWidget,
+    );
+    expect(
+      find.descendant(of: hint, matching: find.byType(FittedBox)),
+      findsNothing,
+      reason: 'hint must keep a fixed font size, never shrink-to-fit',
     );
     final label = tester
         .widget<Text>(
@@ -217,9 +230,9 @@ void main() {
         .toPlainText();
     expect(label, isNotEmpty);
     expect(
-      SearchRepo.dishNames.any((n) => label.contains(n)),
+      SearchRepo.dishNames.any((n) => label.contains(shortDishName(n))),
       isTrue,
-      reason: 'full dish name should be rendered',
+      reason: 'short dish name should be rendered',
     );
     expect(tester.takeException(), isNull);
     await _dispose(tester);
@@ -231,15 +244,33 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
-    expect(find.text('Delivery'), findsOneWidget);
+    expect(find.text('Home'), findsOneWidget);
+    expect(find.text('Favorite'), findsOneWidget);
+    expect(find.text('Delivery'), findsNothing);
     expect(find.text('Dining'), findsOneWidget);
     expect(find.byKey(const ValueKey('nav_cart')), findsOneWidget);
     expect(find.byKey(const ValueKey('nav_under250')), findsNothing);
     expect(find.byKey(const ValueKey('home_offer_selector')), findsOneWidget);
     expect(find.byKey(const ValueKey('nav_account')), findsNothing);
 
-    await tester.pump(const Duration(milliseconds: 1100));
-    await tester.tap(find.byKey(const ValueKey('home_offer_selector')));
+    // The cuisine rail scrolls horizontally — reveal the Under ₹250 tile
+    // by scrolling the page up (rail clears the bottom nav) and flinging
+    // the rail itself.
+    await tester.drag(
+      find.byKey(const ValueKey('home_scroll')),
+      const Offset(0, -400),
+    );
+    await _settle(tester);
+    final rail = find.byKey(const ValueKey('home_quick_cats'));
+    for (var i = 0; i < 2; i++) {
+      await tester.fling(rail, const Offset(-300, 0), 2000);
+      await _settle(tester);
+    }
+    await tester.drag(rail, const Offset(-120, 0));
+    await _settle(tester);
+    final tile = find.byKey(const ValueKey('home_under250_tile'));
+    expect(tile, findsOneWidget);
+    await tester.tap(tile);
     await _settle(tester);
     expect(find.byKey(const ValueKey('restaurant_list')), findsOneWidget);
     expect(find.text('Under ₹250'), findsWidgets);
@@ -273,7 +304,7 @@ void main() {
     expect(find.text('Active'), findsWidgets);
     expect(find.text('Past Orders'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('nav_delivery')));
+    await tester.tap(find.byKey(const ValueKey('nav_home')));
     await _settle(tester);
     expect(find.byKey(const ValueKey('home_scroll')), findsOneWidget);
     expect(tester.takeException(), isNull);
@@ -287,6 +318,11 @@ void main() {
       addTearDown(tester.view.resetPhysicalSize);
       await tester.pumpWidget(
         const MaterialApp(home: HomeScreen(welcomeName: 'Priya')),
+      );
+      await _settle(tester);
+      await tester.drag(
+        find.byKey(const ValueKey('home_scroll')),
+        const Offset(0, -400),
       );
       await _settle(tester);
       final visible = size.width < 400 ? 2 : 3;

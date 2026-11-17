@@ -75,8 +75,8 @@ void main() {
     );
     expect(tester.takeException(), isNull);
 
-    // Bar floats on Delivery + Account too, hides on Bag.
-    await tester.tap(find.byKey(const ValueKey('nav_delivery')));
+    // Bar floats on Home + Account too, hides on Bag.
+    await tester.tap(find.byKey(const ValueKey('nav_home')));
     await _settle(tester);
     expect(find.byKey(const ValueKey('cart_bar')), findsOneWidget);
 

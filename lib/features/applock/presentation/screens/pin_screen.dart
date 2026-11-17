@@ -20,8 +20,7 @@ class PinScreen extends StatefulWidget {
   State<PinScreen> createState() => _PinScreenState();
 }
 
-class _PinScreenState extends State<PinScreen>
-    with TickerProviderStateMixin {
+class _PinScreenState extends State<PinScreen> with TickerProviderStateMixin {
   String _pin = '';
   String? _error;
   int _wrong = 0;
@@ -66,8 +65,7 @@ class _PinScreenState extends State<PinScreen>
     });
     HapticFeedback.selectionClick();
     if (_pin.length == 4) {
-      final ok =
-          await ApplockStore.instance.verify(_pin);
+      final ok = await ApplockStore.instance.verify(_pin);
       if (!mounted) return;
       if (ok) {
         widget.onUnlock();
@@ -80,8 +78,7 @@ class _PinScreenState extends State<PinScreen>
           });
           _fail('Too many tries — wait 30s');
           _coolTimer?.cancel();
-          _coolTimer =
-              Timer.periodic(const Duration(seconds: 1), (t) {
+          _coolTimer = Timer.periodic(const Duration(seconds: 1), (t) {
             if (!mounted) return;
             if (_coolLeft <= 1) {
               t.cancel();
@@ -97,9 +94,11 @@ class _PinScreenState extends State<PinScreen>
         } else {
           final lock = ApplockStore.instance.lockLeft;
           setState(() => _pin = '');
-          _fail(lock > 0
-              ? 'Wrong PIN — wait ${lock}s'
-              : 'Wrong PIN (${5 - _wrong} tries left)');
+          _fail(
+            lock > 0
+                ? 'Wrong PIN — wait ${lock}s'
+                : 'Wrong PIN (${5 - _wrong} tries left)',
+          );
         }
       }
     }
@@ -132,15 +131,13 @@ class _PinScreenState extends State<PinScreen>
                   return Stack(
                     children: [
                       Positioned(
-                        top: -70 +
-                            14 * math.sin(t * math.pi * 2),
+                        top: -70 + 14 * math.sin(t * math.pi * 2),
                         right: -60,
                         child: Container(
                           width: 230,
                           height: 230,
                           decoration: BoxDecoration(
-                            color: OxroColors.primary
-                                .withValues(alpha: 0.10),
+                            color: OxroColors.primary.withValues(alpha: 0.10),
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -152,8 +149,7 @@ class _PinScreenState extends State<PinScreen>
                           width: 240,
                           height: 240,
                           decoration: BoxDecoration(
-                            color: OxroColors.royalBlue
-                                .withValues(alpha: 0.08),
+                            color: OxroColors.royalBlue.withValues(alpha: 0.08),
                             shape: BoxShape.circle,
                           ),
                         ),
@@ -166,8 +162,7 @@ class _PinScreenState extends State<PinScreen>
             SafeArea(
               child: Center(
                 child: ConstrainedBox(
-                  constraints: BoxConstraints(
-                      maxWidth: context.maxContentW),
+                  constraints: BoxConstraints(maxWidth: context.maxContentW),
                   child: Column(
                     children: [
                       const SizedBox(height: 24),
@@ -186,61 +181,60 @@ class _PinScreenState extends State<PinScreen>
                             ),
                           ],
                         ),
-                        child: const Icon(Icons.lock_outline,
-                            color: Colors.white, size: 30),
+                        child: const Icon(
+                          Icons.lock_outline,
+                          color: Colors.white,
+                          size: 30,
+                        ),
                       ),
                       SizedBox(height: context.rs(12)),
-                      Text(widget.title ?? 'Enter app PIN',
-                          style: TextStyle(
-                              fontSize: context.font(20),
-                              fontWeight: FontWeight.w800,
-                              color: OxroColors.dark)),
+                      Text(
+                        widget.title ?? 'Enter app PIN',
+                        style: TextStyle(
+                          fontSize: context.font(20),
+                          fontWeight: FontWeight.w800,
+                          color: OxroColors.dark,
+                        ),
+                      ),
                       SizedBox(height: context.rs(4)),
                       Text(
-                          _coolLeft > 0
-                              ? 'Locked for ${_coolLeft}s'
-                              : 'Your OXRO is locked',
-                          style: TextStyle(
-                              fontSize: context.font(13),
-                              color: OxroColors.muted)),
+                        _coolLeft > 0
+                            ? 'Locked for ${_coolLeft}s'
+                            : 'Your OXRO is locked',
+                        style: TextStyle(
+                          fontSize: context.font(13),
+                          color: OxroColors.muted,
+                        ),
+                      ),
                       SizedBox(height: context.rs(18)),
                       AnimatedBuilder(
                         animation: _shake,
                         builder: (context, _) {
                           final dx = _shake.value == 0
                               ? 0.0
-                              : 8 *
-                                  math.sin(_shake.value *
-                                      math.pi *
-                                      3);
+                              : 8 * math.sin(_shake.value * math.pi * 3);
                           return Transform.translate(
                             offset: Offset(dx, 0),
                             child: Row(
-                              mainAxisAlignment:
-                                  MainAxisAlignment.center,
+                              mainAxisAlignment: MainAxisAlignment.center,
                               children: [
                                 for (var i = 0; i < 4; i++)
                                   Container(
-                                    key: ValueKey(
-                                        'pin_dot_$i'),
+                                    key: ValueKey('pin_dot_$i'),
                                     width: 18,
                                     height: 18,
-                                    margin:
-                                        const EdgeInsets
-                                            .symmetric(
-                                            horizontal: 8),
+                                    margin: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                    ),
                                     decoration: BoxDecoration(
-                                      shape:
-                                          BoxShape.circle,
-                                      color: i <
-                                              _pin.length
-                                          ? OxroColors
-                                              .primary
+                                      shape: BoxShape.circle,
+                                      color: i < _pin.length
+                                          ? OxroColors.primary
                                           : Colors.white,
                                       border: Border.all(
-                                          color: OxroColors
-                                              .primary,
-                                          width: 1.5),
+                                        color: OxroColors.primary,
+                                        width: 1.5,
+                                      ),
                                     ),
                                   ),
                               ],
@@ -250,29 +244,28 @@ class _PinScreenState extends State<PinScreen>
                       ),
                       if (_error != null)
                         Padding(
-                          padding: EdgeInsets.only(
-                              top: context.rs(10)),
-                          child: Text(_error!,
-                              style: const TextStyle(
-                                  fontSize: 12.5,
-                                  color: Colors.red,
-                                  fontWeight:
-                                      FontWeight.w600)),
+                          padding: EdgeInsets.only(top: context.rs(10)),
+                          child: Text(
+                            _error!,
+                            style: const TextStyle(
+                              fontSize: 12.5,
+                              color: Colors.red,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          ),
                         ),
                       const Spacer(),
                       GridView.builder(
                         shrinkWrap: true,
-                        physics:
-                            const NeverScrollableScrollPhysics(),
-                        padding: EdgeInsets.symmetric(
-                            horizontal: context.padX),
+                        physics: const NeverScrollableScrollPhysics(),
+                        padding: EdgeInsets.symmetric(horizontal: context.padX),
                         gridDelegate:
                             const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          mainAxisSpacing: 10,
-                          crossAxisSpacing: 10,
-                          childAspectRatio: 1.8,
-                        ),
+                              crossAxisCount: 3,
+                              mainAxisSpacing: 10,
+                              crossAxisSpacing: 10,
+                              childAspectRatio: 1.8,
+                            ),
                         itemCount: 12,
                         itemBuilder: (_, i) {
                           if (i == 9) {
@@ -283,27 +276,23 @@ class _PinScreenState extends State<PinScreen>
                           }
                           if (i == 11) {
                             return GestureDetector(
-                              key: const ValueKey(
-                                  'pin_back'),
+                              key: const ValueKey('pin_back'),
                               onTap: _backspace,
-                              behavior:
-                                  HitTestBehavior.opaque,
+                              behavior: HitTestBehavior.opaque,
                               child: Container(
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
                                   color: Colors.white,
-                                  borderRadius:
-                                      BorderRadius.circular(
-                                          14),
+                                  borderRadius: BorderRadius.circular(14),
                                 ),
                                 child: const Icon(
-                                    Icons.backspace_outlined,
-                                    color: OxroColors.muted),
+                                  Icons.backspace_outlined,
+                                  color: OxroColors.muted,
+                                ),
                               ),
                             );
                           }
-                          return _key('${i + 1}',
-                              () => _press('${i + 1}'));
+                          return _key('${i + 1}', () => _press('${i + 1}'));
                         },
                       ),
                       SizedBox(height: context.rs(20)),
@@ -336,11 +325,14 @@ class _PinScreenState extends State<PinScreen>
             ),
           ],
         ),
-        child: Text(d,
-            style: const TextStyle(
-                fontSize: 22,
-                fontWeight: FontWeight.w700,
-                color: OxroColors.charcoal)),
+        child: Text(
+          d,
+          style: const TextStyle(
+            fontSize: 22,
+            fontWeight: FontWeight.w700,
+            color: OxroColors.charcoal,
+          ),
+        ),
       ),
     );
   }

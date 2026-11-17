@@ -81,11 +81,7 @@ class RestaurantMenuSection extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              Container(
-                width: 1,
-                height: 11,
-                color: OxroColors.border,
-              ),
+              Container(width: 1, height: 11, color: OxroColors.border),
               const SizedBox(width: 8),
               const Icon(
                 Icons.delivery_dining_rounded,
@@ -247,6 +243,7 @@ class _DishCard extends StatelessWidget {
                           child: Row(
                             children: [
                               Flexible(
+                                flex: 2,
                                 child: Text(
                                   Product.inr(dish.price),
                                   maxLines: 1,
@@ -261,7 +258,6 @@ class _DishCard extends StatelessWidget {
                               if (dish.mrp > dish.price) ...[
                                 const SizedBox(width: 5),
                                 Flexible(
-                                  flex: 2,
                                   child: Text(
                                     Product.inr(dish.mrp),
                                     maxLines: 1,
@@ -341,11 +337,7 @@ class _ViewCartPill extends StatelessWidget {
               ),
             ),
             SizedBox(width: 1),
-            Icon(
-              Icons.play_arrow_rounded,
-              size: 13,
-              color: OxroColors.coral,
-            ),
+            Icon(Icons.play_arrow_rounded, size: 13, color: OxroColors.coral),
           ],
         ),
       ),

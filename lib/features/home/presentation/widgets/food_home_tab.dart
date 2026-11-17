@@ -24,7 +24,6 @@ import 'package:oxro/features/home/presentation/widgets/animated_promo_banner.da
 import 'package:oxro/features/home/presentation/widgets/animated_sale_banner.dart';
 import 'package:oxro/features/home/presentation/widgets/dish_spotlight.dart';
 import 'package:oxro/features/home/presentation/widgets/schedule_sheet.dart';
-import 'package:oxro/features/home/presentation/widgets/veg_mode_sheet.dart';
 import 'package:oxro/features/home/presentation/widgets/video_hero_banner.dart';
 import 'package:oxro/features/location/data/geo_store.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
@@ -411,35 +410,13 @@ class _FoodHomeTabState extends State<FoodHomeTab>
 
   Future<void> _onVegTap() async {
     final store = FoodPreferenceStore.instance;
-    if (store.enabled) {
+    if (!store.enabled) {
+      await store.apply(FoodPreference.veg);
+    } else if (store.vegOnly) {
+      await store.apply(FoodPreference.nonVeg);
+    } else {
       await store.disable();
-      return;
     }
-    final choice = await showFoodPreferenceSheet(
-      context,
-      preference: store.preference,
-    );
-    if (!mounted || choice == null) return;
-    if (choice == FoodSheetChoice.moreSettings) {
-      await showFoodSettingsSheet(context);
-      return;
-    }
-    final preference = choice == FoodSheetChoice.nonVeg
-        ? FoodPreference.nonVeg
-        : FoodPreference.veg;
-    await store.apply(preference);
-    if (!mounted) return;
-    await Navigator.of(context).push(
-      PageRouteBuilder<void>(
-        opaque: true,
-        transitionDuration: const Duration(milliseconds: 220),
-        reverseTransitionDuration: const Duration(milliseconds: 260),
-        pageBuilder: (_, _, _) =>
-            FoodPreferenceTransitionScreen(preference: preference),
-        transitionsBuilder: (_, animation, _, child) =>
-            FadeTransition(opacity: animation, child: child),
-      ),
-    );
   }
 
   void _openDeal(Restaurant restaurant) {
@@ -477,23 +454,23 @@ class _FoodHomeTabState extends State<FoodHomeTab>
         SliverToBoxAdapter(
           child: _Reveal(delayMs: 30, child: _bannerCarousel(context)),
         ),
-         SliverToBoxAdapter(
-           child: Padding(
-             padding: EdgeInsets.fromLTRB(context.padX, 12, context.padX, 4),
-             child: const Text(
-               'Eat what makes you happy',
-               style: TextStyle(
-                 fontSize: 20,
-                 fontWeight: FontWeight.w900,
-                 color: Colors.black,
-                 letterSpacing: 0.2,
-               ),
-             ),
-           ),
-         ),
-         SliverToBoxAdapter(
-           child: _Reveal(delayMs: 60, child: _categoryRail(context)),
-         ),
+        SliverToBoxAdapter(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(context.padX, 12, context.padX, 4),
+            child: const Text(
+              'Eat what makes you happy',
+              style: TextStyle(
+                fontSize: 20,
+                fontWeight: FontWeight.w900,
+                color: Colors.black,
+                letterSpacing: 0.2,
+              ),
+            ),
+          ),
+        ),
+        SliverToBoxAdapter(
+          child: _Reveal(delayMs: 60, child: _categoryRail(context)),
+        ),
         SliverToBoxAdapter(
           child: _Reveal(
             delayMs: 100,
@@ -953,11 +930,11 @@ class _FoodHomeTabState extends State<FoodHomeTab>
                                             '"$name"',
                                         ],
                                         fallback: '"Chicken Biryani"',
-                                         style: const TextStyle(
-                                           fontSize: 13,
-                                           color: Colors.black,
-                                           fontWeight: FontWeight.w700,
-                                         ),
+                                        style: const TextStyle(
+                                          fontSize: 13,
+                                          color: Colors.black,
+                                          fontWeight: FontWeight.w700,
+                                        ),
                                         emphasisStyle: const TextStyle(
                                           fontSize: 13,
                                           color: OxroColors.dark,
@@ -1001,31 +978,40 @@ class _FoodHomeTabState extends State<FoodHomeTab>
       child: LayoutBuilder(
         builder: (context, constraints) {
           const gap = 8.0;
-          final thumb = constraints.maxWidth < 340
+          // Offers tile keeps its own size; cuisine circles shrink slightly.
+          final offerThumb = constraints.maxWidth < 340
               ? 76.0
               : constraints.maxWidth < 400
               ? 82.0
               : 88.0;
-          final itemWidth = thumb + 12;
+          final thumb = constraints.maxWidth < 340
+              ? 46.0
+              : constraints.maxWidth < 400
+              ? 48.0
+              : 52.0;
+          final itemWidth = thumb + 10;
+          final offerWidth = offerThumb + 12;
           return SizedBox(
             height: thumb + 46,
             child: ListView.separated(
               key: const ValueKey('home_quick_cats'),
               scrollDirection: Axis.horizontal,
               padding: EdgeInsets.symmetric(horizontal: context.padX),
-              itemCount: 2 + _cuisineStops.length,
+              itemCount: 3 + _cuisineStops.length,
               separatorBuilder: (_, _) => const SizedBox(width: gap),
               itemBuilder: (context, i) {
                 if (i == 0) {
                   return _OfferSelector(
-                    size: thumb,
-                    slotWidth: itemWidth,
-                    onOffers: _openOffers,
-                    onBudget: () => _openBudget(250),
+                    size: offerThumb,
+                    slotWidth: offerWidth,
+                    onTap: _openOffers,
                   );
                 }
                 if (i == 1 + _cuisineStops.length) {
                   return _SeeAllTile(onTap: _showCuisinesSheet);
+                }
+                if (i == 2 + _cuisineStops.length) {
+                  return _Under250Tile(onTap: () => _openBudget(250));
                 }
                 final stop = _cuisineStops[i - 1];
                 final index = i - 1;
@@ -1043,23 +1029,23 @@ class _FoodHomeTabState extends State<FoodHomeTab>
                       duration: const Duration(milliseconds: 240),
                       curve: Curves.easeOutBack,
                       alignment: Alignment.topCenter,
-                            child: SizedBox(
-                              width: itemWidth,
-                              child: Column(
-                                children: [
-                                  ClipOval(
-                                    child: FoodImage(
-                                      imageUrl: stop.image,
-                                      colors: const [
-                                        Color(0xFFF7F2E8),
-                                        Color(0xFFEFE6D8),
-                                      ],
-                                      icon: stop.icon,
-                                      width: thumb,
-                                      height: thumb,
-                                      radius: thumb / 2,
-                                    ),
-                                  ),
+                      child: SizedBox(
+                        width: itemWidth,
+                        child: Column(
+                          children: [
+                            ClipOval(
+                              child: FoodImage(
+                                imageUrl: stop.image,
+                                colors: const [
+                                  Color(0xFFF7F2E8),
+                                  Color(0xFFEFE6D8),
+                                ],
+                                icon: stop.icon,
+                                width: thumb,
+                                height: thumb,
+                                radius: thumb / 2,
+                              ),
+                            ),
                             const SizedBox(height: 5),
                             Text(
                               stop.label,
@@ -1459,14 +1445,12 @@ class _DealsGlowHeaderState extends State<_DealsGlowHeader>
 
 class _OfferSelector extends StatefulWidget {
   const _OfferSelector({
-    required this.onOffers,
-    required this.onBudget,
+    required this.onTap,
     required this.size,
     this.slotWidth,
   });
 
-  final VoidCallback onOffers;
-  final VoidCallback onBudget;
+  final VoidCallback onTap;
   final double size;
   final double? slotWidth;
 
@@ -1476,8 +1460,6 @@ class _OfferSelector extends StatefulWidget {
 
 class _OfferSelectorState extends State<_OfferSelector>
     with SingleTickerProviderStateMixin {
-  bool _showBudget = false;
-  Timer? _timer;
   AnimationController? _sheen;
   bool _reduced = false;
 
@@ -1488,9 +1470,6 @@ class _OfferSelectorState extends State<_OfferSelector>
       vsync: this,
       duration: const Duration(milliseconds: 1900),
     )..repeat(reverse: true);
-    _timer = Timer.periodic(const Duration(seconds: 2), (_) {
-      if (mounted) setState(() => _showBudget = !_showBudget);
-    });
   }
 
   @override
@@ -1511,7 +1490,6 @@ class _OfferSelectorState extends State<_OfferSelector>
 
   @override
   void dispose() {
-    _timer?.cancel();
     _sheen?.dispose();
     super.dispose();
   }
@@ -1519,16 +1497,9 @@ class _OfferSelectorState extends State<_OfferSelector>
   @override
   Widget build(BuildContext context) {
     final reduce = _reduced;
-    final modeKey = _showBudget ? 'under250' : 'offers';
     return GestureDetector(
       key: const ValueKey('home_offer_selector'),
-      onTap: () {
-        if (_showBudget) {
-          widget.onBudget();
-        } else {
-          widget.onOffers();
-        }
-      },
+      onTap: widget.onTap,
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
         width: widget.slotWidth ?? widget.size,
@@ -1602,25 +1573,10 @@ class _OfferSelectorState extends State<_OfferSelector>
                           ),
                         ),
                         Positioned.fill(
-                          child: AnimatedSwitcher(
-                            duration: reduce
-                                ? Duration.zero
-                                : const Duration(milliseconds: 620),
-                            switchInCurve: Curves.easeOutCubic,
-                            switchOutCurve: Curves.easeInCubic,
-                            transitionBuilder: (child, animation) {
-                              return _FlipTransition(
-                                animation: animation,
-                                child: child,
-                              );
-                            },
-                            child: Padding(
-                              key: ValueKey(modeKey),
-                              padding: const EdgeInsets.all(2),
-                              child: _showBudget
-                                  ? _selectorFace(label: 'UNDER\n₹250')
-                                  : _selectorFace(label: 'BEST\nOFFERS'),
-                            ),
+                          child: Padding(
+                            key: const ValueKey('offers'),
+                            padding: const EdgeInsets.all(2),
+                            child: _selectorFace(label: 'BEST\nOFFERS'),
                           ),
                         ),
                       ],
@@ -1650,29 +1606,6 @@ class _OfferSelectorState extends State<_OfferSelector>
           color: Colors.black,
         ),
       ),
-    );
-  }
-}
-
-class _FlipTransition extends StatelessWidget {
-  const _FlipTransition({required this.animation, required this.child});
-
-  final Animation<double> animation;
-  final Widget child;
-
-  @override
-  Widget build(BuildContext context) {
-    final reverse = animation.status == AnimationStatus.reverse;
-    final matrix = Matrix4.identity()
-      ..setEntry(3, 2, 0.0012)
-      ..rotateY(
-        (reverse ? animation.value : 1 - animation.value) * math.pi / 2,
-      );
-    final opacity = Curves.easeOut.transform(animation.value.clamp(0.0, 1.0));
-    return Transform(
-      alignment: Alignment.center,
-      transform: matrix,
-      child: Opacity(opacity: opacity, child: child),
     );
   }
 }
@@ -1769,6 +1702,73 @@ class _SeeAllTile extends StatelessWidget {
                 fontWeight: FontWeight.w800,
                 color: OxroColors.coral,
                 letterSpacing: 0.2,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _Under250Tile extends StatelessWidget {
+  const _Under250Tile({required this.onTap});
+
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      key: const ValueKey('home_under250_tile'),
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: SizedBox(
+        width: 48,
+        height: 122,
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              decoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(15),
+                gradient: const LinearGradient(
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                  colors: [
+                    OxroColors.orangeBottom,
+                    OxroColors.orangeTop,
+                    OxroColors.orangeDark,
+                  ],
+                  stops: [0.0, 0.52, 1.0],
+                ),
+                border: Border.all(
+                  color: OxroColors.goldSoft.withValues(alpha: 0.55),
+                  width: 1,
+                ),
+              ),
+              alignment: Alignment.center,
+              child: const Text(
+                '₹250',
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w900,
+                  letterSpacing: 0.2,
+                  color: Colors.black,
+                ),
+              ),
+            ),
+            const SizedBox(height: 5),
+            const Text(
+              'Under\n₹250',
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              style: TextStyle(
+                fontSize: 10,
+                height: 1.15,
+                fontWeight: FontWeight.w800,
+                color: OxroColors.charcoal,
               ),
             ),
           ],
@@ -2149,14 +2149,11 @@ class _PremiumPromoBanner extends StatelessWidget {
                               context.rs(15),
                             ),
                             decoration: BoxDecoration(
-                         gradient: const LinearGradient(
-                           begin: Alignment.topLeft,
-                           end: Alignment.bottomRight,
-                           colors: [
-                             Color(0xFF90CAF9),
-                             Color(0xFFFFB74D),
-                           ],
-                         ),
+                              gradient: const LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [Color(0xFF90CAF9), Color(0xFFFFB74D)],
+                              ),
                               borderRadius: BorderRadius.circular(22),
                               border: Border.all(
                                 color: OxroColors.premiumChampagne.withValues(

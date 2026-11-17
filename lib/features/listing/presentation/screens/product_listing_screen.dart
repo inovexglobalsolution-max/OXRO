@@ -571,7 +571,7 @@ class _ProductListingScreenState extends State<ProductListingScreen>
                   Padding(
                     padding: EdgeInsets.symmetric(
                       horizontal: context.rs(8),
-                      vertical: 4,
+                      vertical: 2,
                     ),
                     child: Row(
                       children: [
@@ -607,7 +607,7 @@ class _ProductListingScreenState extends State<ProductListingScreen>
                   ),
                   // Leaf buttons row.
                   SizedBox(
-                    height: 40,
+                    height: 34,
                     child: ListView.separated(
                       scrollDirection: Axis.horizontal,
                       padding: EdgeInsets.symmetric(horizontal: context.padX),
@@ -646,7 +646,7 @@ class _ProductListingScreenState extends State<ProductListingScreen>
                       },
                     ),
                   ),
-                  SizedBox(height: context.rs(8)),
+                  SizedBox(height: context.rs(4)),
                   // Sort + filter bar (flexible texts — safe at 320).
                   Padding(
                     padding: EdgeInsets.symmetric(horizontal: context.padX),
@@ -731,7 +731,7 @@ class _ProductListingScreenState extends State<ProductListingScreen>
                       ],
                     ),
                   ),
-                  SizedBox(height: context.rs(8)),
+                  SizedBox(height: context.rs(4)),
                   // Grid (infinite).
                   Expanded(
                     child: _firstLoad && _shown.isEmpty

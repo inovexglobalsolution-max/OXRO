@@ -16,6 +16,7 @@ import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/notifications/data/notification_store.dart';
 import 'package:oxro/features/search/data/search_repo.dart';
 import 'package:oxro/features/settings/data/storage_info.dart';
+import 'package:oxro/features/help/presentation/screens/terms_screen.dart';
 import 'package:oxro/features/wishlist/data/wishlist_store.dart';
 
 /// Settings — premium: gradient hero + animated rows + spring toggles.
@@ -58,8 +59,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     final go = await showModalBottomSheet<bool>(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -76,65 +76,63 @@ class _SettingsScreenState extends State<SettingsScreen>
                 ),
               ),
               const SizedBox(height: 14),
-              Text(title,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: OxroColors.charcoal)),
+              Text(
+                title,
+                textAlign: TextAlign.center,
+                style: const TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: OxroColors.charcoal,
+                ),
+              ),
               const SizedBox(height: 6),
-              Text(detail,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(
-                      fontSize: 12.5,
-                      color: OxroColors.muted)),
+              Text(
+                detail,
+                textAlign: TextAlign.center,
+                style: const TextStyle(fontSize: 12.5, color: OxroColors.muted),
+              ),
               const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
                     child: GestureDetector(
-                      key: const ValueKey(
-                          'clear_confirm_cancel'),
-                      onTap: () =>
-                          Navigator.of(ctx).pop(false),
+                      key: const ValueKey('clear_confirm_cancel'),
+                      onTap: () => Navigator.of(ctx).pop(false),
                       behavior: HitTestBehavior.opaque,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: 13),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: OxroColors.pageBg,
-                          borderRadius:
-                              BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Text('No, Keep it',
-                            style: TextStyle(
-                                fontWeight:
-                                    FontWeight.w700)),
+                        child: const Text(
+                          'No, Keep it',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: GestureDetector(
-                      key: const ValueKey(
-                          'clear_confirm_go'),
-                      onTap: () =>
-                          Navigator.of(ctx).pop(true),
+                      key: const ValueKey('clear_confirm_go'),
+                      onTap: () => Navigator.of(ctx).pop(true),
                       behavior: HitTestBehavior.opaque,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: 13),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: OxroColors.red,
-                          borderRadius:
-                              BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        child: Text(yesLabel,
-                            style: const TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white)),
+                        child: Text(
+                          yesLabel,
+                          style: const TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -201,8 +199,7 @@ class _SettingsScreenState extends State<SettingsScreen>
     final go = await showModalBottomSheet<bool>(
       context: context,
       shape: const RoundedRectangleBorder(
-        borderRadius:
-            BorderRadius.vertical(top: Radius.circular(20)),
+        borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
       builder: (ctx) => SafeArea(
         child: Padding(
@@ -219,65 +216,62 @@ class _SettingsScreenState extends State<SettingsScreen>
                 ),
               ),
               const SizedBox(height: 14),
-              const Text('Log out of OXRO?',
-                  style: TextStyle(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w800,
-                      color: OxroColors.charcoal)),
+              const Text(
+                'Log out of OXRO?',
+                style: TextStyle(
+                  fontSize: 16,
+                  fontWeight: FontWeight.w800,
+                  color: OxroColors.charcoal,
+                ),
+              ),
               const SizedBox(height: 6),
               const Text(
-                  'Your bag and wishlist stay on this device.',
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                      fontSize: 12.5,
-                      color: OxroColors.muted)),
+                'Your bag and wishlist stay on this device.',
+                textAlign: TextAlign.center,
+                style: TextStyle(fontSize: 12.5, color: OxroColors.muted),
+              ),
               const SizedBox(height: 16),
               Row(
                 children: [
                   Expanded(
                     child: GestureDetector(
-                      key: const ValueKey(
-                          'logout_confirm_cancel'),
-                      onTap: () =>
-                          Navigator.of(ctx).pop(false),
+                      key: const ValueKey('logout_confirm_cancel'),
+                      onTap: () => Navigator.of(ctx).pop(false),
                       behavior: HitTestBehavior.opaque,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: 13),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: OxroColors.pageBg,
-                          borderRadius:
-                              BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Text('Cancel',
-                            style: TextStyle(
-                                fontWeight:
-                                    FontWeight.w700)),
+                        child: const Text(
+                          'Cancel',
+                          style: TextStyle(fontWeight: FontWeight.w700),
+                        ),
                       ),
                     ),
                   ),
                   const SizedBox(width: 10),
                   Expanded(
                     child: GestureDetector(
-                      key: const ValueKey(
-                          'logout_confirm_go'),
-                      onTap: () =>
-                          Navigator.of(ctx).pop(true),
+                      key: const ValueKey('logout_confirm_go'),
+                      onTap: () => Navigator.of(ctx).pop(true),
                       behavior: HitTestBehavior.opaque,
                       child: Container(
-                        padding: const EdgeInsets.symmetric(
-                            vertical: 13),
+                        padding: const EdgeInsets.symmetric(vertical: 13),
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
                           color: OxroColors.red,
-                          borderRadius:
-                              BorderRadius.circular(12),
+                          borderRadius: BorderRadius.circular(12),
                         ),
-                        child: const Text('Log out',
-                            style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white)),
+                        child: const Text(
+                          'Log out',
+                          style: TextStyle(
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
                       ),
                     ),
                   ),
@@ -311,10 +305,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       );
       return;
     }
-    final set = await pushScreen<bool>(
-      context,
-      const SetPinScreen(),
-    );
+    final set = await pushScreen<bool>(context, const SetPinScreen());
     if (!mounted) return;
     if (set == true) {
       showOxroSnack(context, 'App lock on');
@@ -351,39 +342,48 @@ class _SettingsScreenState extends State<SettingsScreen>
           children: [
             Padding(
               padding: EdgeInsets.symmetric(
-                  horizontal: context.rs(8), vertical: 4),
+                horizontal: context.rs(8),
+                vertical: 4,
+              ),
               child: Row(
                 children: [
                   IconButton(
-                    onPressed: () =>
-                        Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back,
-                        color: OxroColors.charcoal),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: OxroColors.charcoal,
+                    ),
                   ),
                   const Expanded(
-                    child: Text('Settings',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: OxroColors.charcoal)),
+                    child: Text(
+                      'Settings',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: OxroColors.charcoal,
+                      ),
+                    ),
                   ),
                   Container(
-                    padding:
-                        const EdgeInsets.symmetric(
-                            horizontal: 10, vertical: 5),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 5,
+                    ),
                     decoration: BoxDecoration(
                       color: Colors.white,
                       borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                          color: OxroColors.border),
+                      border: Border.all(color: OxroColors.border),
                     ),
-                    child: const Text('v1.0.0',
-                        style: TextStyle(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w700,
-                            color: OxroColors.muted)),
+                    child: const Text(
+                      'v1.0.0',
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: OxroColors.muted,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -391,8 +391,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             Expanded(
               child: ListView(
                 key: const ValueKey('settings_scroll'),
-                padding: EdgeInsets.fromLTRB(
-                    context.padX, 6, context.padX, 20),
+                padding: EdgeInsets.fromLTRB(context.padX, 6, context.padX, 20),
                 children: [
                   _in(0, _hero(context)),
                   _sectionLabel(context, 'Preferences', 1),
@@ -403,15 +402,13 @@ class _SettingsScreenState extends State<SettingsScreen>
                       index: 2,
                       key: const ValueKey('settings_notifs'),
                       icon: Icons.notifications_outlined,
-                      gradient: const LinearGradient(colors: [
-                        Color(0xFF0A8CFF),
-                        Color(0xFF004E92)
-                      ]),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF0A8CFF), Color(0xFF004E92)],
+                      ),
                       label: 'Order notifications',
                       sub: 'Tracking + delivery updates',
                       value: NotifStore.instance.enabled,
-                      onChanged: (v) =>
-                          NotifStore.instance.setEnabled(v),
+                      onChanged: (v) => NotifStore.instance.setEnabled(v),
                     ),
                   ),
                   _switchRow(
@@ -419,51 +416,43 @@ class _SettingsScreenState extends State<SettingsScreen>
                     index: 3,
                     key: const ValueKey('settings_offers'),
                     icon: Icons.local_offer_outlined,
-                    gradient: const LinearGradient(colors: [
-                      Color(0xFFE91E63),
-                      Color(0xFF9C27B0)
-                    ]),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFFE91E63), Color(0xFF9C27B0)],
+                    ),
                     label: 'Offers & deals',
                     sub: 'Sales, coupons, price drops',
                     value: _offers,
-                    onChanged: (v) =>
-                        setState(() => _offers = v),
+                    onChanged: (v) => setState(() => _offers = v),
                   ),
                   _switchRow(
                     context,
                     index: 4,
                     key: const ValueKey('settings_location'),
                     icon: Icons.location_on_outlined,
-                    gradient: const LinearGradient(colors: [
-                      Color(0xFF0E9F6E),
-                      Color(0xFF03543F)
-                    ]),
+                    gradient: const LinearGradient(
+                      colors: [Color(0xFF0E9F6E), Color(0xFF03543F)],
+                    ),
                     label: 'Location services',
                     sub: 'We deliver across India',
                     value: _location,
-                    onChanged: (v) =>
-                        setState(() => _location = v),
+                    onChanged: (v) => setState(() => _location = v),
                   ),
                   _sectionLabel(context, 'Security', 5),
                   ListenableBuilder(
                     listenable: ApplockStore.instance,
                     builder: (context, _) {
-                      final on =
-                          ApplockStore.instance.enabled;
+                      final on = ApplockStore.instance.enabled;
                       return _in(
                         6,
                         _tapRow(
                           context,
-                          key: const ValueKey(
-                              'settings_applock'),
+                          key: const ValueKey('settings_applock'),
                           icon: on
                               ? Icons.lock_outline
                               : Icons.lock_open_outlined,
                           gradient: const LinearGradient(
-                              colors: [
-                            Color(0xFFD97706),
-                            Color(0xFF78350F)
-                          ]),
+                            colors: [Color(0xFFD97706), Color(0xFF78350F)],
+                          ),
                           label: 'App lock',
                           sub: on
                               ? 'PIN on — tap to turn off'
@@ -480,10 +469,9 @@ class _SettingsScreenState extends State<SettingsScreen>
                       context,
                       key: const ValueKey('settings_clear'),
                       icon: Icons.delete_outline,
-                      gradient: const LinearGradient(colors: [
-                        Color(0xFF475569),
-                        Color(0xFF0F172A)
-                      ]),
+                      gradient: const LinearGradient(
+                        colors: [Color(0xFF475569), Color(0xFF0F172A)],
+                      ),
                       label: 'Clear bag & wishlist',
                       sub: 'Reset demo data on this device',
                       onTap: _clearDemoData,
@@ -501,19 +489,14 @@ class _SettingsScreenState extends State<SettingsScreen>
                       gradient: OxroColors.gradient,
                       label: 'Terms & Privacy',
                       sub: 'v1.0.0',
-                      onTap: () => showOxroSnack(context,
-                          'Terms & Privacy coming soon in demo'),
+                      onTap: () => pushScreen(context, const TermsScreen()),
                     ),
                   ),
                   ListenableBuilder(
                     listenable: ProfileStore.instance,
-                    builder: (context, _) =>
-                        ProfileStore.instance.isLoggedIn
-                            ? _in(
-                                9,
-                                _logoutCard(context),
-                              )
-                            : const SizedBox.shrink(),
+                    builder: (context, _) => ProfileStore.instance.isLoggedIn
+                        ? _in(9, _logoutCard(context))
+                        : const SizedBox.shrink(),
                   ),
                 ],
               ),
@@ -540,8 +523,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             borderRadius: BorderRadius.circular(20),
             boxShadow: [
               BoxShadow(
-                color: OxroColors.royalBlue
-                    .withValues(alpha: 0.30),
+                color: OxroColors.royalBlue.withValues(alpha: 0.30),
                 blurRadius: 20,
                 offset: const Offset(0, 10),
               ),
@@ -550,44 +532,44 @@ class _SettingsScreenState extends State<SettingsScreen>
           child: Stack(
             children: [
               Positioned(
-                right: -30 +
-                    8 * math.sin(a * math.pi * 2),
+                right: -30 + 8 * math.sin(a * math.pi * 2),
                 top: -40,
                 child: Container(
                   width: 130,
                   height: 130,
                   decoration: BoxDecoration(
                     color: OxroColors.primary.withValues(
-                        alpha: 0.25 + 0.06 * a),
+                      alpha: 0.25 + 0.06 * a,
+                    ),
                     shape: BoxShape.circle,
                   ),
                 ),
               ),
               const Row(
                 children: [
-                  Icon(Icons.tune,
-                      size: 22, color: Colors.white),
+                  Icon(Icons.tune, size: 22, color: Colors.white),
                   SizedBox(width: 10),
                   Expanded(
                     child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Make OXRO yours',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 16,
-                                fontWeight: FontWeight.w800,
-                                color: Colors.white)),
+                        Text(
+                          'Make OXRO yours',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: 16,
+                            fontWeight: FontWeight.w800,
+                            color: Colors.white,
+                          ),
+                        ),
                         SizedBox(height: 2),
                         Text(
-                            'Notifications, data, security & storage',
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                                fontSize: 12,
-                                color: Colors.white70)),
+                          'Notifications, data, security & storage',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(fontSize: 12, color: Colors.white70),
+                        ),
                       ],
                     ),
                   ),
@@ -604,14 +586,16 @@ class _SettingsScreenState extends State<SettingsScreen>
     return _in(
       index,
       Padding(
-        padding:
-            EdgeInsets.fromLTRB(4, context.rs(10), 4, context.rs(8)),
-        child: Text(s.toUpperCase(),
-            style: TextStyle(
-                fontSize: context.font(11.5),
-                fontWeight: FontWeight.w800,
-                letterSpacing: 1.4,
-                color: OxroColors.muted)),
+        padding: EdgeInsets.fromLTRB(4, context.rs(10), 4, context.rs(8)),
+        child: Text(
+          s.toUpperCase(),
+          style: TextStyle(
+            fontSize: context.font(11.5),
+            fontWeight: FontWeight.w800,
+            letterSpacing: 1.4,
+            color: OxroColors.muted,
+          ),
+        ),
       ),
     );
   }
@@ -661,8 +645,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             border: Border.all(color: OxroColors.border),
             boxShadow: [
               BoxShadow(
-                color: OxroColors.royalBlue
-                    .withValues(alpha: 0.06),
+                color: OxroColors.royalBlue.withValues(alpha: 0.06),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -674,22 +657,27 @@ class _SettingsScreenState extends State<SettingsScreen>
               SizedBox(width: context.rs(12)),
               Expanded(
                 child: Column(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text(label,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 14,
-                            fontWeight: FontWeight.w700,
-                            color: OxroColors.charcoal)),
-                    Text(sub,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                            fontSize: 12,
-                            color: OxroColors.muted)),
+                    Text(
+                      label,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: OxroColors.charcoal,
+                      ),
+                    ),
+                    Text(
+                      sub,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 12,
+                        color: OxroColors.muted,
+                      ),
+                    ),
                   ],
                 ),
               ),
@@ -712,16 +700,14 @@ class _SettingsScreenState extends State<SettingsScreen>
       decoration: BoxDecoration(
         gradient: value
             ? OxroColors.gradient
-            : const LinearGradient(colors: [
-                Color(0xFFE5EBF2),
-                Color(0xFFE5EBF2)
-              ]),
+            : const LinearGradient(
+                colors: [Color(0xFFE5EBF2), Color(0xFFE5EBF2)],
+              ),
         borderRadius: BorderRadius.circular(15),
         boxShadow: value
             ? [
                 BoxShadow(
-                  color: OxroColors.primary
-                      .withValues(alpha: 0.35),
+                  color: OxroColors.primary.withValues(alpha: 0.35),
                   blurRadius: 8,
                   offset: const Offset(0, 2),
                 ),
@@ -731,8 +717,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       child: AnimatedAlign(
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutBack,
-        alignment:
-            value ? Alignment.centerRight : Alignment.centerLeft,
+        alignment: value ? Alignment.centerRight : Alignment.centerLeft,
         child: Container(
           width: 24,
           height: 24,
@@ -750,9 +735,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           child: Icon(
             value ? Icons.check : Icons.close,
             size: 14,
-            color: value
-                ? OxroColors.primary
-                : OxroColors.muted,
+            color: value ? OxroColors.primary : OxroColors.muted,
           ),
         ),
       ),
@@ -780,8 +763,7 @@ class _SettingsScreenState extends State<SettingsScreen>
           border: Border.all(color: OxroColors.border),
           boxShadow: [
             BoxShadow(
-              color: OxroColors.royalBlue
-                  .withValues(alpha: 0.06),
+              color: OxroColors.royalBlue.withValues(alpha: 0.06),
               blurRadius: 12,
               offset: const Offset(0, 4),
             ),
@@ -793,22 +775,27 @@ class _SettingsScreenState extends State<SettingsScreen>
             SizedBox(width: context.rs(12)),
             Expanded(
               child: Column(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text(label,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: OxroColors.charcoal)),
-                  Text(sub,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 12,
-                          color: OxroColors.muted)),
+                  Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: OxroColors.charcoal,
+                    ),
+                  ),
+                  Text(
+                    sub,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: OxroColors.muted,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -819,11 +806,13 @@ class _SettingsScreenState extends State<SettingsScreen>
               decoration: BoxDecoration(
                 color: OxroColors.pageBg,
                 shape: BoxShape.circle,
-                border:
-                    Border.all(color: OxroColors.border),
+                border: Border.all(color: OxroColors.border),
               ),
-              child: const Icon(Icons.chevron_right,
-                  size: 16, color: OxroColors.muted),
+              child: const Icon(
+                Icons.chevron_right,
+                size: 16,
+                color: OxroColors.muted,
+              ),
             ),
           ],
         ),
@@ -836,8 +825,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       future: StorageInfo.collect(),
       builder: (context, snap) {
         final b = snap.data;
-        final total =
-            b == null ? '…' : StorageBreakdown.human(b.totalBytes);
+        final total = b == null ? '…' : StorageBreakdown.human(b.totalBytes);
         final frac = b?.fraction ?? 0.0;
         return Container(
           key: const ValueKey('settings_storage'),
@@ -849,8 +837,7 @@ class _SettingsScreenState extends State<SettingsScreen>
             border: Border.all(color: OxroColors.border),
             boxShadow: [
               BoxShadow(
-                color: OxroColors.royalBlue
-                    .withValues(alpha: 0.06),
+                color: OxroColors.royalBlue.withValues(alpha: 0.06),
                 blurRadius: 12,
                 offset: const Offset(0, 4),
               ),
@@ -862,35 +849,37 @@ class _SettingsScreenState extends State<SettingsScreen>
               Row(
                 children: [
                   _tileIcon(
-                      Icons.storage_outlined,
-                      const LinearGradient(colors: [
-                        Color(0xFF0A8CFF),
-                        Color(0xFF004E92)
-                      ])),
+                    Icons.storage_outlined,
+                    const LinearGradient(
+                      colors: [Color(0xFF0A8CFF), Color(0xFF004E92)],
+                    ),
+                  ),
                   SizedBox(width: context.rs(12)),
                   Expanded(
                     child: Column(
-                      crossAxisAlignment:
-                          CrossAxisAlignment.start,
+                      crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        Text('Using $total of 50 MB',
-                            maxLines: 1,
-                            overflow:
-                                TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 14,
-                                fontWeight: FontWeight.w700,
-                                color: OxroColors.charcoal)),
                         Text(
-                            b == null
-                                ? 'Measuring…'
-                                : '${StorageBreakdown.human(b.imageBytes)} images • ${StorageBreakdown.human(b.prefsBytes)} app data',
-                            maxLines: 1,
-                            overflow:
-                                TextOverflow.ellipsis,
-                            style: const TextStyle(
-                                fontSize: 12,
-                                color: OxroColors.muted)),
+                          'Using $total of 50 MB',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14,
+                            fontWeight: FontWeight.w700,
+                            color: OxroColors.charcoal,
+                          ),
+                        ),
+                        Text(
+                          b == null
+                              ? 'Measuring…'
+                              : '${StorageBreakdown.human(b.imageBytes)} images • ${StorageBreakdown.human(b.prefsBytes)} app data',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: OxroColors.muted,
+                          ),
+                        ),
                       ],
                     ),
                   ),
@@ -903,27 +892,28 @@ class _SettingsScreenState extends State<SettingsScreen>
                   value: frac,
                   minHeight: 8,
                   backgroundColor: OxroColors.pageBg,
-                  valueColor:
-                      const AlwaysStoppedAnimation<Color>(
-                          OxroColors.primary),
+                  valueColor: const AlwaysStoppedAnimation<Color>(
+                    OxroColors.primary,
+                  ),
                 ),
               ),
               if (b != null)
                 Padding(
                   padding: const EdgeInsets.only(top: 8),
                   child: Text(
-                      '${b.cartLines} bag • ${b.wishlistItems} saved • ${b.orderCount} orders • ${b.recentCount} searches',
-                      style: const TextStyle(
-                          fontSize: 11.5,
-                          color: OxroColors.muted)),
+                    '${b.cartLines} bag • ${b.wishlistItems} saved • ${b.orderCount} orders • ${b.recentCount} searches',
+                    style: const TextStyle(
+                      fontSize: 11.5,
+                      color: OxroColors.muted,
+                    ),
+                  ),
                 ),
               SizedBox(height: context.rs(10)),
               Row(
                 children: [
                   Expanded(
                     child: _miniClear(
-                      key: const ValueKey(
-                          'settings_clear_images'),
+                      key: const ValueKey('settings_clear_images'),
                       label: 'Clear images',
                       onTap: _clearImages,
                     ),
@@ -931,8 +921,7 @@ class _SettingsScreenState extends State<SettingsScreen>
                   const SizedBox(width: 8),
                   Expanded(
                     child: _miniClear(
-                      key: const ValueKey(
-                          'settings_clear_recents'),
+                      key: const ValueKey('settings_clear_recents'),
                       label: 'Clear searches',
                       onTap: _clearRecents,
                     ),
@@ -956,21 +945,23 @@ class _SettingsScreenState extends State<SettingsScreen>
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: Container(
-        padding:
-            const EdgeInsets.symmetric(vertical: 10),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         alignment: Alignment.center,
         decoration: BoxDecoration(
           color: OxroColors.pageBg,
           borderRadius: BorderRadius.circular(10),
           border: Border.all(color: OxroColors.border),
         ),
-        child: Text(label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-                fontSize: 12.5,
-                fontWeight: FontWeight.w700,
-                color: OxroColors.charcoal)),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            fontSize: 12.5,
+            fontWeight: FontWeight.w700,
+            color: OxroColors.charcoal,
+          ),
+        ),
       ),
     );
   }
@@ -985,8 +976,7 @@ class _SettingsScreenState extends State<SettingsScreen>
         decoration: BoxDecoration(
           color: OxroColors.red.withValues(alpha: 0.06),
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(
-              color: OxroColors.red.withValues(alpha: 0.30)),
+          border: Border.all(color: OxroColors.red.withValues(alpha: 0.30)),
         ),
         child: Row(
           children: [
@@ -998,28 +988,36 @@ class _SettingsScreenState extends State<SettingsScreen>
                 color: OxroColors.red,
                 shape: BoxShape.circle,
               ),
-              child: const Icon(Icons.logout_outlined,
-                  size: 21, color: Colors.white),
+              child: const Icon(
+                Icons.logout_outlined,
+                size: 21,
+                color: Colors.white,
+              ),
             ),
             SizedBox(width: context.rs(12)),
             Expanded(
               child: Column(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  const Text('Log out',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w700,
-                          color: OxroColors.red)),
-                  Text(ProfileStore.instance.email ?? '',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 12,
-                          color: OxroColors.muted)),
+                  const Text(
+                    'Log out',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w700,
+                      color: OxroColors.red,
+                    ),
+                  ),
+                  Text(
+                    ProfileStore.instance.email ?? '',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12,
+                      color: OxroColors.muted,
+                    ),
+                  ),
                 ],
               ),
             ),

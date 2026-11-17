@@ -23,12 +23,10 @@ class NotificationsScreen extends StatefulWidget {
   final VoidCallback onOffer;
 
   @override
-  State<NotificationsScreen> createState() =>
-      _NotificationsScreenState();
+  State<NotificationsScreen> createState() => _NotificationsScreenState();
 }
 
-class _NotificationsScreenState
-    extends State<NotificationsScreen>
+class _NotificationsScreenState extends State<NotificationsScreen>
     with SingleTickerProviderStateMixin {
   NotifKind? _filter;
   late final AnimationController _entry;
@@ -74,8 +72,7 @@ class _NotificationsScreenState
         duration: const Duration(seconds: 4),
         action: SnackBarAction(
           label: 'Undo',
-          onPressed: () =>
-              NotifStore.instance.restoreLast(),
+          onPressed: () => NotifStore.instance.restoreLast(),
         ),
       ),
     );
@@ -91,35 +88,39 @@ class _NotificationsScreenState
           children: [
             Padding(
               padding: EdgeInsets.symmetric(
-                  horizontal: context.rs(8), vertical: 4),
+                horizontal: context.rs(8),
+                vertical: 4,
+              ),
               child: Row(
                 children: [
                   IconButton(
-                    onPressed: () =>
-                        Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back,
-                        color: OxroColors.charcoal),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: OxroColors.charcoal,
+                    ),
                   ),
                   const Expanded(
-                    child: Text('Notifications',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: OxroColors.charcoal)),
+                    child: Text(
+                      'Notifications',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 17,
+                        fontWeight: FontWeight.w800,
+                        color: OxroColors.charcoal,
+                      ),
+                    ),
                   ),
                   TextButton(
-                    onPressed: () =>
-                        NotifStore.instance.markAllRead(),
+                    onPressed: () => NotifStore.instance.markAllRead(),
                     child: const Text('Mark all read'),
                   ),
                 ],
               ),
             ),
             Padding(
-              padding: EdgeInsets.symmetric(
-                  horizontal: context.padX),
+              padding: EdgeInsets.symmetric(horizontal: context.padX),
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
                 child: Row(
@@ -130,20 +131,16 @@ class _NotificationsScreenState
                       (NotifKind.offer, 'Offers'),
                     ])
                       GestureDetector(
-                        key: ValueKey(
-                            'notif_chip_${f.$2.toLowerCase()}'),
-                        onTap: () =>
-                            setState(() => _filter = f.$1),
+                        key: ValueKey('notif_chip_${f.$2.toLowerCase()}'),
+                        onTap: () => setState(() => _filter = f.$1),
                         behavior: HitTestBehavior.opaque,
                         child: AnimatedContainer(
-                          duration: const Duration(
-                              milliseconds: 200),
-                          margin:
-                              const EdgeInsets.only(right: 8),
-                          padding:
-                              const EdgeInsets.symmetric(
-                                  horizontal: 14,
-                                  vertical: 8),
+                          duration: const Duration(milliseconds: 200),
+                          margin: const EdgeInsets.only(right: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 14,
+                            vertical: 8,
+                          ),
                           decoration: BoxDecoration(
                             gradient: _filter == f.$1
                                 ? OxroColors.gradient
@@ -151,27 +148,27 @@ class _NotificationsScreenState
                             color: _filter == f.$1
                                 ? null
                                 : OxroColors.lightGrey,
-                            borderRadius:
-                                BorderRadius.circular(20),
+                            borderRadius: BorderRadius.circular(20),
                             boxShadow: _filter == f.$1
                                 ? const [
                                     BoxShadow(
-                                      color:
-                                          Color(0x30051D47),
+                                      color: Color(0x30051D47),
                                       blurRadius: 8,
-                                      offset:
-                                          Offset(0, 3),
+                                      offset: Offset(0, 3),
                                     ),
                                   ]
                                 : null,
                           ),
-                          child: Text(f.$2,
-                              style: TextStyle(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: _filter == f.$1
-                                      ? Colors.white
-                                      : OxroColors.charcoal)),
+                          child: Text(
+                            f.$2,
+                            style: TextStyle(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                              color: _filter == f.$1
+                                  ? Colors.white
+                                  : OxroColors.charcoal,
+                            ),
+                          ),
                         ),
                       ),
                   ],
@@ -197,122 +194,99 @@ class _NotificationsScreenState
                     return _premiumState(
                       context,
                       key: const ValueKey('notif_empty'),
-                      icon:
-                          Icons.mark_email_read_outlined,
+                      icon: Icons.mark_email_read_outlined,
                       title: 'All caught up!',
                       sub: 'New orders & offers appear here',
                     );
                   }
                   return AnimatedSwitcher(
-                    duration: const Duration(
-                        milliseconds: 250),
+                    duration: const Duration(milliseconds: 250),
                     child: ListView(
                       key: const ValueKey('notif_scroll'),
                       padding: EdgeInsets.fromLTRB(
-                          context.padX, 2, context.padX, 20),
+                        context.padX,
+                        2,
+                        context.padX,
+                        20,
+                      ),
                       children: [
                         for (var i = 0; i < rows.length; i++)
                           _entrance(
                             i,
                             rows.length,
                             Dismissible(
-                              key: ValueKey(
-                                  'notif_dismiss_${rows[i].id}'),
-                              direction: DismissDirection
-                                  .horizontal,
+                              key: ValueKey('notif_dismiss_${rows[i].id}'),
+                              direction: DismissDirection.horizontal,
                               confirmDismiss: (dir) async {
-                                if (dir ==
-                                    DismissDirection
-                                        .startToEnd) {
-                                  store.toggleRead(
-                                      rows[i].id);
+                                if (dir == DismissDirection.startToEnd) {
+                                  store.toggleRead(rows[i].id);
                                   return false;
                                 }
                                 return true;
                               },
-                              onDismissed: (_) =>
-                                  _delete(context, rows[i]),
+                              onDismissed: (_) => _delete(context, rows[i]),
                               background: Container(
-                                margin: EdgeInsets.only(
-                                    bottom:
-                                        context.rs(10)),
-                                padding:
-                                    const EdgeInsets.symmetric(
-                                        horizontal: 18),
-                                alignment:
-                                    Alignment.centerLeft,
+                                margin: EdgeInsets.only(bottom: context.rs(10)),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                ),
+                                alignment: Alignment.centerLeft,
                                 decoration: BoxDecoration(
-                                  color: Colors.green
-                                      .withValues(
-                                          alpha: 0.12),
-                                  borderRadius:
-                                      BorderRadius.circular(
-                                          16),
+                                  color: Colors.green.withValues(alpha: 0.12),
+                                  borderRadius: BorderRadius.circular(16),
                                 ),
                                 child: const Row(
-                                  mainAxisSize:
-                                      MainAxisSize.min,
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
                                     Icon(
-                                        Icons
-                                            .mark_email_read_outlined,
-                                        size: 20,
-                                        color:
-                                            Colors.green),
+                                      Icons.mark_email_read_outlined,
+                                      size: 20,
+                                      color: Colors.green,
+                                    ),
                                     SizedBox(width: 8),
-                                    Text('Toggle read',
-                                        style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight:
-                                                FontWeight
-                                                    .w800,
-                                            color: Colors
-                                                .green)),
+                                    Text(
+                                      'Toggle read',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.green,
+                                      ),
+                                    ),
                                   ],
                                 ),
                               ),
-                              secondaryBackground:
-                                  Container(
-                                margin: EdgeInsets.only(
-                                    bottom:
-                                        context.rs(10)),
-                                padding:
-                                    const EdgeInsets.symmetric(
-                                        horizontal: 18),
-                                alignment:
-                                    Alignment.centerRight,
+                              secondaryBackground: Container(
+                                margin: EdgeInsets.only(bottom: context.rs(10)),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 18,
+                                ),
+                                alignment: Alignment.centerRight,
                                 decoration: BoxDecoration(
-                                  color: Colors.red.withValues(
-                                      alpha: 0.10),
-                                  borderRadius:
-                                      BorderRadius.circular(
-                                          16),
+                                  color: Colors.red.withValues(alpha: 0.10),
+                                  borderRadius: BorderRadius.circular(16),
                                 ),
                                 child: const Row(
-                                  mainAxisSize:
-                                      MainAxisSize.min,
-                                  mainAxisAlignment:
-                                      MainAxisAlignment.end,
+                                  mainAxisSize: MainAxisSize.min,
+                                  mainAxisAlignment: MainAxisAlignment.end,
                                   children: [
-                                    Text('Delete',
-                                        style: TextStyle(
-                                            fontSize: 12.5,
-                                            fontWeight:
-                                                FontWeight
-                                                    .w800,
-                                            color:
-                                                Colors.red)),
+                                    Text(
+                                      'Delete',
+                                      style: TextStyle(
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.red,
+                                      ),
+                                    ),
                                     SizedBox(width: 8),
                                     Icon(
-                                        Icons
-                                            .delete_outline,
-                                        size: 20,
-                                        color: Colors.red),
+                                      Icons.delete_outline,
+                                      size: 20,
+                                      color: Colors.red,
+                                    ),
                                   ],
                                 ),
                               ),
-                              child: _card(
-                                  context, rows[i]),
+                              child: _card(context, rows[i]),
                             ),
                           ),
                       ],
@@ -334,8 +308,7 @@ class _NotificationsScreenState
       animation: _entry,
       builder: (context, _) {
         final t = Curves.easeOutCubic.transform(
-          ((_entry.value - start) / (1 - start))
-              .clamp(0.0, 1.0),
+          ((_entry.value - start) / (1 - start)).clamp(0.0, 1.0),
         );
         return Opacity(
           opacity: t,
@@ -352,9 +325,7 @@ class _NotificationsScreenState
   Widget _card(BuildContext context, OxroNotif n) {
     final g = _grad(n.kind);
     final glow = g.last;
-    final cta = n.kind == NotifKind.order
-        ? 'View order >'
-        : 'Shop offer >';
+    final cta = n.kind == NotifKind.order ? 'View order >' : 'Shop offer >';
     return PressScale(
       scale: 0.97,
       onTap: () => _open(n),
@@ -368,8 +339,7 @@ class _NotificationsScreenState
               : Colors.white,
           borderRadius: BorderRadius.circular(16),
           border: Border.all(
-            color:
-                n.unread ? glow.withValues(alpha: 0.45) : OxroColors.border,
+            color: n.unread ? glow.withValues(alpha: 0.45) : OxroColors.border,
             width: n.unread ? 1.4 : 1,
           ),
           boxShadow: n.unread
@@ -400,78 +370,81 @@ class _NotificationsScreenState
                   ),
                 ],
               ),
-              child: Icon(n.icon,
-                  size: 22, color: Colors.white),
+              child: Icon(n.icon, size: 22, color: Colors.white),
             ),
             SizedBox(width: context.rs(10)),
             Expanded(
               child: Column(
-                crossAxisAlignment:
-                    CrossAxisAlignment.start,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Row(
                     children: [
                       Container(
-                        padding:
-                            const EdgeInsets.symmetric(
-                                horizontal: 7,
-                                vertical: 2),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 7,
+                          vertical: 2,
+                        ),
                         decoration: BoxDecoration(
-                          color: glow.withValues(
-                              alpha: 0.12),
-                          borderRadius:
-                              BorderRadius.circular(6),
+                          color: glow.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(6),
                         ),
                         child: Text(
-                            n.kind == NotifKind.order
-                                ? 'ORDER'
-                                : 'OFFER',
-                            style: TextStyle(
-                                fontSize: 10,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.6,
-                                color: glow)),
+                          n.kind == NotifKind.order ? 'ORDER' : 'OFFER',
+                          style: TextStyle(
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.6,
+                            color: glow,
+                          ),
+                        ),
                       ),
                       const SizedBox(width: 6),
                       Expanded(
-                        child: Text(n.time,
-                            maxLines: 1,
-                            overflow:
-                                TextOverflow.ellipsis,
-                            textAlign: TextAlign.end,
-                            style: const TextStyle(
-                                fontSize: 11,
-                                color:
-                                    OxroColors.muted)),
+                        child: Text(
+                          n.time,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          textAlign: TextAlign.end,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: OxroColors.muted,
+                          ),
+                        ),
                       ),
-                      if (n.unread) ...[
-                        const SizedBox(width: 6),
-                        _pulseDot(),
-                      ],
+                      if (n.unread) ...[const SizedBox(width: 6), _pulseDot()],
                     ],
                   ),
                   const SizedBox(height: 4),
-                  Text(n.title,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 14,
-                          fontWeight: FontWeight.w800,
-                          color: OxroColors.charcoal)),
+                  Text(
+                    n.title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 14,
+                      fontWeight: FontWeight.w800,
+                      color: OxroColors.charcoal,
+                    ),
+                  ),
                   const SizedBox(height: 2),
-                  Text(n.sub,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: const TextStyle(
-                          fontSize: 12.5,
-                          height: 1.4,
-                          color: OxroColors.muted)),
+                  Text(
+                    n.sub,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      fontSize: 12.5,
+                      height: 1.4,
+                      color: OxroColors.muted,
+                    ),
+                  ),
                   const SizedBox(height: 6),
-                  Text(cta,
-                      style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: glow)),
+                  Text(
+                    cta,
+                    style: TextStyle(
+                      fontSize: 12.5,
+                      fontWeight: FontWeight.w800,
+                      color: glow,
+                    ),
+                  ),
                 ],
               ),
             ),
@@ -533,37 +506,43 @@ class _NotificationsScreenState
                   ),
                 ],
               ),
-              child: Icon(icon,
-                  size: 38, color: Colors.white),
+              child: Icon(icon, size: 38, color: Colors.white),
             ),
             const SizedBox(height: 14),
-            Text(title,
-                style: const TextStyle(
-                    fontSize: 16,
-                    fontWeight: FontWeight.w800,
-                    color: OxroColors.charcoal)),
+            Text(
+              title,
+              style: const TextStyle(
+                fontSize: 16,
+                fontWeight: FontWeight.w800,
+                color: OxroColors.charcoal,
+              ),
+            ),
             const SizedBox(height: 4),
-            Text(sub,
-                textAlign: TextAlign.center,
-                style: const TextStyle(
-                    fontSize: 13,
-                    color: OxroColors.muted)),
+            Text(
+              sub,
+              textAlign: TextAlign.center,
+              style: const TextStyle(fontSize: 13, color: OxroColors.muted),
+            ),
             const SizedBox(height: 14),
             PressScale(
-              onTap: () => showOxroSnack(
-                  context, 'Deals — opening soon'),
+              onTap: () => showOxroSnack(context, 'Deals — opening soon'),
               child: Container(
                 padding: const EdgeInsets.symmetric(
-                    horizontal: 22, vertical: 11),
+                  horizontal: 22,
+                  vertical: 11,
+                ),
                 decoration: BoxDecoration(
                   color: OxroColors.primary,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: const Text('Explore deals',
-                    style: TextStyle(
-                        color: Colors.white,
-                        fontWeight: FontWeight.w800,
-                        fontSize: 13.5)),
+                child: const Text(
+                  'Explore deals',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 13.5,
+                  ),
+                ),
               ),
             ),
           ],

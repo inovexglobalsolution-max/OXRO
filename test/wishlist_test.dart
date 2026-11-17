@@ -39,11 +39,11 @@ Future<void> _dispose(WidgetTester tester) async {
   await tester.pumpWidget(Container());
 }
 
-Future<void> _pumpWish(WidgetTester tester,
-    {VoidCallback? onDiscover}) async {
+Future<void> _pumpWish(WidgetTester tester, {VoidCallback? onDiscover}) async {
   WishlistStore.resetForTests();
-  await tester.pumpWidget(MaterialApp(
-      home: WishlistScreen(onDiscover: onDiscover ?? () {})));
+  await tester.pumpWidget(
+    MaterialApp(home: WishlistScreen(onDiscover: onDiscover ?? () {})),
+  );
   await _settle(tester);
 }
 
@@ -53,31 +53,25 @@ void main() {
 
     expect(find.byKey(const ValueKey('wish_empty')), findsOneWidget);
     expect(find.text('Nothing saved yet'), findsOneWidget);
-    expect(find.byKey(const ValueKey('wish_discover')),
-        findsOneWidget);
+    expect(find.byKey(const ValueKey('wish_discover')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
 
-  testWidgets('Saved items render grid + remove works',
-      (tester) async {
+  testWidgets('Saved items render grid + remove works', (tester) async {
     await _pumpWish(tester);
     WishlistStore.instance.toggle(_p1);
     WishlistStore.instance.toggle(_p2);
     await _settle(tester);
 
     expect(find.byKey(const ValueKey('wish_grid')), findsOneWidget);
-    expect(find.byKey(ValueKey('wish_card_${_p1.id}')),
-        findsOneWidget);
-    expect(find.byKey(ValueKey('wish_card_${_p2.id}')),
-        findsOneWidget);
+    expect(find.byKey(ValueKey('wish_card_${_p1.id}')), findsOneWidget);
+    expect(find.byKey(ValueKey('wish_card_${_p2.id}')), findsOneWidget);
 
     await tester.tap(find.byKey(ValueKey('wish_remove_${_p1.id}')));
     await _settle(tester);
-    expect(find.byKey(ValueKey('wish_card_${_p1.id}')),
-        findsNothing);
-    expect(find.byKey(ValueKey('wish_card_${_p2.id}')),
-        findsOneWidget);
+    expect(find.byKey(ValueKey('wish_card_${_p1.id}')), findsNothing);
+    expect(find.byKey(ValueKey('wish_card_${_p2.id}')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
@@ -86,8 +80,7 @@ void main() {
     var called = false;
     await _pumpWish(tester, onDiscover: () => called = true);
 
-    await tester
-        .tap(find.byKey(const ValueKey('wish_discover')));
+    await tester.tap(find.byKey(const ValueKey('wish_discover')));
     await _settle(tester);
     expect(called, isTrue);
     expect(tester.takeException(), isNull);
@@ -97,8 +90,7 @@ void main() {
   testWidgets('Wishlist opens from Account menu', (tester) async {
     WishlistStore.resetForTests();
     WishlistStore.instance.toggle(_p1);
-    await tester.pumpWidget(
-        const MaterialApp(home: HomeScreen()));
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
     await tester.tap(find.byKey(const ValueKey('profile_btn')));
@@ -107,8 +99,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('profile_wishlist')));
     await _settle(tester);
     expect(find.byKey(const ValueKey('wish_grid')), findsOneWidget);
-    expect(find.byKey(ValueKey('wish_card_${_p1.id}')),
-        findsOneWidget);
+    expect(find.byKey(ValueKey('wish_card_${_p1.id}')), findsOneWidget);
     expect(tester.takeException(), isNull);
     WishlistStore.resetForTests();
     await _dispose(tester);
@@ -122,11 +113,11 @@ void main() {
       WishlistStore.resetForTests();
       WishlistStore.instance.toggle(_p1);
       WishlistStore.instance.toggle(_p2);
-      await tester.pumpWidget(MaterialApp(
-          home: WishlistScreen(onDiscover: () {})));
+      await tester.pumpWidget(
+        MaterialApp(home: WishlistScreen(onDiscover: () {})),
+      );
       await _settle(tester);
-      expect(tester.takeException(), isNull,
-          reason: 'overflow at $size');
+      expect(tester.takeException(), isNull, reason: 'overflow at $size');
       await _dispose(tester);
     }
     WishlistStore.resetForTests();
@@ -147,8 +138,9 @@ void main() {
     WishlistStore.instance.toggle(_p1);
     WishlistStore.instance.toggle(_p2);
     expect(
-        [for (final p in WishlistStore.instance.items) p.id],
-        [_p1.id, _p2.id]);
+      [for (final p in WishlistStore.instance.items) p.id],
+      [_p1.id, _p2.id],
+    );
 
     WishlistStore.instance.remove(_p1.id);
     expect(WishlistStore.instance.count, 1);

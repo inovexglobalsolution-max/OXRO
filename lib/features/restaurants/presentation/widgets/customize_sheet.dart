@@ -475,11 +475,7 @@ class _OptionRow extends StatelessWidget {
                 ),
               ],
               const SizedBox(width: 12),
-              _SelectionMark(
-                key: toggleKey,
-                multi: multi,
-                selected: selected,
-              ),
+              _SelectionMark(key: toggleKey, multi: multi, selected: selected),
             ],
           ),
         ),
@@ -588,11 +584,7 @@ class _BottomBar extends StatelessWidget {
       ),
       child: Row(
         children: [
-          _QtyStepper(
-            qty: qty,
-            onMinus: onMinus,
-            onPlus: onPlus,
-          ),
+          _QtyStepper(qty: qty, onMinus: onMinus, onPlus: onPlus),
           const SizedBox(width: 10),
           Expanded(
             child: GestureDetector(
@@ -657,8 +649,9 @@ class _BottomBar extends StatelessWidget {
                                 fontWeight: FontWeight.w600,
                                 color: Colors.white.withValues(alpha: 0.7),
                                 decoration: TextDecoration.lineThrough,
-                                decorationColor:
-                                    Colors.white.withValues(alpha: 0.7),
+                                decorationColor: Colors.white.withValues(
+                                  alpha: 0.7,
+                                ),
                               ),
                             ),
                           ],

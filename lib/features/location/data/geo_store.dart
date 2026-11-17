@@ -24,8 +24,11 @@ class GeoPlace {
   final String? city;
   final GeoSource source;
 
-  static const india =
-      GeoPlace(countryCode: 'IN', countryName: 'India', source: GeoSource.fallback);
+  static const india = GeoPlace(
+    countryCode: 'IN',
+    countryName: 'India',
+    source: GeoSource.fallback,
+  );
 
   bool get isIndia => countryCode.toUpperCase() == 'IN';
 
@@ -36,11 +39,11 @@ class GeoPlace {
   }
 
   Map<String, dynamic> toJson() => {
-        'countryCode': countryCode,
-        'countryName': countryName,
-        'city': city,
-        'source': source.name,
-      };
+    'countryCode': countryCode,
+    'countryName': countryName,
+    'city': city,
+    'source': source.name,
+  };
 
   static GeoPlace? fromJson(Map<String, dynamic> m) {
     final code = (m['countryCode'] as String?)?.trim() ?? '';
@@ -51,7 +54,8 @@ class GeoPlace {
       countryCode: code,
       countryName: name,
       city: (m['city'] as String?)?.trim(),
-      source: GeoSource.values.cast<GeoSource?>().firstWhere(
+      source:
+          GeoSource.values.cast<GeoSource?>().firstWhere(
             (s) => s?.name == src,
             orElse: () => null,
           ) ??
@@ -68,11 +72,7 @@ class GeoPoint {
 
   /// Rough India bounding box (GPS can't reverse-geocode offline —
   /// inside the box counts as an India fix; city comes from IP).
-  bool get inIndia =>
-      lat >= 6.5 &&
-      lat <= 37.5 &&
-      lng >= 67.5 &&
-      lng <= 97.5;
+  bool get inIndia => lat >= 6.5 && lat <= 37.5 && lng >= 67.5 && lng <= 97.5;
 }
 
 /// Delivery-location detection: GPS first, then IP cascade
@@ -126,8 +126,7 @@ class GeoStore extends ChangeNotifier {
       final p = await SharedPreferences.getInstance();
       final raw = p.getString(_kCache);
       if (raw == null || raw.isEmpty) return;
-      final place =
-          GeoPlace.fromJson(jsonDecode(raw) as Map<String, dynamic>);
+      final place = GeoPlace.fromJson(jsonDecode(raw) as Map<String, dynamic>);
       if (place == null) return;
       _place = GeoPlace(
         countryCode: place.countryCode,
@@ -178,13 +177,13 @@ class GeoStore extends ChangeNotifier {
     try {
       final probe = gpsProbe;
       if (probe != null) {
-        final pt = await probe().timeout(
-            const Duration(seconds: 5));
+        final pt = await probe().timeout(const Duration(seconds: 5));
         if (pt == null || !pt.inIndia) return null;
         return const GeoPlace(
-            countryCode: 'IN',
-            countryName: 'India',
-            source: GeoSource.gps);
+          countryCode: 'IN',
+          countryName: 'India',
+          source: GeoSource.gps,
+        );
       }
       final service = await Geolocator.isLocationServiceEnabled();
       if (!service) return null;
@@ -205,18 +204,17 @@ class GeoStore extends ChangeNotifier {
       final pt = GeoPoint(pos.latitude, pos.longitude);
       if (!pt.inIndia) return null;
       return const GeoPlace(
-          countryCode: 'IN',
-          countryName: 'India',
-          source: GeoSource.gps);
+        countryCode: 'IN',
+        countryName: 'India',
+        source: GeoSource.gps,
+      );
     } catch (_) {
       return null;
     }
   }
 
   Future<GeoPlace?> _tryIpCascade() async {
-    return await _viaIpapi() ??
-        await _viaIpwho() ??
-        await _viaGeojs();
+    return await _viaIpapi() ?? await _viaIpwho() ?? await _viaGeojs();
   }
 
   Future<Map<String, dynamic>?> _getJson(String url) async {
@@ -288,8 +286,7 @@ class GeoStore extends ChangeNotifier {
   }
 
   Future<GeoPlace?> _viaGeojs() async {
-    final m =
-        await _getJson('https://get.geojs.io/v1/ip/geo.json');
+    final m = await _getJson('https://get.geojs.io/v1/ip/geo.json');
     if (m == null) return null;
     return parseGeojs(m);
   }

@@ -45,7 +45,7 @@ class _OtpScreenState extends State<OtpScreen> with TickerProviderStateMixin {
   final _repo = AuthRepo();
 
   Timer? _timer;
-  int _left = 45;
+  int _left = 30;
 
   /// Brute-force guard: 5 failed submits → 30s Verify cooldown.
   static const _maxAttempts = 5;
@@ -98,7 +98,7 @@ class _OtpScreenState extends State<OtpScreen> with TickerProviderStateMixin {
     _timer?.cancel();
     // No setState here: called from initState where a direct
     // assignment avoids a redundant rebuild (extra jump).
-    _left = 45;
+    _left = 30;
     _timer = Timer.periodic(const Duration(seconds: 1), (t) {
       if (!mounted) return;
       if (_left <= 1) {

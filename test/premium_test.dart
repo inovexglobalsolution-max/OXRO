@@ -55,22 +55,18 @@ void main() {
     expect(store.joinedAt, isNull);
   });
 
-  testWidgets('PREMIUM banner CTA opens the membership screen', (tester) async {
+  testWidgets('PREMIUM banner opens the membership screen', (tester) async {
     _phone(tester, const Size(390, 844));
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
-    await tester.drag(
-      find.byKey(const ValueKey('food_banner_carousel')),
-      const Offset(-390, 0),
-    );
-    await _settle(tester);
-
-    expect(find.text('OXRO PREMIUM'), findsWidgets);
     expect(find.text('FREE DELIVERY'), findsWidgets);
+    expect(find.text('OXRO PREMIUM'), findsNothing);
 
-    final cta = find.byKey(const ValueKey('banner_cta_1'));
+    final cta = find.byKey(const ValueKey('food_banner_0'));
     expect(cta, findsOneWidget);
+    await tester.ensureVisible(cta);
+    await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(cta);
     await _settle(tester);
 
@@ -91,7 +87,7 @@ void main() {
     await _settle(tester);
 
     expect(find.byKey(const ValueKey('premium_screen')), findsNothing);
-    expect(find.text('Manage'), findsOneWidget);
+    expect(find.byKey(const ValueKey('food_banner_0')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });

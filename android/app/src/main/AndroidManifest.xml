@@ -53,6 +53,11 @@
             <action android:name="android.intent.action.VIEW" />
             <data android:scheme="upi" />
         </intent>
+        <!-- Direct UPI intent targets (checked with PackageManager on Android 11+) -->
+        <package android:name="com.google.android.apps.nbu.paisa.user" />
+        <package android:name="com.phonepe.app" />
+        <package android:name="net.one97.paytm" />
+        <package android:name="com.whatsapp" />
     </queries>
 
     <!-- Required to query activities that can process text, see:

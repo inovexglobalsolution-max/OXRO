@@ -204,6 +204,11 @@ class InvoiceScreen extends StatelessWidget {
                       'Delivery tip (100% to rider)',
                       Money.inr(bill.tipPaise),
                     ),
+                  if (bill.donationPaise > 0)
+                    _row(
+                      'OXRO Foundation donation',
+                      Money.inr(bill.donationPaise),
+                    ),
                   if (bill.discountPaise > 0)
                     _row('Discount', '−${Money.inr(bill.discountPaise)}'),
                 ],

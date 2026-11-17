@@ -123,6 +123,14 @@ class _LoginScreenState extends State<LoginScreen>
     replaceAllWith(context, HomeScreen(welcomeName: name));
   }
 
+  Future<void> _demoSignIn() async {
+    try {
+      await ProfileStore.instance.save(name: 'Demo User');
+    } catch (_) {}
+    if (!mounted) return;
+    replaceAllWith(context, const HomeScreen(welcomeName: 'Demo User'));
+  }
+
   void _submit() {
     if (_sending || _cooldown > 0) return;
     final emailOk = _validEmail;
@@ -667,6 +675,35 @@ class _LoginScreenState extends State<LoginScreen>
                                                     ),
                                                   ),
                                                 ],
+                                              ),
+                                            ),
+                                          ),
+                                        ),
+                                        SizedBox(height: context.rs(8)),
+                                        Padding(
+                                          padding: EdgeInsets.symmetric(
+                                            horizontal: context.padX,
+                                          ),
+                                          child: Center(
+                                            child: GestureDetector(
+                                              key: const ValueKey(
+                                                'login_demo_button',
+                                              ),
+                                              onTap: _demoSignIn,
+                                              behavior: HitTestBehavior.opaque,
+                                              child: Padding(
+                                                padding:
+                                                    const EdgeInsets.symmetric(
+                                                      vertical: 10,
+                                                    ),
+                                                child: Text(
+                                                  'Explore Demo',
+                                                  style: TextStyle(
+                                                    fontSize: context.font(13),
+                                                    fontWeight: FontWeight.w700,
+                                                    color: OxroColors.primary,
+                                                  ),
+                                                ),
                                               ),
                                             ),
                                           ),

@@ -1469,6 +1469,11 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen>
             ),
             if (bill.tipPaise > 0)
               _billRow('Delivery Tip', Money.inr(bill.tipPaise)),
+            if (bill.donationPaise > 0)
+              _billRow(
+                'OXRO Foundation Donation',
+                Money.inr(bill.donationPaise),
+              ),
             if (bill.discountPaise > 0)
               _billRow('Discount', '−${Money.inr(bill.discountPaise)}'),
           ] else

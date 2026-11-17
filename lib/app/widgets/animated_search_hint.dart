@@ -17,6 +17,7 @@ class AnimatedSearchHint extends StatefulWidget {
     this.style,
     this.emphasisStyle,
     this.semanticLabel = 'Search dishes',
+    this.overflow = TextOverflow.ellipsis,
   });
 
   final List<String> items;
@@ -29,6 +30,10 @@ class AnimatedSearchHint extends StatefulWidget {
   /// Style for text wrapped in double quotes (e.g. the rotating dish name).
   final TextStyle? emphasisStyle;
   final String semanticLabel;
+
+  /// How the single-line hint clips. Defaults to [TextOverflow.ellipsis];
+  /// pass [TextOverflow.visible] for short labels that must never cut off.
+  final TextOverflow overflow;
 
   @override
   State<AnimatedSearchHint> createState() => _AnimatedSearchHintState();
@@ -129,18 +134,15 @@ class _AnimatedSearchHintState extends State<AnimatedSearchHint> {
                   ),
                 );
               },
-              child: FittedBox(
+              child: Text.rich(
                 key: ValueKey(
                   '${widget.hintKey}_${_index % (items.isEmpty ? 1 : items.length)}',
                 ),
-                fit: BoxFit.scaleDown,
-                alignment: Alignment.centerLeft,
-                child: Text.rich(
-                  _labelSpan(label),
-                  maxLines: 1,
-                  softWrap: false,
-                  style: style,
-                ),
+                _labelSpan(label),
+                maxLines: 1,
+                softWrap: false,
+                overflow: widget.overflow,
+                style: style,
               ),
             ),
           ),

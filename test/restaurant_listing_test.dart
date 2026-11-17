@@ -25,9 +25,9 @@ void main() {
 
   testWidgets('Listing shows image tabs and the dish carousel', (tester) async {
     final first = RestaurantRepo.forCuisine('Biryani').first;
-    final topDish = ([...first.dishes]
-          ..sort((a, b) => b.reviews.compareTo(a.reviews)))
-        .first;
+    final topDish = ([
+      ...first.dishes,
+    ]..sort((a, b) => b.reviews.compareTo(a.reviews))).first;
 
     await tester.pumpWidget(_listing());
     await _settle(tester);
@@ -36,10 +36,7 @@ void main() {
     expect(find.byKey(const ValueKey('listing_tab_0')), findsOneWidget);
     expect(find.byKey(const ValueKey('listing_tab_1')), findsOneWidget);
     expect(find.text('All'), findsWidgets);
-    expect(
-      find.byKey(ValueKey('restaurant_card_${first.id}')),
-      findsOneWidget,
-    );
+    expect(find.byKey(ValueKey('restaurant_card_${first.id}')), findsOneWidget);
     expect(
       find.byKey(ValueKey('restaurant_view_menu_${first.id}')),
       findsOneWidget,
@@ -72,9 +69,9 @@ void main() {
 
   testWidgets('View cart pill opens the bag', (tester) async {
     final first = RestaurantRepo.forCuisine('Biryani').first;
-    final topDish = ([...first.dishes]
-          ..sort((a, b) => b.reviews.compareTo(a.reviews)))
-        .first;
+    final topDish = ([
+      ...first.dishes,
+    ]..sort((a, b) => b.reviews.compareTo(a.reviews))).first;
     CartStore.instance.add(topDish);
 
     await tester.pumpWidget(_listing());
@@ -95,9 +92,9 @@ void main() {
 
   testWidgets('Tapping a dish card opens the customize sheet', (tester) async {
     final first = RestaurantRepo.forCuisine('Biryani').first;
-    final topDish = ([...first.dishes]
-          ..sort((a, b) => b.reviews.compareTo(a.reviews)))
-        .first;
+    final topDish = ([
+      ...first.dishes,
+    ]..sort((a, b) => b.reviews.compareTo(a.reviews))).first;
 
     await tester.pumpWidget(_listing());
     await _settle(tester);

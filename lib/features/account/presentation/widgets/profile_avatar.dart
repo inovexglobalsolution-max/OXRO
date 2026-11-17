@@ -30,10 +30,7 @@ class ProfileAvatar extends StatelessWidget {
       builder: (context, _) {
         final bytes = ProfileStore.instance.avatarBytes;
         final border = borderWidth > 0
-            ? Border.all(
-                color: borderColor ?? Colors.white,
-                width: borderWidth,
-              )
+            ? Border.all(color: borderColor ?? Colors.white, width: borderWidth)
             : null;
         return Stack(
           clipBehavior: Clip.none,
@@ -57,8 +54,7 @@ class ProfileAvatar extends StatelessWidget {
                       height: size,
                       fit: BoxFit.cover,
                       gaplessPlayback: true,
-                      errorBuilder: (context, _, _) =>
-                          Center(child: fallback),
+                      errorBuilder: (context, _, _) => Center(child: fallback),
                     ),
             ),
             if (showCameraBadge)

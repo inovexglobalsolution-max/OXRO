@@ -57,8 +57,7 @@ void main() {
     expect(store.config.commissionBps, 500);
     expect(store.config.version, 1);
 
-    await store.apply(
-        store.config.copyWith(commissionBps: 800));
+    await store.apply(store.config.copyWith(commissionBps: 800));
 
     expect(store.config.commissionBps, 800);
     expect(store.config.version, 2);
@@ -96,9 +95,9 @@ void main() {
     final frozen = OrderStore.instance.all.first.payablePaise;
 
     // Admin doubles the platform fee afterwards.
-    await PricingConfigStore.instance.apply(PricingConfigStore
-        .instance.config
-        .copyWith(platformFeePaise: 500));
+    await PricingConfigStore.instance.apply(
+      PricingConfigStore.instance.config.copyWith(platformFeePaise: 500),
+    );
 
     expect(OrderStore.instance.all.first.payablePaise, frozen);
     expect(OrderStore.instance.all.first.bill!.configVersion, 1);
@@ -111,15 +110,16 @@ void main() {
     expect(q.platformFeePaise, 700);
     expect(q.taxPaise, 0); // GST removed in billing overhaul
     expect(q.commissionPaise, 1500);
-    expect(q.grandTotalPaise, 30000 + 0 + 700 + 0); // free delivery >199, no GST
+    expect(
+      q.grandTotalPaise,
+      30000 + 0 + 700 + 0,
+    ); // free delivery >199, no GST
   });
 
-  testWidgets('checkout shows platform fee + GST rows',
-      (tester) async {
+  testWidgets('checkout shows platform fee + GST rows', (tester) async {
     CartStore.instance.add(_p);
     AddressStore.instance.save(_addr);
-    await tester.pumpWidget(
-        const MaterialApp(home: CheckoutScreen()));
+    await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
     await _frames(tester);
     expect(find.text('Platform fee'), findsOneWidget);
     expect(find.text('GST (govt. taxes)'), findsNothing);
@@ -128,8 +128,7 @@ void main() {
   });
 
   testWidgets('seller hub shows net settlement', (tester) async {
-    await tester.pumpWidget(
-        const MaterialApp(home: SellerDashboardScreen()));
+    await tester.pumpWidget(const MaterialApp(home: SellerDashboardScreen()));
     await _frames(tester);
     expect(find.text('Seller Hub'), findsOneWidget);
     expect(find.textContaining('Net settlement'), findsWidgets);
@@ -137,29 +136,25 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('rider hub shows earnings before accepting',
-      (tester) async {
-    await tester.pumpWidget(
-        const MaterialApp(home: RiderOffersScreen()));
+  testWidgets('rider hub shows earnings before accepting', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: RiderOffersScreen()));
     await _frames(tester);
     expect(find.text('Rider Hub'), findsOneWidget);
-    expect(find.textContaining('Estimated earnings'),
-        findsWidgets);
+    expect(find.textContaining('Estimated earnings'), findsWidgets);
     expect(find.text('Base payout'), findsWidgets);
     expect(tester.takeException(), isNull);
   });
 
   testWidgets('admin save records an audit entry', (tester) async {
-    await tester.pumpWidget(
-        const MaterialApp(home: AdminPricingScreen()));
+    await tester.pumpWidget(const MaterialApp(home: AdminPricingScreen()));
     await _frames(tester);
-    expect(find.byKey(const ValueKey('admin_pricing_scroll')),
-        findsOneWidget);
-    await tester.drag(
-        find.byType(Slider).first, const Offset(60, 0));
+    expect(find.byKey(const ValueKey('admin_pricing_scroll')), findsOneWidget);
+    await tester.drag(find.byType(Slider).first, const Offset(60, 0));
     await _frames(tester);
     await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('admin_save')), 300);
+      find.byKey(const ValueKey('admin_save')),
+      300,
+    );
     await _frames(tester);
     await tester.tap(find.byKey(const ValueKey('admin_save')));
     await _frames(tester);

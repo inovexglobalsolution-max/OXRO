@@ -117,8 +117,7 @@ class ReviewRepo {
     '3 months ago',
   ];
 
-  static int _rand(int seed) =>
-      ((seed * 1103515245 + 12345) & 0x7fffffff);
+  static int _rand(int seed) => ((seed * 1103515245 + 12345) & 0x7fffffff);
 
   /// 3 reviews for every product (deterministic, ratings near product).
   static List<Review> reviewsFor(Product p, {int count = 3}) {
@@ -155,20 +154,22 @@ class ReviewRepo {
         photos = s % 3 == 0 ? const [] : [(s ~/ 3) % 6];
         hasVideo = s % 3 == 0;
       }
-      out.add(Review(
-        id: '${p.id}_r$i',
-        name: _names[ni].$1,
-        city: _names[ni].$2,
-        date: _dates[di],
-        rating: r,
-        title: _titles[ti],
-        body: _bodies[bi],
-        helpful: helpful,
-        verified: true,
-        photos: photos,
-        hasVideo: hasVideo,
-        videoSecs: hasVideo ? 6 : 0,
-      ));
+      out.add(
+        Review(
+          id: '${p.id}_r$i',
+          name: _names[ni].$1,
+          city: _names[ni].$2,
+          date: _dates[di],
+          rating: r,
+          title: _titles[ti],
+          body: _bodies[bi],
+          helpful: helpful,
+          verified: true,
+          photos: photos,
+          hasVideo: hasVideo,
+          videoSecs: hasVideo ? 6 : 0,
+        ),
+      );
     }
     // Every product shows at least one 6-sec clip.
     if (!out.any((r) => r.hasVideo)) {

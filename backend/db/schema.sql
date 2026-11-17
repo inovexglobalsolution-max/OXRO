@@ -475,6 +475,22 @@ insert into delivery_partners (id, name, phone, rating, completed_deliveries, ve
   ('DP001', 'Rahul Kumar', '9876543210', 4.8, 1243, 'Motorcycle', 'TN 09 AB 1234', true)
 on conflict (id) do nothing;
 
+-- ============================================================ partner users (Restaurant Partner App)
+create table if not exists partner_users (
+  id uuid primary key default gen_random_uuid(),
+  name text not null,
+  email text not null unique,
+  restaurant_name text not null default '',
+  phone text not null default '',
+  city text not null default '',
+  email_verified_at timestamptz,
+  status text not null default 'active' check (status in ('active', 'disabled')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_partner_users_email on partner_users (email);
+alter table partner_users enable row level security;
+
 -- ============================================================ knowledge base / FAQs
 create table if not exists faqs (
   id text primary key,

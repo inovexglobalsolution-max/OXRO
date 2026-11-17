@@ -32,8 +32,7 @@ class StorageBreakdown {
   /// 50 MB demo budget.
   static const budgetBytes = 50 * 1024 * 1024;
 
-  double get fraction =>
-      (totalBytes / budgetBytes).clamp(0.0, 1.0);
+  double get fraction => (totalBytes / budgetBytes).clamp(0.0, 1.0);
 
   static String human(int bytes) {
     if (bytes < 1024) return '$bytes B';
@@ -66,8 +65,7 @@ class StorageInfo {
     } catch (_) {
       // Prefs unavailable — meter shows images only.
     }
-    final imageBytes =
-        PaintingBinding.instance.imageCache.currentSizeBytes;
+    final imageBytes = PaintingBinding.instance.imageCache.currentSizeBytes;
     return StorageBreakdown(
       prefsBytes: prefsBytes,
       imageBytes: imageBytes,

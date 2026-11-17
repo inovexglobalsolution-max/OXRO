@@ -8,14 +8,7 @@ enum SizeType { apparel, footwear, oneSize }
 const apparelSizes = ['S', 'M', 'L', 'XL', 'XXL'];
 
 /// Footwear: UK sizes with foot length.
-const footwearSizes = [
-  'UK 6',
-  'UK 7',
-  'UK 8',
-  'UK 9',
-  'UK 10',
-  'UK 11',
-];
+const footwearSizes = ['UK 6', 'UK 7', 'UK 8', 'UK 9', 'UK 10', 'UK 11'];
 
 /// Apparel size guide rows: size, chest (in), waist (in).
 const apparelGuide = [

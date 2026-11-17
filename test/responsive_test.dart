@@ -8,7 +8,10 @@ import 'package:oxro/features/onboarding/presentation/screens/onboarding_screen.
 import 'package:oxro/features/splash/presentation/screens/splash_screen.dart';
 
 Future<void> _expectNoOverflow(
-    WidgetTester tester, Size size, Widget home) async {
+  WidgetTester tester,
+  Size size,
+  Widget home,
+) async {
   tester.view.physicalSize = size;
   tester.view.devicePixelRatio = 1.0;
   addTearDown(tester.view.resetPhysicalSize);
@@ -28,13 +31,12 @@ void main() {
   ];
 
   for (final s in sizes) {
-    testWidgets('Onboarding ${s.width}x${s.height} no overflow',
-        (tester) async {
-      await _expectNoOverflow(
-          tester, s, const OnboardingScreen());
+    testWidgets('Onboarding ${s.width}x${s.height} no overflow', (
+      tester,
+    ) async {
+      await _expectNoOverflow(tester, s, const OnboardingScreen());
     });
-    testWidgets('Location ${s.width}x${s.height} no overflow',
-        (tester) async {
+    testWidgets('Location ${s.width}x${s.height} no overflow', (tester) async {
       await _expectNoOverflow(tester, s, const LocationScreen());
     });
   }

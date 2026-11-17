@@ -45,7 +45,10 @@ class PromoStarburstPainter extends CustomPainter {
       canvas.drawPath(path, paint);
     }
 
-    final bloomRect = Rect.fromCircle(center: center, radius: size.shortestSide);
+    final bloomRect = Rect.fromCircle(
+      center: center,
+      radius: size.shortestSide,
+    );
     canvas.drawRect(
       Offset.zero & size,
       Paint()
@@ -422,11 +425,7 @@ class PromoFlyingSticker extends StatelessWidget {
                     height: 1,
                   ),
                 ),
-                _ => Icon(
-                  Icons.star_rounded,
-                  size: size * 0.58,
-                  color: ink,
-                ),
+                _ => Icon(Icons.star_rounded, size: size * 0.58, color: ink),
               },
             ),
           ),
@@ -456,12 +455,7 @@ class PromoSparkleField extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return IgnorePointer(
-      child: Stack(
-        children: [
-          for (var i = 0; i < count; i++)
-            _sparkle(i),
-        ],
-      ),
+      child: Stack(children: [for (var i = 0; i < count; i++) _sparkle(i)]),
     );
   }
 
@@ -484,9 +478,7 @@ class PromoSparkleField extends StatelessWidget {
           decoration: BoxDecoration(
             color: color,
             shape: BoxShape.circle,
-            boxShadow: [
-              BoxShadow(color: color, blurRadius: size * 2),
-            ],
+            boxShadow: [BoxShadow(color: color, blurRadius: size * 2)],
           ),
         ),
       ),
@@ -501,9 +493,7 @@ List<String> splitPromoTitle(String title, {int maxLines = 2}) {
   final lines = <String>[];
   final perLine = (words.length / math.min(maxLines, words.length)).ceil();
   for (var i = 0; i < words.length; i += perLine) {
-    lines.add(
-      words.sublist(i, math.min(i + perLine, words.length)).join(' '),
-    );
+    lines.add(words.sublist(i, math.min(i + perLine, words.length)).join(' '));
   }
   return lines;
 }

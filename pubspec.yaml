@@ -55,6 +55,8 @@ dependencies:
   latlong2: ^0.10.1
   google_maps_flutter: ^2.18.1
   google_sign_in: ^7.2.0
+  connectivity_plus: ^7.3.2
+  android_intent_plus: ^6.1.0
 dev_dependencies:
   flutter_test:
     sdk: flutter

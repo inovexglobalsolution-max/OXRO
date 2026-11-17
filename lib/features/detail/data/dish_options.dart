@@ -37,9 +37,7 @@ class DishOptionGroup {
   /// Cheapest selectable delta (for "from +₹" hints).
   int get minDelta => options.isEmpty
       ? 0
-      : options
-          .map((o) => o.priceDelta)
-          .reduce((a, b) => a < b ? a : b);
+      : options.map((o) => o.priceDelta).reduce((a, b) => a < b ? a : b);
 
   /// Mock customisation groups reused across mock dishes so the PDP looks
   /// complete without a backend. Keyed by dish name in `dish_options_for`.
@@ -131,9 +129,23 @@ const pizzaOptionGroups = [
 /// Picks a sensible option set by category/dish heuristics (mock).
 List<DishOptionGroup> dishOptionsFor(String dishName) {
   final n = dishName.toLowerCase();
-  const drinkWords = ['tea', 'coffee', 'juice', 'shake', 'soda', 'mojito',
-    'lemonade', 'lassi', 'chai', 'cappuccino', 'latte', 'espresso',
-    'thandai', 'smoothie', 'cola'];
+  const drinkWords = [
+    'tea',
+    'coffee',
+    'juice',
+    'shake',
+    'soda',
+    'mojito',
+    'lemonade',
+    'lassi',
+    'chai',
+    'cappuccino',
+    'latte',
+    'espresso',
+    'thandai',
+    'smoothie',
+    'cola',
+  ];
   if (drinkWords.any(n.contains)) return beverageOptionGroups;
   if (n.contains('pizza')) return pizzaOptionGroups;
   return DishOptionGroup.standard;

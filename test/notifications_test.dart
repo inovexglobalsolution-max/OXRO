@@ -47,8 +47,7 @@ void main() {
     expect(find.byKey(const ValueKey('notif_bell')), findsNothing);
     await tester.tap(find.byKey(const ValueKey('profile_btn')));
     await _settle(tester);
-    final notifFinder =
-        find.byKey(const ValueKey('profile_notifications'));
+    final notifFinder = find.byKey(const ValueKey('profile_notifications'));
     expect(notifFinder, findsOneWidget);
     await tester.scrollUntilVisible(notifFinder, 300);
     await _settle(tester);
@@ -61,9 +60,11 @@ void main() {
   });
 
   testWidgets('Filter chips + order tap goes to Orders', (tester) async {
-    await tester.pumpWidget(MaterialApp(
-      home: NotificationsScreen(onOrders: () {}, onOffer: () {}),
-    ));
+    await tester.pumpWidget(
+      MaterialApp(
+        home: NotificationsScreen(onOrders: () {}, onOffer: () {}),
+      ),
+    );
     await _settle(tester);
 
     await tester.tap(find.byKey(const ValueKey('notif_chip_orders')));
@@ -85,9 +86,11 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       NotifStore.resetForTests();
-      await tester.pumpWidget(MaterialApp(
-        home: NotificationsScreen(onOrders: () {}, onOffer: () {}),
-      ));
+      await tester.pumpWidget(
+        MaterialApp(
+          home: NotificationsScreen(onOrders: () {}, onOffer: () {}),
+        ),
+      );
       await _settle(tester);
       expect(tester.takeException(), isNull, reason: 'notif at $size');
       await _dispose(tester);

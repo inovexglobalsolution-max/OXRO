@@ -6,19 +6,17 @@ import 'package:oxro/features/listing/data/product_repo.dart';
 import 'package:oxro/features/listing/presentation/screens/product_listing_screen.dart';
 
 Finder plpCards() => find.byWidgetPredicate((w) {
-      final k = w.key;
-      return k is ValueKey &&
-          k.value is String &&
-          (k.value as String).startsWith('plp_card_');
-    });
+  final k = w.key;
+  return k is ValueKey &&
+      k.value is String &&
+      (k.value as String).startsWith('plp_card_');
+});
 
-int cardCount(WidgetTester tester) =>
-    plpCards().evaluate().length;
+int cardCount(WidgetTester tester) => plpCards().evaluate().length;
 
 /// Exact Sliver itemCount (built + unbuilt) — precise pagination proof.
 int gridItems(WidgetTester tester) {
-  final grid =
-      tester.widget<GridView>(find.byType(GridView).first);
+  final grid = tester.widget<GridView>(find.byType(GridView).first);
   final d = grid.childrenDelegate;
   if (d is SliverChildBuilderDelegate) {
     return d.estimatedChildCount ?? -1;
@@ -43,18 +41,20 @@ Future<void> _dispose(WidgetTester tester) async {
 }
 
 Future<void> _pumpPlp(WidgetTester tester) async {
-  await tester.pumpWidget(MaterialApp(
+  await tester.pumpWidget(
+    MaterialApp(
       home: ProductListingScreen(
-    title: "Men · Men's Clothing",
-    leafs: const ['Shirts', 'T-Shirts', 'Jeans'],
-    icon: Icons.checkroom_outlined,
-  )));
+        title: "Men · Men's Clothing",
+        leafs: const ['Shirts', 'T-Shirts', 'Jeans'],
+        icon: Icons.checkroom_outlined,
+      ),
+    ),
+  );
   await _frames(tester);
 }
 
 void main() {
-  testWidgets('PLP renders chips + first page + count',
-      (tester) async {
+  testWidgets('PLP renders chips + first page + count', (tester) async {
     await _pumpPlp(tester);
 
     for (final chip in ['All', 'Shirts', 'T-Shirts', 'Jeans']) {
@@ -89,8 +89,7 @@ void main() {
     await _pumpPlp(tester);
     expect(gridItems(tester), 10);
 
-    await tester.drag(
-        find.byType(GridView), const Offset(0, -2500));
+    await tester.drag(find.byType(GridView), const Offset(0, -2500));
     await _frames(tester, 8);
     expect(gridItems(tester), 20);
     expect(tester.takeException(), isNull);
@@ -117,8 +116,7 @@ void main() {
     await _pumpPlp(tester);
 
     expect(find.byIcon(Icons.favorite), findsNothing);
-    await tester.ensureVisible(
-        find.byIcon(Icons.favorite_outline).first);
+    await tester.ensureVisible(find.byIcon(Icons.favorite_outline).first);
     await tester.pump(const Duration(milliseconds: 300));
     await tester.tap(find.byIcon(Icons.favorite_outline).first);
     await _settle(tester);
@@ -128,17 +126,19 @@ void main() {
   });
 
   testWidgets('Back pops to previous screen', (tester) async {
-    await tester.pumpWidget(const MaterialApp(
-        home: Scaffold(body: Text('BASE_MARKER'))));
+    await tester.pumpWidget(
+      const MaterialApp(home: Scaffold(body: Text('BASE_MARKER'))),
+    );
     await _settle(tester);
 
     Navigator.of(tester.element(find.text('BASE_MARKER'))).push(
       MaterialPageRoute(
-          builder: (_) => ProductListingScreen(
-                title: "Men · Men's Clothing",
-                leafs: const ['Shirts'],
-                icon: Icons.checkroom_outlined,
-              )),
+        builder: (_) => ProductListingScreen(
+          title: "Men · Men's Clothing",
+          leafs: const ['Shirts'],
+          icon: Icons.checkroom_outlined,
+        ),
+      ),
     );
     await _frames(tester);
     expect(find.text("Men · Men's Clothing"), findsOneWidget);
@@ -150,8 +150,7 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('Filter sheet applies brand + clear resets',
-      (tester) async {
+  testWidgets('Filter sheet applies brand + clear resets', (tester) async {
     await _pumpPlp(tester);
 
     await tester.tap(find.text('Filter'));
@@ -160,11 +159,12 @@ void main() {
     expect(find.text('BRAND'), findsOneWidget);
 
     // Pick the first brand chip → Apply → badge appears.
-    final brandChips = find.byWidgetPredicate((w) =>
-        w.key is ValueKey &&
-        (w.key as ValueKey).value is String &&
-        ((w.key as ValueKey).value as String)
-            .startsWith('filter_brand_'));
+    final brandChips = find.byWidgetPredicate(
+      (w) =>
+          w.key is ValueKey &&
+          (w.key as ValueKey).value is String &&
+          ((w.key as ValueKey).value as String).startsWith('filter_brand_'),
+    );
     expect(brandChips, findsWidgets);
     await tester.tap(brandChips.first);
     await _settle(tester);
@@ -197,8 +197,7 @@ void main() {
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
       await _pumpPlp(tester);
-      expect(tester.takeException(), isNull,
-          reason: 'overflow at $size');
+      expect(tester.takeException(), isNull, reason: 'overflow at $size');
       await _dispose(tester);
     }
   });
@@ -215,101 +214,107 @@ void main() {
     final a = ProductRepo.allFor('ns', 'Shirts');
     final b = ProductRepo.allFor('ns', 'Shirts');
     expect(a.length, 60);
-    expect(
-        [for (final p in a) p.id], [for (final p in b) p.id]);
+    expect([for (final p in a) p.id], [for (final p in b) p.id]);
     expect(a.first.name, contains('Shirts'));
   });
 
   test('Repo All pool mixes leafs capped at 60', () {
-    final all = ProductRepo.allMixed(
-        'ns', ['Shirts', 'T-Shirts', 'Jeans'], Icons.checkroom);
+    final all = ProductRepo.allMixed('ns', [
+      'Shirts',
+      'T-Shirts',
+      'Jeans',
+    ], Icons.checkroom);
     expect(all.length, 45);
   });
 
   test('sortProducts orders correctly', () {
     final low = Product(
-        id: 1,
-        name: 'l',
-        brand: 'b',
-        price: 100,
-        mrp: 1000,
-        rating: 3.5,
-        reviews: 5,
-        icon: Icons.checkroom,
-        colors: const [Colors.white, Colors.black]);
+      id: 1,
+      name: 'l',
+      brand: 'b',
+      price: 100,
+      mrp: 1000,
+      rating: 3.5,
+      reviews: 5,
+      icon: Icons.checkroom,
+      colors: const [Colors.white, Colors.black],
+    );
     final mid = Product(
-        id: 2,
-        name: 'm',
-        brand: 'b',
-        price: 500,
-        mrp: 1000,
-        rating: 4.9,
-        reviews: 500,
-        icon: Icons.checkroom,
-        colors: const [Colors.white, Colors.black]);
+      id: 2,
+      name: 'm',
+      brand: 'b',
+      price: 500,
+      mrp: 1000,
+      rating: 4.9,
+      reviews: 500,
+      icon: Icons.checkroom,
+      colors: const [Colors.white, Colors.black],
+    );
     final high = Product(
-        id: 3,
-        name: 'h',
-        brand: 'b',
-        price: 900,
-        mrp: 1000,
-        rating: 4.0,
-        reviews: 50,
-        icon: Icons.checkroom,
-        colors: const [Colors.white, Colors.black]);
+      id: 3,
+      name: 'h',
+      brand: 'b',
+      price: 900,
+      mrp: 1000,
+      rating: 4.0,
+      reviews: 50,
+      icon: Icons.checkroom,
+      colors: const [Colors.white, Colors.black],
+    );
     final src = [mid, high, low];
     expect(
-        [for (final p in sortProducts(src, PlpSort.priceAsc)) p.id],
-        [1, 2, 3]);
+      [for (final p in sortProducts(src, PlpSort.priceAsc)) p.id],
+      [1, 2, 3],
+    );
     expect(
-        [for (final p in sortProducts(src, PlpSort.priceDesc)) p.id],
-        [3, 2, 1]);
-    expect(
-        sortProducts(src, PlpSort.rating).first.id, 2);
-    expect(
-        sortProducts(src, PlpSort.discount).first.id, 1);
-    expect(
-        sortProducts(src, PlpSort.popularity).first.id, 2);
+      [for (final p in sortProducts(src, PlpSort.priceDesc)) p.id],
+      [3, 2, 1],
+    );
+    expect(sortProducts(src, PlpSort.rating).first.id, 2);
+    expect(sortProducts(src, PlpSort.discount).first.id, 1);
+    expect(sortProducts(src, PlpSort.popularity).first.id, 2);
   });
 
   test('filterProducts brand/price/rating/off', () {
     final pool = ProductRepo.allFor('ns', 'Masala Dosa');
-    expect(
-        filterProducts(pool, const PlpFilters()).length,
-        pool.length);
+    expect(filterProducts(pool, const PlpFilters()).length, pool.length);
 
     final kitchen = filterProducts(
-        pool, const PlpFilters(brands: {'Paradise Biryani'}));
-    expect(
-        kitchen.every((p) => p.brand == 'Paradise Biryani'),
-        isTrue);
+      pool,
+      const PlpFilters(brands: {'Paradise Biryani'}),
+    );
+    expect(kitchen.every((p) => p.brand == 'Paradise Biryani'), isTrue);
 
     final cheap = filterProducts(
-        pool, const PlpFilters(price: PlpPrice.under200));
+      pool,
+      const PlpFilters(price: PlpPrice.under200),
+    );
     expect(cheap.every((p) => p.price < 200), isTrue);
 
-    final top = filterProducts(
-        pool, const PlpFilters(minRating: 4));
+    final top = filterProducts(pool, const PlpFilters(minRating: 4));
     expect(top.every((p) => p.rating >= 4), isTrue);
 
-    final off = filterProducts(
-        pool, const PlpFilters(minOff: 50));
+    final off = filterProducts(pool, const PlpFilters(minOff: 50));
     expect(off.every((p) => p.off >= 50), isTrue);
 
     const combo = PlpFilters(
-        brands: {'Paradise Biryani'},
-        price: PlpPrice.b200to399,
-        minRating: 3,
-        minOff: 10);
+      brands: {'Paradise Biryani'},
+      price: PlpPrice.b200to399,
+      minRating: 3,
+      minOff: 10,
+    );
     final hits = filterProducts(pool, combo);
     expect(
-        hits.every((p) =>
+      hits.every(
+        (p) =>
             p.brand == 'Paradise Biryani' &&
             p.price >= 200 &&
             p.price < 400 &&
             p.rating >= 3 &&
-            p.off >= 10),
-        isTrue);
+            p.off >= 10,
+      ),
+      isTrue,
+    );
     expect(combo.isActive, isTrue);
     expect(combo.count, 4);
     expect(const PlpFilters().isActive, isFalse);

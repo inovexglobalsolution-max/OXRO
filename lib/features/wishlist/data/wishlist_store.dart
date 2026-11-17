@@ -107,7 +107,7 @@ class WishlistStore extends ChangeNotifier {
 
   void _changed() {
     notifyListeners();
-    _persist();
+    unawaited(_persist());
   }
 
   static void _sync(Future<List<dynamic>?> Function() action) {

@@ -183,13 +183,13 @@ void main() {
     expect(find.byKey(const ValueKey('profile_version')), findsOneWidget);
     expect(tester.takeException(), isNull);
 
-    // Circular back button returns to the Delivery tab.
+    // Circular back button returns to the Home tab.
     await tester.fling(scroll, const Offset(0, 1600), 2500);
     await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('profile_back')));
     await _settle(tester);
     expect(find.byKey(const ValueKey('profile_back')), findsNothing);
-    expect(find.byKey(const ValueKey('nav_delivery')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav_home')), findsOneWidget);
     expect(find.byKey(const ValueKey('oxro_bottom_nav')), findsOneWidget);
     await _dispose(tester);
   });

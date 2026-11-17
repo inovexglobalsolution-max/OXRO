@@ -27,8 +27,27 @@ Future<void> _dispose(WidgetTester tester) async {
   await tester.pumpWidget(Container());
 }
 
+Future<void> _revealUnder250Tile(WidgetTester tester) async {
+  // The cuisine rail scrolls to reveal the fixed tiles on the far right:
+  // scroll the page up so the rail clears the bottom nav, then fling the
+  // rail itself to reach the Under ₹250 tile.
+  await tester.drag(
+    find.byKey(const ValueKey('home_scroll')),
+    const Offset(0, -400),
+  );
+  await _settle(tester);
+  final rail = find.byKey(const ValueKey('home_quick_cats'));
+  for (var i = 0; i < 2; i++) {
+    await tester.fling(rail, const Offset(-300, 0), 2000);
+    await _settle(tester);
+  }
+  // One last nudge so the tile sits clear of the right clip edge.
+  await tester.drag(rail, const Offset(-120, 0));
+  await _settle(tester);
+}
+
 void main() {
-  testWidgets('Delivery, raised cart, and dining form a 3-item nav', (
+  testWidgets('Home, raised cart and the 5-item nav form the bar', (
     tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
@@ -36,11 +55,15 @@ void main() {
 
     double cx(String key) => tester.getCenter(find.byKey(ValueKey(key))).dx;
 
-    final delivery = cx('nav_delivery');
+    final home = cx('nav_home');
+    final favorite = cx('nav_favorite');
     final cart = cx('nav_cart');
     final dining = cx('nav_dining');
-    expect(delivery, lessThan(cart));
+    final chat = cx('nav_chat');
+    expect(home, lessThan(favorite));
+    expect(favorite, lessThan(cart));
     expect(cart, lessThan(dining));
+    expect(dining, lessThan(chat));
     expect(
       cart,
       closeTo(tester.getCenter(find.byKey(const ValueKey('nav_bar'))).dx, 1),
@@ -59,10 +82,16 @@ void main() {
       reason: 'cart button should lift above the bar',
     );
 
-    final deliveryIcon = tester.widget<Icon>(
+    final homeIcon = tester.widget<Icon>(
       find.descendant(
-        of: find.byKey(const ValueKey('nav_delivery')),
-        matching: find.byIcon(Icons.delivery_dining_rounded),
+        of: find.byKey(const ValueKey('nav_home')),
+        matching: find.byIcon(Icons.home_rounded),
+      ),
+    );
+    final favoriteIcon = tester.widget<Icon>(
+      find.descendant(
+        of: find.byKey(const ValueKey('nav_favorite')),
+        matching: find.byIcon(Icons.favorite_rounded),
       ),
     );
     final diningIcon = tester.widget<Icon>(
@@ -71,11 +100,19 @@ void main() {
         matching: find.byIcon(Icons.restaurant_rounded),
       ),
     );
-    expect(deliveryIcon.size, 25);
-    expect(diningIcon.size, 25);
+    final chatIcon = tester.widget<Icon>(
+      find.descendant(
+        of: find.byKey(const ValueKey('nav_chat')),
+        matching: find.byIcon(Icons.chat_bubble_rounded),
+      ),
+    );
+    expect(homeIcon.size, 22);
+    expect(favoriteIcon.size, 22);
+    expect(diningIcon.size, 22);
+    expect(chatIcon.size, 22);
     expect(
       tester.getSize(find.byKey(const ValueKey('nav_cart_button'))).width,
-      46,
+      58,
     );
 
     await tester.tap(find.byKey(const ValueKey('nav_cart')));
@@ -100,12 +137,11 @@ void main() {
     tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
-    await _settle(tester);
+    await _revealUnder250Tile(tester);
+    final tile = find.byKey(const ValueKey('home_under250_tile'));
+    expect(tile, findsOneWidget);
 
-    expect(find.byKey(const ValueKey('home_offer_selector')), findsOneWidget);
-
-    await tester.pump(const Duration(milliseconds: 1100));
-    await tester.tap(find.byKey(const ValueKey('home_offer_selector')));
+    await tester.tap(tile);
     await _settle(tester);
     expect(find.byKey(const ValueKey('restaurant_list')), findsOneWidget);
     expect(find.text('Under ₹250'), findsWidgets);

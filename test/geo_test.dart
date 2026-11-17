@@ -9,13 +9,11 @@ import 'package:oxro/features/location/data/geo_store.dart';
 
 MockClient _client(Map<String, http.Response> byHost) {
   return MockClient((req) async {
-    return byHost[req.url.host] ??
-        http.Response('not found', 404);
+    return byHost[req.url.host] ?? http.Response('not found', 404);
   });
 }
 
-http.Response _ok(Map<String, dynamic> m) =>
-    http.Response(jsonEncode(m), 200);
+http.Response _ok(Map<String, dynamic> m) => http.Response(jsonEncode(m), 200);
 
 void main() {
   setUp(() {
@@ -25,33 +23,42 @@ void main() {
 
   test('parsers accept valid payloads, reject junk', () {
     expect(
-        GeoStore.parseIpapi({
-          'country_code': 'IN',
-          'country_name': 'India',
-          'city': 'Chennai',
-        })?.city,
-        'Chennai');
-    expect(GeoStore.parseIpapi({'country_code': '', 'country_name': ''}),
-        isNull);
+      GeoStore.parseIpapi({
+        'country_code': 'IN',
+        'country_name': 'India',
+        'city': 'Chennai',
+      })?.city,
+      'Chennai',
+    );
     expect(
-        GeoStore.parseIpwho(
-            {'success': false, 'country_code': 'IN', 'country': 'India'}),
-        isNull);
+      GeoStore.parseIpapi({'country_code': '', 'country_name': ''}),
+      isNull,
+    );
     expect(
-        GeoStore.parseIpwho({
-          'success': true,
-          'country_code': 'US',
-          'country': 'United States',
-          'city': 'Ashburn',
-        })?.countryCode,
-        'US');
+      GeoStore.parseIpwho({
+        'success': false,
+        'country_code': 'IN',
+        'country': 'India',
+      }),
+      isNull,
+    );
     expect(
-        GeoStore.parseGeojs({
-          'country_code': 'IN',
-          'country': 'India',
-          'city': 'Madurai',
-        })?.city,
-        'Madurai');
+      GeoStore.parseIpwho({
+        'success': true,
+        'country_code': 'US',
+        'country': 'United States',
+        'city': 'Ashburn',
+      })?.countryCode,
+      'US',
+    );
+    expect(
+      GeoStore.parseGeojs({
+        'country_code': 'IN',
+        'country': 'India',
+        'city': 'Madurai',
+      })?.city,
+      'Madurai',
+    );
     expect(GeoStore.parseGeojs({}), isNull);
   });
 
@@ -64,37 +71,40 @@ void main() {
 
   test('cascade: ipapi fail falls through to ipwho', () async {
     GeoStore.gpsProbe = () async => null;
-    GeoStore.instance.injectClientForTests(_client({
-      'ipapi.co': http.Response('boom', 500),
-      'ipwho.is': _ok({
-        'success': true,
-        'country_code': 'IN',
-        'country': 'India',
-        'city': 'Coimbatore',
+    GeoStore.instance.injectClientForTests(
+      _client({
+        'ipapi.co': http.Response('boom', 500),
+        'ipwho.is': _ok({
+          'success': true,
+          'country_code': 'IN',
+          'country': 'India',
+          'city': 'Coimbatore',
+        }),
       }),
-    }));
+    );
     await GeoStore.instance.detect();
     expect(GeoStore.instance.place.city, 'Coimbatore');
     expect(GeoStore.instance.place.source, GeoSource.ipwho);
   });
 
-  test('cascade: first success wins, later providers untouched',
-      () async {
+  test('cascade: first success wins, later providers untouched', () async {
     var ipwhoCalls = 0;
     var geojsCalls = 0;
     GeoStore.gpsProbe = () async => null;
-    GeoStore.instance.injectClientForTests(MockClient((req) async {
-      if (req.url.host == 'ipapi.co') {
-        return _ok({
-          'country_code': 'IN',
-          'country_name': 'India',
-          'city': 'Trichy',
-        });
-      }
-      if (req.url.host == 'ipwho.is') ipwhoCalls++;
-      if (req.url.host == 'get.geojs.io') geojsCalls++;
-      return http.Response('x', 500);
-    }));
+    GeoStore.instance.injectClientForTests(
+      MockClient((req) async {
+        if (req.url.host == 'ipapi.co') {
+          return _ok({
+            'country_code': 'IN',
+            'country_name': 'India',
+            'city': 'Trichy',
+          });
+        }
+        if (req.url.host == 'ipwho.is') ipwhoCalls++;
+        if (req.url.host == 'get.geojs.io') geojsCalls++;
+        return http.Response('x', 500);
+      }),
+    );
     await GeoStore.instance.detect();
     expect(GeoStore.instance.place.city, 'Trichy');
     expect(GeoStore.instance.place.source, GeoSource.ipapi);
@@ -104,35 +114,33 @@ void main() {
 
   test('all providers fail → India fallback (never throws)', () async {
     GeoStore.gpsProbe = () async => null;
-    GeoStore.instance.injectClientForTests(
-        _client(const {})); // every host 404
+    GeoStore.instance.injectClientForTests(_client(const {})); // every host 404
     await GeoStore.instance.detect();
     expect(GeoStore.instance.place.countryCode, 'IN');
     expect(GeoStore.instance.place.source, GeoSource.fallback);
   });
 
   test('GPS inside India wins when IP is dead', () async {
-    GeoStore.gpsProbe =
-        () async => const GeoPoint(13.08, 80.27);
-    GeoStore.instance
-        .injectClientForTests(_client(const {}));
+    GeoStore.gpsProbe = () async => const GeoPoint(13.08, 80.27);
+    GeoStore.instance.injectClientForTests(_client(const {}));
     await GeoStore.instance.detect();
     expect(GeoStore.instance.place.source, GeoSource.gps);
     expect(GeoStore.instance.place.isIndia, isTrue);
   });
 
   test('GPS outside India falls through to IP', () async {
-    GeoStore.gpsProbe =
-        () async => const GeoPoint(40.7, -74.0);
-    GeoStore.instance.injectClientForTests(_client({
-      'ipapi.co': http.Response('boom', 500),
-      'ipwho.is': _ok({
-        'success': true,
-        'country_code': 'US',
-        'country': 'United States',
-        'city': 'Ashburn',
+    GeoStore.gpsProbe = () async => const GeoPoint(40.7, -74.0);
+    GeoStore.instance.injectClientForTests(
+      _client({
+        'ipapi.co': http.Response('boom', 500),
+        'ipwho.is': _ok({
+          'success': true,
+          'country_code': 'US',
+          'country': 'United States',
+          'city': 'Ashburn',
+        }),
       }),
-    }));
+    );
     await GeoStore.instance.detect();
     expect(GeoStore.instance.place.countryCode, 'US');
     expect(GeoStore.instance.place.source, GeoSource.ipwho);
@@ -140,13 +148,15 @@ void main() {
 
   test('detection persists + reloads from cache', () async {
     GeoStore.gpsProbe = () async => null;
-    GeoStore.instance.injectClientForTests(_client({
-      'ipapi.co': _ok({
-        'country_code': 'IN',
-        'country_name': 'India',
-        'city': 'Salem',
+    GeoStore.instance.injectClientForTests(
+      _client({
+        'ipapi.co': _ok({
+          'country_code': 'IN',
+          'country_name': 'India',
+          'city': 'Salem',
+        }),
       }),
-    }));
+    );
     await GeoStore.instance.detect();
     expect(GeoStore.instance.place.city, 'Salem');
     await Future.delayed(const Duration(milliseconds: 50));
@@ -155,10 +165,11 @@ void main() {
     var calls = 0;
     GeoStore.resetForTests();
     GeoStore.instance.injectClientForTests(
-        MockClient((req) async {
-      calls++;
-      return http.Response('x', 500);
-    }));
+      MockClient((req) async {
+        calls++;
+        return http.Response('x', 500);
+      }),
+    );
     await GeoStore.instance.load();
     expect(GeoStore.instance.place.city, 'Salem');
     expect(GeoStore.instance.place.source, GeoSource.cache);

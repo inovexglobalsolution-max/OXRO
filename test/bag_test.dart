@@ -324,10 +324,7 @@ void main() {
     await _expandBill(tester);
     await _scrollTo(tester, find.byKey(ValueKey('bag_total_$grand')));
     expect(find.byKey(ValueKey('bag_total_$grand')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('billflash_delivery_0')),
-      findsOneWidget,
-    );
+    expect(find.byKey(const ValueKey('billflash_delivery_0')), findsOneWidget);
     expect(
       find.byKey(const ValueKey('billflash_platform_700')),
       findsOneWidget,

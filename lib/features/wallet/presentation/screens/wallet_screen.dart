@@ -9,6 +9,10 @@ import 'package:oxro/app/api/customer_identity.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
+import 'package:oxro/app/widgets/payment_route_sheet.dart';
+import 'package:oxro/app/widgets/upi_paid_sheet.dart';
+import 'package:oxro/features/checkout/data/gateway_config.dart';
+import 'package:oxro/features/checkout/data/upi_intent.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/wallet/data/smart_change_credit.dart';
 import 'package:oxro/features/wallet/data/wallet_store.dart';
@@ -102,6 +106,48 @@ class _WalletScreenState extends State<WalletScreen>
     _pay(v);
   }
 
+  /// Direct UPI top-up: opens the chosen UPI app with the exact amount,
+  /// then asks the customer to confirm. Deliberately does NOT credit the
+  /// wallet client-side — unverified intents are reconciled by the team
+  /// (the customer gets a reference for support).
+  Future<void> _payDirectUpi(int amount, String route) async {
+    final config = await GatewayConfigStore.instance.load();
+    if (!config.upiIntentAvailable) {
+      if (mounted) {
+        showOxroSnack(
+          context,
+          'Direct UPI is unavailable — try another method',
+        );
+      }
+      return;
+    }
+    final amountPaise = amount * 100;
+    final ts = DateTime.now().millisecondsSinceEpoch;
+    final uri = buildUpiPayUri(
+      merchantVpa: config.merchantVpa,
+      merchantName: config.merchantName,
+      amountPaise: amountPaise,
+      transactionRef: 'oxro_topup_$ts',
+      transactionNote: 'OXRO wallet top-up',
+    );
+    final launched = await launchUpiIntent(uri, upiApp: route);
+    if (!launched) {
+      if (mounted) showOxroSnack(context, 'Could not open the UPI app');
+      return;
+    }
+    if (!mounted) return;
+    final utr = await showUpiPaidSheet(
+      context,
+      amountPaise: amountPaise,
+      upiApp: route,
+    );
+    if (utr == null || !mounted) return;
+    showOxroSnack(
+      context,
+      'Payment submitted — OXRO credits your wallet after verification',
+    );
+  }
+
   /// Razorpay top-up: validate → create order → open checkout → verify
   /// server-side → refresh balance + history. The wallet is never credited
   /// before the backend has verified the payment.
@@ -112,9 +158,21 @@ class _WalletScreenState extends State<WalletScreen>
       showOxroSnack(context, validationError);
       return;
     }
-    // Offline / widget tests: no fake credits — the test seam above still
-    // lets deterministic tests drive the full flow.
-    if (!WalletTopUp.canAttemptPayment) return;
+    // Widget tests drive the flow through [WalletTopUp.debugFlowOverride]
+    // — keep them off the method chooser.
+    if (!WalletTopUp.flowOverrideActive) {
+      if (!WalletTopUp.canAttemptPayment) return;
+      final route = await showPaymentRouteSheet(
+        context,
+        amountPaise: amount * 100,
+        title: 'Add money via',
+      );
+      if (route == null || !mounted) return;
+      if (isDirectUpiApp(route)) {
+        await _payDirectUpi(amount, route);
+        return;
+      }
+    }
     setState(() => _processing = true);
     try {
       final result = await WalletTopUp.run(amount);
@@ -344,17 +402,17 @@ class _WalletScreenState extends State<WalletScreen>
             borderRadius: BorderRadius.circular(26),
             boxShadow: [
               BoxShadow(
-                color: OxroColors.premiumDeep.withValues(
-                  alpha: 0.14 + 0.06 * pulse,
+                color: OxroColors.logoOrangeMid.withValues(
+                  alpha: 0.14 + 0.08 * pulse,
                 ),
-                blurRadius: 26,
+                blurRadius: 28,
                 offset: const Offset(0, 14),
               ),
               BoxShadow(
-                color: OxroColors.premiumChampagne.withValues(
-                  alpha: 0.08 + 0.10 * pulse,
+                color: OxroColors.logoOrangeMid.withValues(
+                  alpha: 0.16 + 0.14 * pulse,
                 ),
-                blurRadius: 20,
+                blurRadius: 22,
                 spreadRadius: 1,
               ),
             ],
@@ -380,13 +438,13 @@ class _WalletScreenState extends State<WalletScreen>
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    OxroColors.premiumDeep,
-                    OxroColors.premiumBurgundy,
-                    OxroColors.premiumWine,
+                    OxroColors.logoOrangeTop,
+                    OxroColors.logoOrangeMid,
+                    OxroColors.logoOrangeBottom,
                   ],
                 ),
                 border: Border.all(
-                  color: OxroColors.premiumChampagne.withValues(alpha: 0.38),
+                  color: Colors.white.withValues(alpha: 0.3),
                   width: 1.2,
                 ),
               ),
@@ -414,19 +472,12 @@ class _WalletScreenState extends State<WalletScreen>
                             width: context.rs(38),
                             height: context.rs(38),
                             decoration: BoxDecoration(
+                              color: Colors.white,
                               shape: BoxShape.circle,
-                              gradient: LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  OxroColors.premiumChampagne,
-                                  OxroColors.goldSoft,
-                                ],
-                              ),
                               boxShadow: [
                                 BoxShadow(
-                                  color: OxroColors.premiumChampagne.withValues(
-                                    alpha: 0.28,
+                                  color: OxroColors.logoBlueBottom.withValues(
+                                    alpha: 0.38,
                                   ),
                                   blurRadius: 10,
                                   spreadRadius: 1,
@@ -436,7 +487,7 @@ class _WalletScreenState extends State<WalletScreen>
                             child: Icon(
                               Icons.account_balance_wallet_rounded,
                               size: context.rs(19),
-                              color: OxroColors.premiumBurgundy,
+                              color: OxroColors.logoBlueBottom,
                             ),
                           ),
                           SizedBox(width: context.rs(10)),
@@ -452,7 +503,7 @@ class _WalletScreenState extends State<WalletScreen>
                                     fontSize: context.font(11),
                                     fontWeight: FontWeight.w700,
                                     letterSpacing: 1.2,
-                                    color: OxroColors.premiumChampagne,
+                                    color: Colors.white.withValues(alpha: 0.9),
                                   ),
                                 ),
                                 SizedBox(height: context.rs(2)),
@@ -468,8 +519,6 @@ class _WalletScreenState extends State<WalletScreen>
                               ],
                             ),
                           ),
-                          SizedBox(width: context.rs(8)),
-                          const _DemoChip(),
                         ],
                       ),
                       SizedBox(height: context.rs(16)),
@@ -500,7 +549,7 @@ class _WalletScreenState extends State<WalletScreen>
                       ),
                       SizedBox(height: context.rs(3)),
                       Text(
-                        'Use at checkout • No expiry in demo',
+                        'Use at checkout • Balance never expires',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
@@ -519,7 +568,7 @@ class _WalletScreenState extends State<WalletScreen>
                           Icon(
                             Icons.bolt_rounded,
                             size: context.rs(14),
-                            color: OxroColors.premiumChampagne,
+                            color: Colors.white.withValues(alpha: 0.9),
                           ),
                           SizedBox(width: context.rs(4)),
                           Expanded(
@@ -538,9 +587,7 @@ class _WalletScreenState extends State<WalletScreen>
                           Icon(
                             Icons.shield_outlined,
                             size: context.rs(13),
-                            color: OxroColors.premiumChampagne.withValues(
-                              alpha: 0.8,
-                            ),
+                            color: Colors.white.withValues(alpha: 0.75),
                           ),
                           SizedBox(width: context.rs(4)),
                           Text(
@@ -582,43 +629,46 @@ class _WalletScreenState extends State<WalletScreen>
 
   Widget _quickAmounts(BuildContext context) {
     const amounts = [100, 200, 500, 1000, 2000];
-    return Wrap(
-      spacing: context.rs(8),
-      runSpacing: context.rs(8),
-      children: [
-        for (var i = 0; i < amounts.length; i++)
-          SizedBox(
-            width:
-                (MediaQuery.of(context).size.width -
-                    context.padX * 2 -
-                    context.rs(8) * 2) /
-                3,
-            child: _Pressable(
-              key: ValueKey('wallet_add_${amounts[i]}'),
-              onTap: () => _add(amounts[i]),
-              child: Container(
-                padding: EdgeInsets.symmetric(vertical: context.rs(12)),
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(14),
-                  border: Border.all(
-                    color: OxroColors.premiumChampagne.withValues(alpha: 0.8),
-                  ),
+    return SizedBox(
+      height: 44,
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.zero,
+        itemCount: amounts.length,
+        separatorBuilder: (_, _) => SizedBox(width: context.rs(8)),
+        itemBuilder: (context, i) {
+          final amount = amounts[i];
+          return _Pressable(
+            key: ValueKey('wallet_add_$amount'),
+            onTap: () => _add(amount),
+            child: Container(
+              constraints: BoxConstraints(minWidth: context.rs(84)),
+              padding: EdgeInsets.symmetric(
+                horizontal: context.rs(16),
+                vertical: context.rs(12),
+              ),
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(14),
+                border: Border.all(
+                  color: OxroColors.premiumChampagne.withValues(alpha: 0.8),
                 ),
-                child: Center(
-                  child: Text(
-                    'Rs ${amounts[i]}',
-                    style: TextStyle(
-                      fontSize: context.font(12.5),
-                      fontWeight: FontWeight.w900,
-                      color: OxroColors.premiumBurgundy,
-                    ),
-                  ),
+              ),
+              child: Text(
+                'Rs $amount',
+                maxLines: 1,
+                style: TextStyle(
+                  fontSize: context.font(12.5),
+                  fontWeight: FontWeight.w900,
+                  color: OxroColors.premiumBurgundy,
                 ),
               ),
             ),
-          ),
-      ],
+          );
+        },
+      ),
     );
   }
 
@@ -675,15 +725,15 @@ class _WalletScreenState extends State<WalletScreen>
               gradient: const LinearGradient(
                 begin: Alignment.topLeft,
                 end: Alignment.bottomRight,
-                colors: [OxroColors.premiumBurgundy, OxroColors.premiumWine],
+                colors: [OxroColors.logoBlueTop, OxroColors.logoBlueBottom],
               ),
               borderRadius: BorderRadius.circular(14),
               border: Border.all(
-                color: OxroColors.premiumChampagne.withValues(alpha: 0.45),
+                color: const Color(0xFF7CC3FF).withValues(alpha: 0.55),
               ),
               boxShadow: [
                 BoxShadow(
-                  color: OxroColors.premiumDeep.withValues(alpha: 0.18),
+                  color: OxroColors.logoBlueBottom.withValues(alpha: 0.35),
                   blurRadius: 12,
                   offset: const Offset(0, 6),
                 ),
@@ -698,14 +748,14 @@ class _WalletScreenState extends State<WalletScreen>
                     height: context.rs(16),
                     child: CircularProgressIndicator(
                       strokeWidth: 2,
-                      color: OxroColors.premiumChampagne,
+                      color: Colors.white,
                     ),
                   )
                 else
                   Icon(
                     Icons.add_rounded,
                     size: context.rs(16),
-                    color: OxroColors.premiumChampagne,
+                    color: Colors.white,
                   ),
                 SizedBox(width: context.rs(4)),
                 Text(
@@ -780,6 +830,7 @@ class _WalletScreenState extends State<WalletScreen>
   Widget _emptyState(BuildContext context) {
     return Container(
       key: const ValueKey('wallet_empty'),
+      margin: EdgeInsets.only(bottom: context.rs(10)),
       padding: EdgeInsets.all(context.rs(16)),
       decoration: BoxDecoration(
         color: Colors.white,
@@ -856,8 +907,11 @@ class _WalletScreenState extends State<WalletScreen>
         '${t.date.day}/${t.date.month} • ${t.date.hour.toString().padLeft(2, '0')}:${t.date.minute.toString().padLeft(2, '0')}';
     return Container(
       key: ValueKey('wallet_tx_${t.id}'),
-      margin: EdgeInsets.only(bottom: context.rs(9)),
-      padding: EdgeInsets.all(context.rs(12)),
+      margin: EdgeInsets.only(bottom: context.rs(10)),
+      padding: EdgeInsets.symmetric(
+        horizontal: context.rs(14),
+        vertical: context.rs(12),
+      ),
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
@@ -873,10 +927,12 @@ class _WalletScreenState extends State<WalletScreen>
         ],
       ),
       child: Row(
+        crossAxisAlignment: CrossAxisAlignment.center,
         children: [
           Container(
-            width: context.rs(38),
-            height: context.rs(38),
+            width: context.rs(40),
+            height: context.rs(40),
+            alignment: Alignment.center,
             decoration: BoxDecoration(
               color: accent.withValues(alpha: 0.10),
               shape: BoxShape.circle,
@@ -884,14 +940,15 @@ class _WalletScreenState extends State<WalletScreen>
             ),
             child: Icon(
               credit ? Icons.south_west_rounded : Icons.north_east_rounded,
-              size: context.rs(18),
+              size: context.rs(19),
               color: accent,
             ),
           ),
-          SizedBox(width: context.rs(10)),
+          SizedBox(width: context.rs(14)),
           Expanded(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
                   t.label,
@@ -899,30 +956,38 @@ class _WalletScreenState extends State<WalletScreen>
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: context.font(13),
+                    height: 1.25,
                     fontWeight: FontWeight.w700,
                     color: OxroColors.premiumInk,
                   ),
                 ),
-                SizedBox(height: context.rs(2)),
+                SizedBox(height: context.rs(4)),
                 Text(
                   date,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
                     fontSize: context.font(10.5),
+                    height: 1.15,
                     color: OxroColors.premiumMuted,
                   ),
                 ),
               ],
             ),
           ),
-          SizedBox(width: context.rs(8)),
-          Text(
-            '${credit ? '+' : '-'}$amountText',
-            style: TextStyle(
-              fontSize: context.font(13),
-              fontWeight: FontWeight.w900,
-              color: credit ? _creditGreen : OxroColors.premiumInk,
+          SizedBox(width: context.rs(10)),
+          Flexible(
+            flex: 0,
+            child: Text(
+              '${credit ? '+' : '-'}$amountText',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              textAlign: TextAlign.right,
+              style: TextStyle(
+                fontSize: context.font(13),
+                fontWeight: FontWeight.w900,
+                color: credit ? _creditGreen : OxroColors.premiumInk,
+              ),
             ),
           ),
         ],
@@ -1118,50 +1183,6 @@ class _ActivePill extends StatelessWidget {
   }
 }
 
-class _DemoChip extends StatelessWidget {
-  const _DemoChip();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      padding: EdgeInsets.symmetric(
-        horizontal: context.rs(8),
-        vertical: context.rs(4),
-      ),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: OxroColors.premiumChampagne.withValues(alpha: 0.4),
-        ),
-        color: Colors.white.withValues(alpha: 0.06),
-      ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: context.rs(5),
-            height: context.rs(5),
-            decoration: BoxDecoration(
-              shape: BoxShape.circle,
-              color: OxroColors.premiumChampagne.withValues(alpha: 0.9),
-            ),
-          ),
-          SizedBox(width: context.rs(4)),
-          Text(
-            'DEMO',
-            style: TextStyle(
-              fontSize: context.font(8),
-              fontWeight: FontWeight.w800,
-              letterSpacing: 1,
-              color: Colors.white.withValues(alpha: 0.72),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _WalletNote extends StatelessWidget {
   const _WalletNote();
 
@@ -1258,7 +1279,7 @@ class _WalletSheenPainter extends CustomPainter {
       colors: [
         Colors.white.withValues(alpha: 0),
         Colors.white.withValues(alpha: 0.075),
-        OxroColors.premiumChampagne.withValues(alpha: 0.07),
+        Colors.white.withValues(alpha: 0.07),
         Colors.white.withValues(alpha: 0),
       ],
       stops: const [0.0, 0.42, 0.6, 1.0],

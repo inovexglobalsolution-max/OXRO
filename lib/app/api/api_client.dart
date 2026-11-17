@@ -1,13 +1,15 @@
 import 'dart:convert';
-import 'dart:io';
+
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 
+import 'package:oxro/app/platform/platform_env.dart';
+
 class ApiClient {
-  /// Request timeout — 20s so a cold-starting free-tier backend (Render
+  /// Request timeout — 60s so a cold-starting free-tier backend (Render
   /// spins down after idle, ~30-60s warm-up) still answers instead of
   /// failing fast on a phone.
-  static const Duration timeout = Duration(seconds: 20);
+  static const Duration timeout = Duration(seconds: 60);
 
   /// Test hook — overrides the resolved base URL.
   @visibleForTesting
@@ -16,10 +18,10 @@ class ApiClient {
   String get baseUrl =>
       baseUrlOverride ??
       resolveBaseUrl(
-        isAndroid: Platform.isAndroid,
+        isAndroid: isAndroidPlatform,
         // `--dart-define=API_BASE_URL=http://192.168.1.5:5000`
         define: const String.fromEnvironment('API_BASE_URL'),
-        env: Platform.environment['BASE_URL'],
+        env: readEnvironment('BASE_URL'),
       );
 
   /// Resolution order: dart-define → process env → platform default.

@@ -29,6 +29,17 @@
   <!-- Favicon -->
   <link rel="icon" type="image/png" href="favicon.png"/>
 
+  <!-- Delivery Tracking map currently uses flutter_map + OpenStreetMap tiles
+       (no API key needed) — see tracking_screen.dart. google_maps_flutter is
+       still a dependency for a future Google-backed map. To enable that path
+       you would need a key at
+       https://console.cloud.google.com → APIs & Services → Credentials
+       (Maps JavaScript API enabled, restrict by HTTP referrer), plus:
+       <script src="https://maps.googleapis.com/maps/api/js?key=YOUR_KEY"></script>
+       placed before flutter_bootstrap.js.
+       Android key: android/app/src/main/AndroidManifest.xml
+       (com.google.android.geo.API_KEY). iOS key: ios/Runner/AppDelegate.swift
+       (GMSServices.provideAPIKey). -->
   <title>oxro</title>
   <link rel="manifest" href="manifest.json">
 </head>

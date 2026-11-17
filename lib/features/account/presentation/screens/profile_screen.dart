@@ -14,6 +14,7 @@ import 'package:oxro/features/account/presentation/widgets/profile_avatar.dart';
 import 'package:oxro/features/auth/presentation/screens/login_screen.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/coupons/presentation/screens/coupons_screen.dart';
+import 'package:oxro/features/help/presentation/screens/terms_screen.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/wallet/data/wallet_store.dart';
@@ -355,7 +356,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 label: 'About us',
                 sub: 'Know OXRO better',
                 gradient: _gradSettings,
-                onTap: widget.onSettings,
+                onTap: () => pushScreen(context, const TermsScreen()),
               ),
               _menuRow(
                 context,
@@ -365,7 +366,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                 gradient: _gradSettings,
                 label: 'Account privacy',
                 sub: 'Data & permissions',
-                onTap: widget.onSettings,
+                onTap: () => pushScreen(context, const TermsScreen()),
               ),
               _menuRow(
                 context,

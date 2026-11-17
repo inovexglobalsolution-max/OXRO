@@ -53,71 +53,28 @@ void main() {
     expect(store.activeFilter, isNull);
   });
 
-  testWidgets('Choosing Non-Veg animates then disables on tap', (tester) async {
+  testWidgets('Veg toggle cycles Default -> Veg -> Non-Veg -> Default', (
+    tester,
+  ) async {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
+    expect(FoodPreferenceStore.instance.activeFilter, isNull);
+
     await tester.tap(find.byKey(const ValueKey('home_veg_mode')));
     await _settle(tester);
-    expect(find.byKey(const ValueKey('veg_sheet')), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('food_pref_nonveg')));
-    await tester.pump();
-    await tester.tap(find.byKey(const ValueKey('veg_apply')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 260));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 240));
-
-    expect(find.byKey(const ValueKey('veg_transition')), findsOneWidget);
-    expect(FoodPreferenceStore.instance.nonVegOnly, isTrue);
-
-    final ring = find.byKey(const ValueKey('veg_transition_ring_0'));
-    expect(ring, findsOneWidget);
-    final before = tester
-        .widget<Transform>(
-          find.descendant(of: ring, matching: find.byType(Transform)),
-        )
-        .transform
-        .storage[0];
-    await tester.pump(const Duration(milliseconds: 260));
-    final after = tester
-        .widget<Transform>(
-          find.descendant(of: ring, matching: find.byType(Transform)),
-        )
-        .transform
-        .storage[0];
-    expect(after, greaterThan(before));
-
-    await tester.pump(const Duration(milliseconds: 2000));
-    await tester.pump(const Duration(milliseconds: 400));
-    await tester.pump(const Duration(milliseconds: 400));
-    expect(find.byKey(const ValueKey('veg_transition')), findsNothing);
+    expect(FoodPreferenceStore.instance.vegOnly, isTrue);
+    expect(find.text('VEG'), findsWidgets);
 
     await tester.tap(find.byKey(const ValueKey('home_veg_mode')));
-    await tester.pump();
+    await _settle(tester);
+    expect(FoodPreferenceStore.instance.nonVegOnly, isTrue);
+    expect(find.text('NON-VEG'), findsWidgets);
+
+    await tester.tap(find.byKey(const ValueKey('home_veg_mode')));
+    await _settle(tester);
     expect(FoodPreferenceStore.instance.enabled, isFalse);
-    expect(tester.takeException(), isNull);
-    await _dispose(tester);
-  });
-
-  testWidgets('More settings sheet persists Non-Veg choice', (tester) async {
-    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
-    await _settle(tester);
-
-    await tester.tap(find.byKey(const ValueKey('home_veg_mode')));
-    await _settle(tester);
-    await tester.tap(find.byKey(const ValueKey('veg_more_settings')));
-    await _settle(tester);
-
-    expect(find.byKey(const ValueKey('veg_settings_enabled')), findsOneWidget);
-    await tester.tap(find.byKey(const ValueKey('food_settings_nonveg')));
-    await _settle(tester);
-    expect(FoodPreferenceStore.instance.nonVegOnly, isTrue);
-
-    await tester.tap(find.text('Done'));
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('veg_settings_enabled')), findsNothing);
+    expect(FoodPreferenceStore.instance.activeFilter, isNull);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
@@ -245,15 +202,8 @@ void main() {
     await tester.pageBack();
     await _settle(tester);
 
-    // The FREE DELIVERY slide CTA opens the PREMIUM membership screen.
-    await tester.drag(
-      find.byKey(const ValueKey('food_banner_carousel')),
-      const Offset(-390, 0),
-    );
-    await _settle(tester);
-
-    final cta = find.byKey(const ValueKey('banner_cta_1'));
-    expect(cta, findsOneWidget);
+    // The premium-first slide opens the PREMIUM membership screen.
+    final cta = find.byKey(const ValueKey('food_banner_0'));
     await tester.ensureVisible(cta);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(cta);

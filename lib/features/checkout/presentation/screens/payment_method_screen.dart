@@ -38,9 +38,9 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
     super.dispose();
   }
 
-  void _pick(PaymentMethod m, String label) {
+  void _pick(PaymentMethod m, String label, {String? upiApp}) {
     HapticFeedback.selectionClick();
-    PaymentStore.instance.select(m, label: label);
+    PaymentStore.instance.select(m, label: label, upiApp: upiApp);
     setState(() {});
     _anim.forward(from: 0.0);
   }
@@ -49,7 +49,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
     PaymentMethod.card => 'assets/images/payment_methods/visa.svg',
     PaymentMethod.wallet => 'assets/images/payment_methods/oxo_money.png',
     PaymentMethod.cod => 'assets/images/payment_methods/cod.png',
-    PaymentMethod.upi => 'assets/images/payment_methods/other_upi.png',
+    PaymentMethod.upi => 'assets/images/payment_methods/upi_official.svg',
   };
 
   /// COD gate: mandatory OXRO Smart Change consent before selection.
@@ -84,10 +84,11 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
     final selectedMethod = pay.method;
     final selectedLabel = pay.paymentLabel;
     return Scaffold(
-      backgroundColor: const Color(0xFFF8FAFC),
+      backgroundColor: const Color(0xFFF6F8FB),
       appBar: AppBar(
         backgroundColor: Colors.white,
         elevation: 0,
+        scrolledUnderElevation: 0,
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF102A43)),
           onPressed: () => Navigator.of(context).pop(),
@@ -130,55 +131,78 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                       iconAsset: _recommendedIcon(selectedMethod),
                       label: selectedLabel,
                       subtitle: 'Previously selected',
+                      badge: 'RECENT',
                       selected: true,
                       onTap: () {},
                     ),
                   _PremiumRow(
-                    iconAsset: 'assets/images/payment_methods/google_pay.svg',
+                    iconAsset:
+                        'assets/images/payment_methods/google_pay_official.svg',
                     label: 'Google Pay (GPay)',
                     subtitle: 'Recommended UPI app',
+                    badge: 'RECOMMENDED',
                     selected: selectedLabel == 'Google Pay',
-                    onTap: () => _pick(PaymentMethod.upi, 'Google Pay'),
+                    onTap: () =>
+                        _pick(PaymentMethod.upi, 'Google Pay', upiApp: 'gpay'),
                   ),
                   _PremiumRow(
-                    iconAsset: 'assets/images/payment_methods/phonepe.svg',
+                    iconAsset:
+                        'assets/images/payment_methods/phonepe_official.svg',
                     label: 'PhonePe',
                     subtitle: 'Recommended UPI app',
+                    badge: 'RECOMMENDED',
                     selected: selectedLabel == 'PhonePe',
-                    onTap: () => _pick(PaymentMethod.upi, 'PhonePe'),
+                    onTap: () =>
+                        _pick(PaymentMethod.upi, 'PhonePe', upiApp: 'phonepe'),
                   ),
 
                   // UPI Payments
                   const _SectionTitle('UPI Payments'),
                   _PremiumRow(
-                    iconAsset: 'assets/images/payment_methods/google_pay.svg',
+                    iconAsset:
+                        'assets/images/payment_methods/google_pay_official.svg',
                     label: 'Google Pay (GPay)',
+                    subtitle: 'Fast, secure UPI payments',
                     selected: selectedLabel == 'Google Pay',
-                    onTap: () => _pick(PaymentMethod.upi, 'Google Pay'),
+                    onTap: () =>
+                        _pick(PaymentMethod.upi, 'Google Pay', upiApp: 'gpay'),
                   ),
                   _PremiumRow(
-                    iconAsset: 'assets/images/payment_methods/phonepe.svg',
+                    iconAsset:
+                        'assets/images/payment_methods/phonepe_official.svg',
                     label: 'PhonePe',
+                    subtitle: 'Fast, secure UPI payments',
                     selected: selectedLabel == 'PhonePe',
-                    onTap: () => _pick(PaymentMethod.upi, 'PhonePe'),
+                    onTap: () =>
+                        _pick(PaymentMethod.upi, 'PhonePe', upiApp: 'phonepe'),
                   ),
                   _PremiumRow(
-                    iconAsset: 'assets/images/payment_methods/whatsapp.svg',
+                    iconAsset:
+                        'assets/images/payment_methods/whatsapp_official.svg',
                     label: 'WhatsApp Pay',
+                    subtitle: 'Fast, secure UPI payments',
                     selected: selectedLabel == 'WhatsApp Pay',
-                    onTap: () => _pick(PaymentMethod.upi, 'WhatsApp Pay'),
+                    onTap: () => _pick(
+                      PaymentMethod.upi,
+                      'WhatsApp Pay',
+                      upiApp: 'whatsapp',
+                    ),
                   ),
                   _PremiumRow(
-                    iconAsset: 'assets/images/payment_methods/paytm.svg',
+                    iconAsset:
+                        'assets/images/payment_methods/paytm_official.png',
                     label: 'Paytm',
+                    subtitle: 'Fast, secure UPI payments',
                     selected: selectedLabel == 'Paytm',
-                    onTap: () => _pick(PaymentMethod.upi, 'Paytm'),
+                    onTap: () =>
+                        _pick(PaymentMethod.upi, 'Paytm', upiApp: 'paytm'),
                   ),
                   _PremiumRow(
-                    iconAsset: 'assets/images/payment_methods/other_upi.png',
+                    iconAsset: 'assets/images/payment_methods/upi_official.svg',
                     label: 'Other UPI Apps',
+                    subtitle: 'Pay with any UPI app',
                     selected: selectedLabel == 'UPI',
-                    onTap: () => _pick(PaymentMethod.upi, 'UPI'),
+                    onTap: () => _pick(PaymentMethod.upi, 'UPI', upiApp: 'any'),
                   ),
                   // UPI ID entry
                   Padding(
@@ -502,6 +526,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
     showModalBottomSheet(
       context: context,
       backgroundColor: Colors.white,
+      isScrollControlled: true,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
       ),
@@ -524,66 +549,73 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
           },
           {'name': 'Canara Bank', 'icon': Icons.account_balance_rounded},
         ];
-        return Padding(
-          padding: const EdgeInsets.all(20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                mainAxisAlignment: MainAxisAlignment.spaceBetween,
-                children: [
-                  const Text(
-                    'Select Bank',
-                    style: TextStyle(
-                      fontSize: 20,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF102A43),
+        return SingleChildScrollView(
+          child: Padding(
+            padding: EdgeInsets.fromLTRB(
+              20,
+              20,
+              20,
+              20 + MediaQuery.of(ctx).padding.bottom,
+            ),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                  children: [
+                    const Text(
+                      'Select Bank',
+                      style: TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.w900,
+                        color: Color(0xFF102A43),
+                      ),
                     ),
-                  ),
-                  IconButton(
-                    icon: const Icon(Icons.close_rounded),
-                    onPressed: () => Navigator.of(ctx).pop(),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 4),
-              const Text(
-                'Continue to your bank\'s secure page',
-                style: TextStyle(fontSize: 12, color: Color(0xFF62758A)),
-              ),
-              const SizedBox(height: 16),
-              ...banks.map(
-                (b) => ListTile(
-                  leading: Container(
-                    width: 36,
-                    height: 36,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFF4F7FB),
-                      borderRadius: BorderRadius.circular(10),
+                    IconButton(
+                      icon: const Icon(Icons.close_rounded),
+                      onPressed: () => Navigator.of(ctx).pop(),
                     ),
-                    child: Icon(
-                      b['icon'] as IconData,
-                      size: 20,
-                      color: const Color(0xFF1769FF),
-                    ),
-                  ),
-                  title: Text(
-                    b['name'] as String,
-                    style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w700,
-                      color: Color(0xFF102A43),
-                    ),
-                  ),
-                  onTap: () {
-                    Navigator.of(ctx).pop();
-                    _pick(PaymentMethod.upi, 'Net Banking');
-                  },
+                  ],
                 ),
-              ),
-              const SizedBox(height: 8),
-            ],
+                const SizedBox(height: 4),
+                const Text(
+                  'Continue to your bank\'s secure page',
+                  style: TextStyle(fontSize: 12, color: Color(0xFF62758A)),
+                ),
+                const SizedBox(height: 16),
+                ...banks.map(
+                  (b) => ListTile(
+                    leading: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFF4F7FB),
+                        borderRadius: BorderRadius.circular(10),
+                      ),
+                      child: Icon(
+                        b['icon'] as IconData,
+                        size: 20,
+                        color: const Color(0xFF1769FF),
+                      ),
+                    ),
+                    title: Text(
+                      b['name'] as String,
+                      style: const TextStyle(
+                        fontSize: 14,
+                        fontWeight: FontWeight.w700,
+                        color: Color(0xFF102A43),
+                      ),
+                    ),
+                    onTap: () {
+                      Navigator.of(ctx).pop();
+                      _pick(PaymentMethod.upi, 'Net Banking');
+                    },
+                  ),
+                ),
+                const SizedBox(height: 8),
+              ],
+            ),
           ),
         );
       },
@@ -618,116 +650,176 @@ class _PremiumRow extends StatelessWidget {
     required this.label,
     required this.selected,
     this.subtitle,
+    this.badge,
     required this.onTap,
   });
   final String iconAsset;
   final String label;
   final bool selected;
   final String? subtitle;
+
+  /// Small pill rendered top-right of the row (e.g. RECOMMENDED).
+  final String? badge;
   final VoidCallback onTap;
+
+  static const _accent = Color(0xFFFF6A00);
+  static const _ink = Color(0xFF102A43);
+  static const _muted = Color(0xFF62758A);
+  static const _line = Color(0xFFE8EDF3);
+  static const _tint = Color(0xFFFFF7F1);
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 8),
-      child: Material(
-        color: selected ? const Color(0xFFFFF7F1) : Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        elevation: selected ? 2 : 0,
-        shadowColor: selected
-            ? const Color(0xFFFF6A00).withValues(alpha: 0.15)
-            : Colors.transparent,
-        child: InkWell(
+      child: AnimatedContainer(
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          color: selected ? _tint : Colors.white,
           borderRadius: BorderRadius.circular(16),
-          onTap: onTap,
-          child: Container(
-            padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 14),
-            child: Row(
+          border: Border.all(
+            color: selected ? _accent : _line,
+            width: selected ? 1.5 : 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: selected
+                  ? _accent.withValues(alpha: 0.16)
+                  : const Color(0xFF102A43).withValues(alpha: 0.04),
+              blurRadius: selected ? 14 : 8,
+              offset: const Offset(0, 2),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            splashColor: _accent.withValues(alpha: 0.08),
+            highlightColor: _accent.withValues(alpha: 0.04),
+            onTap: onTap,
+            child: Stack(
               children: [
-                Container(
-                  width: 48,
-                  height: 48,
-                  decoration: BoxDecoration(
-                    color: selected
-                        ? const Color(0xFFFF6A00).withValues(alpha: 0.08)
-                        : const Color(0xFFF4F7FB),
-                    shape: BoxShape.circle,
-                  ),
-                  child: iconAsset.endsWith('.svg')
-                      ? SvgPicture.asset(
-                          iconAsset,
-                          width: 22,
-                          height: 22,
-                          colorFilter: selected
-                              ? const ColorFilter.mode(
-                                  Color(0xFFFF6A00),
-                                  BlendMode.srcIn,
-                                )
-                              : const ColorFilter.mode(
-                                  Color(0xFF102A43),
-                                  BlendMode.srcIn,
-                                ),
-                        )
-                      : Image.asset(
-                          iconAsset,
-                          width: 22,
-                          height: 22,
-                          fit: BoxFit.contain,
-                        ),
-                ),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
+                Padding(
+                  padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+                  child: Row(
                     children: [
-                      Text(
-                        label,
-                        style: TextStyle(
-                          fontSize: 15,
-                          fontWeight: FontWeight.w800,
-                          color: selected
-                              ? const Color(0xFFFF6A00)
-                              : const Color(0xFF102A43),
+                      // Authentic brand logo — original colors, never recolored.
+                      Container(
+                        width: 56,
+                        height: 44,
+                        alignment: Alignment.center,
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(10),
+                          border: Border.all(color: _line),
+                        ),
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 6,
+                          vertical: 4,
+                        ),
+                        child: iconAsset.endsWith('.svg')
+                            ? SvgPicture.asset(
+                                iconAsset,
+                                width: 44,
+                                height: 32,
+                                fit: BoxFit.contain,
+                                placeholderBuilder: (_) => const Icon(
+                                  Icons.account_balance_wallet_rounded,
+                                  size: 20,
+                                  color: _muted,
+                                ),
+                              )
+                            : Image.asset(
+                                iconAsset,
+                                width: 44,
+                                height: 32,
+                                fit: BoxFit.contain,
+                                errorBuilder: (_, _, _) => const Icon(
+                                  Icons.account_balance_wallet_rounded,
+                                  color: _muted,
+                                ),
+                              ),
+                      ),
+                      const SizedBox(width: 12),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              label,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 14.5,
+                                fontWeight: FontWeight.w800,
+                                color: _ink,
+                                letterSpacing: -0.2,
+                              ),
+                            ),
+                            if (subtitle != null) ...[
+                              const SizedBox(height: 2),
+                              Text(
+                                subtitle!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11,
+                                  color: _muted,
+                                ),
+                              ),
+                            ],
+                          ],
                         ),
                       ),
-                      if (subtitle != null) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          subtitle!,
-                          style: TextStyle(
-                            fontSize: 11,
-                            color: selected
-                                ? const Color(0xFFE85D00)
-                                : const Color(0xFF62758A),
-                          ),
-                        ),
-                      ],
+                      const SizedBox(width: 10),
+                      AnimatedSwitcher(
+                        duration: const Duration(milliseconds: 220),
+                        switchInCurve: Curves.easeOutBack,
+                        child: selected
+                            ? const _SelectedCheck(key: ValueKey('check'))
+                            : Container(
+                                key: const ValueKey('empty'),
+                                width: 22,
+                                height: 22,
+                                decoration: BoxDecoration(
+                                  shape: BoxShape.circle,
+                                  border: Border.all(color: _line, width: 1.5),
+                                ),
+                              ),
+                      ),
                     ],
                   ),
                 ),
-                AnimatedSwitcher(
-                  duration: const Duration(milliseconds: 200),
-                  child: selected
-                      ? Container(
-                          key: const ValueKey('check'),
-                          width: 22,
-                          height: 22,
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFF6A00),
-                            shape: BoxShape.circle,
-                          ),
-                          child: const Icon(
-                            Icons.check,
-                            size: 14,
-                            color: Colors.white,
-                          ),
-                        )
-                      : const SizedBox(
-                          width: 22,
-                          height: 22,
-                          key: ValueKey('empty'),
+                if (badge != null)
+                  Positioned(
+                    top: 0,
+                    right: 0,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: const BoxDecoration(
+                        color: _accent,
+                        borderRadius: BorderRadius.only(
+                          bottomLeft: Radius.circular(8),
+                          topRight: Radius.circular(14),
                         ),
-                ),
+                      ),
+                      child: Text(
+                        badge!,
+                        style: const TextStyle(
+                          fontSize: 7,
+                          fontWeight: FontWeight.w900,
+                          letterSpacing: 0.7,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
+                  ),
               ],
             ),
           ),
@@ -737,28 +829,55 @@ class _PremiumRow extends StatelessWidget {
   }
 }
 
-class _StickyConfirm extends StatelessWidget {
+class _SelectedCheck extends StatelessWidget {
+  const _SelectedCheck({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      width: 24,
+      height: 24,
+      decoration: const BoxDecoration(
+        color: Color(0xFFFF6A00),
+        shape: BoxShape.circle,
+      ),
+      child: const Icon(Icons.check_rounded, size: 16, color: Colors.white),
+    );
+  }
+}
+
+class _StickyConfirm extends StatefulWidget {
   const _StickyConfirm({required this.context});
   final BuildContext context;
 
   @override
+  State<_StickyConfirm> createState() => _StickyConfirmState();
+}
+
+class _StickyConfirmState extends State<_StickyConfirm> {
+  bool _pressed = false;
+
+  @override
   Widget build(BuildContext context) {
+    final selectedLabel = PaymentStore.instance.paymentLabel.trim();
+    final canConfirm = selectedLabel.isNotEmpty;
     return SafeArea(
       top: false,
       child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
         decoration: BoxDecoration(
           color: Colors.white,
-          border: const Border(top: BorderSide(color: Color(0xFFE5EBF2))),
+          border: const Border(top: BorderSide(color: Color(0xFFE8EDF3))),
           boxShadow: [
             BoxShadow(
               color: const Color(0xFF102A43).withValues(alpha: 0.06),
-              blurRadius: 12,
+              blurRadius: 14,
               offset: const Offset(0, -4),
             ),
           ],
         ),
         child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
           children: [
             Expanded(
               child: Column(
@@ -776,7 +895,8 @@ class _StickyConfirm extends StatelessWidget {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    PaymentStore.instance.paymentLabel,
+                    canConfirm ? selectedLabel : 'Choose a payment method',
+                    key: const ValueKey('payment_selected_label'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
@@ -790,23 +910,41 @@ class _StickyConfirm extends StatelessWidget {
             ),
             const SizedBox(width: 12),
             Expanded(
-              child: FilledButton(
-                onPressed: () => Navigator.of(context).pop(),
-                style: FilledButton.styleFrom(
-                  backgroundColor: const Color(0xFFFF6A00),
-                  foregroundColor: Colors.white,
-                  minimumSize: const Size(140, 48),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(14),
+              flex: 2,
+              child: Listener(
+                onPointerDown: (_) => setState(() => _pressed = true),
+                onPointerUp: (_) => setState(() => _pressed = false),
+                onPointerCancel: (_) => setState(() => _pressed = false),
+                child: AnimatedScale(
+                  scale: _pressed ? 0.97 : 1.0,
+                  duration: const Duration(milliseconds: 120),
+                  child: FilledButton(
+                    onPressed: canConfirm
+                        ? () => Navigator.of(context).pop()
+                        : null,
+                    style: FilledButton.styleFrom(
+                      backgroundColor: const Color(0xFFFF6A00),
+                      disabledBackgroundColor: const Color(0xFFFFD6BC),
+                      foregroundColor: Colors.white,
+                      disabledForegroundColor: Colors.white,
+                      minimumSize: const Size(0, 50),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(14),
+                      ),
+                      padding: const EdgeInsets.symmetric(vertical: 14),
+                      elevation: canConfirm ? 3 : 0,
+                      shadowColor: const Color(
+                        0xFFFF6A00,
+                      ).withValues(alpha: 0.4),
+                    ),
+                    child: const Text(
+                      'Confirm',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 15,
+                      ),
+                    ),
                   ),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 28,
-                    vertical: 14,
-                  ),
-                ),
-                child: const Text(
-                  'Confirm',
-                  style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
                 ),
               ),
             ),

@@ -93,19 +93,17 @@ void main() {
     expect(PaymentStore.instance.toPayPaise, 4700);
   });
 
-  testWidgets('2. Empty bag blocks Place Order (no phantom order)',
-      (tester) async {
+  testWidgets('2. Empty bag blocks Place Order (no phantom order)', (
+    tester,
+  ) async {
     AddressStore.instance.save(_addr);
     final before = OrderStore.instance.all.length;
-    await tester.pumpWidget(
-        const MaterialApp(home: CheckoutScreen()));
+    await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
     await _frames(tester);
 
-    await tester.tap(find.byKey(
-        const ValueKey('checkout_place_order')));
+    await tester.tap(find.byKey(const ValueKey('checkout_place_order')));
     await _frames(tester);
-    expect(find.text('Your bag is empty — add items first'),
-        findsOneWidget);
+    expect(find.text('Your bag is empty — add items first'), findsOneWidget);
     expect(OrderStore.instance.all.length, before);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(Container());
@@ -116,11 +114,8 @@ void main() {
     var total = 0;
     for (final cat in foodCategories) {
       for (final sub in subcategoriesFor(cat.label)) {
-        for (var i = 0;
-            i < ProductRepo.totalPerLeaf;
-            i++) {
-          ids.add(ProductRepo.productId(
-              cat.label, sub, i));
+        for (var i = 0; i < ProductRepo.totalPerLeaf; i++) {
+          ids.add(ProductRepo.productId(cat.label, sub, i));
           total++;
         }
       }
@@ -129,8 +124,7 @@ void main() {
     expect(ids.length, total);
   });
 
-  test('4. Bag/address/wallet/wishlist/coupon survive restart',
-      () async {
+  test('4. Bag/address/wallet/wishlist/coupon survive restart', () async {
     CartStore.instance.add(_big);
     CartStore.instance.add(_big);
     AddressStore.instance.save(_addr);
@@ -154,8 +148,7 @@ void main() {
 
     expect(CartStore.instance.qty(_big.id), 2);
     expect(AddressStore.instance.hasValid, isTrue);
-    expect(AddressStore.instance.displayLine,
-        contains('Test User'));
+    expect(AddressStore.instance.displayLine, contains('Test User'));
     expect(WalletStore.instance.balance, 500);
     expect(WishlistStore.instance.contains(_big.id), isTrue);
     expect(PaymentStore.instance.coupon, 'FREESHIP');
@@ -170,22 +163,18 @@ void main() {
     expect(AddressStore.instance.select('b2'), isFalse);
     expect(AddressStore.instance.defaultId, 'b1');
     expect(AddressStore.instance.hasValid, isTrue);
-    expect(AddressStore.instance.displayLine,
-        contains('123 Main Street'));
+    expect(AddressStore.instance.displayLine, contains('123 Main Street'));
   });
 
   test('6. Phone OTP logs in via phone identity (not email)', () async {
-    await ProfileStore.instance
-        .save(phone: '9876543210', name: 'Ravi');
+    await ProfileStore.instance.save(phone: '9876543210', name: 'Ravi');
     expect(ProfileStore.instance.isLoggedIn, isTrue);
     expect(ProfileStore.instance.email, isNull);
     expect(ProfileStore.instance.phone, '9876543210');
   });
 
   test('7. Applock backoff locks then releases', () async {
-    expect(
-        await ApplockStore.instance.enable('1357', '1357'),
-        isTrue);
+    expect(await ApplockStore.instance.enable('1357', '1357'), isTrue);
     expect(await ApplockStore.instance.verify('0000'), isFalse);
     expect(ApplockStore.instance.locked, isTrue);
     expect(ApplockStore.instance.lockLeft, greaterThan(0));
@@ -195,8 +184,9 @@ void main() {
     expect(await ApplockStore.instance.verify('1357'), isTrue);
   });
 
-  testWidgets('9. Green tick auto-opens tracking, back returns to root',
-      (tester) async {
+  testWidgets('9. Green tick auto-opens tracking, back returns to root', (
+    tester,
+  ) async {
     CartStore.instance.add(_big);
     AddressStore.instance.save(_addr);
     PaymentStore.instance.select(PaymentMethod.cod);
@@ -206,9 +196,9 @@ void main() {
           body: Builder(
             builder: (context) => TextButton(
               key: const ValueKey('open_checkout_test'),
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute(builder: (_) => const CheckoutScreen()),
-              ),
+              onPressed: () => Navigator.of(
+                context,
+              ).push(MaterialPageRoute(builder: (_) => const CheckoutScreen())),
               child: const Text('Open checkout'),
             ),
           ),
@@ -218,8 +208,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('open_checkout_test')));
     await _frames(tester);
 
-    await tester.tap(find.byKey(
-        const ValueKey('checkout_place_order')));
+    await tester.tap(find.byKey(const ValueKey('checkout_place_order')));
     await _frames(tester, 3);
     expect(find.text('Payment Successful!'), findsOneWidget);
 
@@ -227,22 +216,17 @@ void main() {
     await _frames(tester, 5);
     expect(find.byKey(const ValueKey('track_screen')), findsOneWidget);
     expect(find.text('Order Placed!'), findsNothing);
-    expect(
-        find.byKey(const ValueKey('payment_success_tick')),
-        findsNothing);
+    expect(find.byKey(const ValueKey('payment_success_tick')), findsNothing);
 
     // The app root is kept and the address/checkout/splash routes are
     // gone: back returns to the root, never to the auto-advancing splash.
-    final nav =
-        tester.state<NavigatorState>(find.byType(Navigator));
+    final nav = tester.state<NavigatorState>(find.byType(Navigator));
     expect(nav.canPop(), isTrue);
     await tester.tap(find.byIcon(Icons.arrow_back));
     await _frames(tester);
     expect(find.byKey(const ValueKey('open_checkout_test')), findsOneWidget);
     expect(find.byKey(const ValueKey('track_screen')), findsNothing);
-    expect(
-        find.byKey(const ValueKey('payment_success_tick')),
-        findsNothing);
+    expect(find.byKey(const ValueKey('payment_success_tick')), findsNothing);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(Container());
   });

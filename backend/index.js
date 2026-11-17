@@ -43,6 +43,7 @@ const notificationRoutes = require('./routes/notifications');
 const couponRoutes = require('./routes/coupons');
 const dineoutRoutes = require('./routes/dineout');
 const errorHandler = require('./middleware/errorHandler');
+const partnerAuthRoutes = require('./routes/partnerAuth');
 
 app.use('/health', healthRoutes);
 app.use('/orders', ordersRoutes);
@@ -62,6 +63,8 @@ app.use('/support', supportRoutes);
 app.use('/notifications', notificationRoutes);
 app.use('/coupons', couponRoutes);
 app.use('/dineout', dineoutRoutes);
+// Restaurant Partner App auth (additive; existing customer auth untouched)
+app.use('/partner/v1/auth', partnerAuthRoutes);
 // order tracking endpoints — orders/:id/tracking, messages, instructions, assignment
 app.use('/', trackingRoutes);
 app.use('/delivery-partners', deliveryPartnerRoutes);

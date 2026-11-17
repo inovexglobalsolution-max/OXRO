@@ -18,12 +18,10 @@ class AddressSelectionScreen extends StatefulWidget {
   final bool manageMode;
 
   @override
-  State<AddressSelectionScreen> createState() =>
-      _AddressSelectionScreenState();
+  State<AddressSelectionScreen> createState() => _AddressSelectionScreenState();
 }
 
-class _AddressSelectionScreenState
-    extends State<AddressSelectionScreen> {
+class _AddressSelectionScreenState extends State<AddressSelectionScreen> {
   Future<void> _add() async {
     final ok = await AddressSheet.open(context);
     if (!mounted) return;
@@ -34,8 +32,7 @@ class _AddressSelectionScreenState
   }
 
   Future<void> _edit(Address a) async {
-    final ok =
-        await AddressSheet.open(context, existing: a);
+    final ok = await AddressSheet.open(context, existing: a);
     if (!mounted) return;
     if (ok) {
       showOxroSnack(context, 'Address updated');
@@ -49,8 +46,7 @@ class _AddressSelectionScreenState
       return;
     }
     if (!AddressStore.instance.hasValid) {
-      showOxroSnack(
-          context, 'First fill your address');
+      showOxroSnack(context, 'First fill your address');
       _add();
       return;
     }
@@ -67,26 +63,29 @@ class _AddressSelectionScreenState
           children: [
             Padding(
               padding: EdgeInsets.symmetric(
-                  horizontal: context.rs(8), vertical: 4),
+                horizontal: context.rs(8),
+                vertical: 4,
+              ),
               child: Row(
                 children: [
                   IconButton(
-                    onPressed: () =>
-                        Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back,
-                        color: OxroColors.charcoal),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(
+                      Icons.arrow_back,
+                      color: OxroColors.charcoal,
+                    ),
                   ),
                   Expanded(
                     child: Text(
-                        widget.manageMode
-                            ? 'My Addresses'
-                            : 'Select Address',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: TextStyle(
-                            fontSize: context.font(17),
-                            fontWeight: FontWeight.w800,
-                            color: OxroColors.charcoal)),
+                      widget.manageMode ? 'My Addresses' : 'Select Address',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: context.font(17),
+                        fontWeight: FontWeight.w800,
+                        color: OxroColors.charcoal,
+                      ),
+                    ),
                   ),
                 ],
               ),
@@ -100,43 +99,37 @@ class _AddressSelectionScreenState
                   return ListView(
                     key: const ValueKey('addr_screen'),
                     padding: EdgeInsets.fromLTRB(
-                        context.padX, 6, context.padX, 16),
+                      context.padX,
+                      6,
+                      context.padX,
+                      16,
+                    ),
                     children: [
-                      for (var i = 0;
-                          i < items.length;
-                          i++)
-                        _addrCard(
-                            context, items[i], i),
+                      for (var i = 0; i < items.length; i++)
+                        _addrCard(context, items[i], i),
                       GestureDetector(
                         key: const ValueKey('addr_add'),
                         onTap: _add,
-                        behavior:
-                            HitTestBehavior.opaque,
+                        behavior: HitTestBehavior.opaque,
                         child: Container(
                           width: double.infinity,
-                          padding: const EdgeInsets
-                              .symmetric(vertical: 14),
+                          padding: const EdgeInsets.symmetric(vertical: 14),
                           decoration: BoxDecoration(
-                            borderRadius:
-                                BorderRadius.circular(14),
-                            border: Border.all(
-                              color: OxroColors.primary,
-                            ),
+                            borderRadius: BorderRadius.circular(14),
+                            border: Border.all(color: OxroColors.primary),
                           ),
                           child: const Row(
-                            mainAxisAlignment:
-                                MainAxisAlignment.center,
+                            mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.add,
-                                  color:
-                                      OxroColors.primary),
+                              Icon(Icons.add, color: OxroColors.primary),
                               SizedBox(width: 6),
-                              Text('Add New Address',
-                                  style: TextStyle(
-                                      fontWeight:
-                                          FontWeight.w700,
-                                      color: OxroColors
-                                          .primary)),
+                              Text(
+                                'Add New Address',
+                                style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  color: OxroColors.primary,
+                                ),
+                              ),
                             ],
                           ),
                         ),
@@ -148,47 +141,49 @@ class _AddressSelectionScreenState
             ),
             if (!widget.manageMode)
               SafeArea(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                    context.padX, 8, context.padX, 14),
-                child: GestureDetector(
-                  key: const ValueKey('addr_continue'),
-                  onTap: _continue,
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    height: context.btnH,
-                    constraints: const BoxConstraints(
-                        minHeight: 48),
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: OxroColors.primary,
-                      borderRadius: BorderRadius.circular(
-                          context.rs(12)),
-                    ),
-                    child: Text('Continue',
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    context.padX,
+                    8,
+                    context.padX,
+                    14,
+                  ),
+                  child: GestureDetector(
+                    key: const ValueKey('addr_continue'),
+                    onTap: _continue,
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      height: context.btnH,
+                      constraints: const BoxConstraints(minHeight: 48),
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: OxroColors.primary,
+                        borderRadius: BorderRadius.circular(context.rs(12)),
+                      ),
+                      child: Text(
+                        'Continue',
                         style: TextStyle(
-                            fontSize: context.font(16),
-                            fontWeight: FontWeight.w700,
-                            color: Colors.white)),
+                          fontSize: context.font(16),
+                          fontWeight: FontWeight.w700,
+                          color: Colors.white,
+                        ),
+                      ),
+                    ),
                   ),
                 ),
               ),
-            ),
           ],
         ),
       ),
     );
   }
 
-  Widget _addrCard(
-      BuildContext context, Address a, int i) {
+  Widget _addrCard(BuildContext context, Address a, int i) {
     final store = AddressStore.instance;
-    final sel = store.defaultId == a.id ||
-        (store.defaultId == null && i == 0);
+    final sel = store.defaultId == a.id || (store.defaultId == null && i == 0);
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
-      duration:
-          Duration(milliseconds: 250 + i * 60),
+      duration: Duration(milliseconds: 250 + i * 60),
       curve: Curves.easeOutCubic,
       builder: (context, v, _) {
         final t = v.clamp(0.0, 1.0);
@@ -200,101 +195,85 @@ class _AddressSelectionScreenState
               key: ValueKey('addr_card_${a.id}'),
               onTap: () {
                 if (!store.select(a.id) && context.mounted) {
-                  showOxroSnack(context,
-                      'Complete this address (Edit) before selecting');
+                  showOxroSnack(
+                    context,
+                    'Complete this address (Edit) before selecting',
+                  );
                 }
               },
               behavior: HitTestBehavior.opaque,
               child: Container(
-                margin: EdgeInsets.only(
-                    bottom: context.rs(10)),
-                padding:
-                    EdgeInsets.all(context.rs(12)),
+                margin: EdgeInsets.only(bottom: context.rs(10)),
+                padding: EdgeInsets.all(context.rs(12)),
                 decoration: BoxDecoration(
                   color: sel
-                      ? OxroColors.primary
-                          .withValues(alpha: 0.05)
+                      ? OxroColors.primary.withValues(alpha: 0.05)
                       : Colors.white,
-                  borderRadius:
-                      BorderRadius.circular(14),
+                  borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: sel
-                        ? OxroColors.primary
-                        : OxroColors.border,
+                    color: sel ? OxroColors.primary : OxroColors.border,
                     width: sel ? 1.8 : 1,
                   ),
                 ),
                 child: Row(
-                  crossAxisAlignment:
-                      CrossAxisAlignment.start,
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Icon(
-                        sel
-                            ? Icons
-                                .radio_button_checked
-                            : Icons.radio_button_off,
-                        key: ValueKey(
-                            'addr_radio_${a.id}'),
-                        color: sel
-                            ? OxroColors.primary
-                            : OxroColors.muted),
+                      sel ? Icons.radio_button_checked : Icons.radio_button_off,
+                      key: ValueKey('addr_radio_${a.id}'),
+                      color: sel ? OxroColors.primary : OxroColors.muted,
+                    ),
                     const SizedBox(width: 10),
                     Expanded(
                       child: Column(
-                        crossAxisAlignment:
-                            CrossAxisAlignment.start,
+                        crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
                           Row(
                             children: [
                               Container(
-                                padding:
-                                    const EdgeInsets
-                                        .symmetric(
-                                        horizontal: 8,
-                                        vertical: 3),
-                                decoration: BoxDecoration(
-                                  color: OxroColors
-                                      .royalBlue
-                                      .withValues(
-                                          alpha: 0.10),
-                                  borderRadius:
-                                      BorderRadius
-                                          .circular(6),
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 8,
+                                  vertical: 3,
                                 ),
-                                child: Text(a.label,
-                                    style: const TextStyle(
-                                        fontSize: 11,
-                                        fontWeight:
-                                            FontWeight
-                                                .w800,
-                                        color: OxroColors
-                                            .royalBlue)),
+                                decoration: BoxDecoration(
+                                  color: OxroColors.royalBlue.withValues(
+                                    alpha: 0.10,
+                                  ),
+                                  borderRadius: BorderRadius.circular(6),
+                                ),
+                                child: Text(
+                                  a.label,
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w800,
+                                    color: OxroColors.royalBlue,
+                                  ),
+                                ),
                               ),
                               const SizedBox(width: 8),
                               Expanded(
                                 child: Text(
-                                    '${a.name} • ${a.phone}',
-                                    maxLines: 1,
-                                    overflow: TextOverflow
-                                        .ellipsis,
-                                    style: const TextStyle(
-                                        fontSize: 13,
-                                        fontWeight:
-                                            FontWeight
-                                                .w700)),
+                                  '${a.name} • ${a.phone}',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
                               ),
                             ],
                           ),
                           const SizedBox(height: 4),
                           Text(
-                              '${a.line}, ${a.city} — ${a.pin}',
-                              maxLines: 2,
-                              overflow: TextOverflow
-                                  .ellipsis,
-                              style: const TextStyle(
-                                  fontSize: 12,
-                                  color:
-                                      OxroColors.muted)),
+                            '${a.line}, ${a.city} — ${a.pin}',
+                            maxLines: 2,
+                            overflow: TextOverflow.ellipsis,
+                            style: const TextStyle(
+                              fontSize: 12,
+                              color: OxroColors.muted,
+                            ),
+                          ),
                         ],
                       ),
                     ),
@@ -302,31 +281,28 @@ class _AddressSelectionScreenState
                     Column(
                       children: [
                         GestureDetector(
-                          key: ValueKey(
-                              'addr_edit_${a.id}'),
+                          key: ValueKey('addr_edit_${a.id}'),
                           onTap: () => _edit(a),
-                          behavior:
-                              HitTestBehavior.opaque,
-                          child: const Text('Edit',
-                              style: TextStyle(
-                                  fontSize: 12,
-                                  fontWeight:
-                                      FontWeight.w700,
-                                  color: OxroColors
-                                      .royalBlue)),
+                          behavior: HitTestBehavior.opaque,
+                          child: const Text(
+                            'Edit',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w700,
+                              color: OxroColors.royalBlue,
+                            ),
+                          ),
                         ),
                         const SizedBox(height: 8),
                         GestureDetector(
-                          key: ValueKey(
-                              'addr_del_${a.id}'),
-                          onTap: () =>
-                              store.remove(a.id),
-                          behavior:
-                              HitTestBehavior.opaque,
+                          key: ValueKey('addr_del_${a.id}'),
+                          onTap: () => store.remove(a.id),
+                          behavior: HitTestBehavior.opaque,
                           child: const Icon(
-                              Icons.delete_outline,
-                              size: 18,
-                              color: OxroColors.muted),
+                            Icons.delete_outline,
+                            size: 18,
+                            color: OxroColors.muted,
+                          ),
                         ),
                       ],
                     ),
