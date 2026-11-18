@@ -60,7 +60,7 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
-    expect(find.text('FREE DELIVERY'), findsWidgets);
+    expect(find.byKey(const ValueKey('premium_banner_card_0')), findsOneWidget);
     expect(find.text('OXRO PREMIUM'), findsNothing);
 
     final cta = find.byKey(const ValueKey('food_banner_0'));

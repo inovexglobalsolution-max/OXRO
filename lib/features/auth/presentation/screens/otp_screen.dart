@@ -252,6 +252,7 @@ class _OtpScreenState extends State<OtpScreen> with TickerProviderStateMixin {
       replaceAllWith(
         context,
         HomeScreen(welcomeName: widget.isNewUser ? widget.name : null),
+        name: '/home',
       );
     } catch (e) {
       debugPrint('OTP navigation failed: $e');

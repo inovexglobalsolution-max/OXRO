@@ -474,15 +474,10 @@ class _WalletScreenState extends State<WalletScreen>
                             decoration: BoxDecoration(
                               color: Colors.white,
                               shape: BoxShape.circle,
-                              boxShadow: [
-                                BoxShadow(
-                                  color: OxroColors.logoBlueBottom.withValues(
-                                    alpha: 0.38,
-                                  ),
-                                  blurRadius: 10,
-                                  spreadRadius: 1,
-                                ),
-                              ],
+                              border: Border.all(
+                                color: Colors.white.withValues(alpha: 0.6),
+                                width: 1,
+                              ),
                             ),
                             child: Icon(
                               Icons.account_balance_wallet_rounded,

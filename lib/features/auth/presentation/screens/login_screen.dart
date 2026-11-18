@@ -120,7 +120,7 @@ class _LoginScreenState extends State<LoginScreen>
       await ProfileStore.instance.save(email: email, name: name);
     } catch (_) {}
     if (!mounted) return;
-    replaceAllWith(context, HomeScreen(welcomeName: name));
+    replaceAllWith(context, HomeScreen(welcomeName: name), name: '/home');
   }
 
   Future<void> _demoSignIn() async {
@@ -128,7 +128,11 @@ class _LoginScreenState extends State<LoginScreen>
       await ProfileStore.instance.save(name: 'Demo User');
     } catch (_) {}
     if (!mounted) return;
-    replaceAllWith(context, const HomeScreen(welcomeName: 'Demo User'));
+    replaceAllWith(
+      context,
+      const HomeScreen(welcomeName: 'Demo User'),
+      name: '/home',
+    );
   }
 
   void _submit() {

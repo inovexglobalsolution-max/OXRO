@@ -10,6 +10,13 @@ class OxroColors {
   static const orangeBottom = Color(0xFFFF8738);
   static const orangeDark = Color(0xFFE85D00);
 
+  // Offer coupon (home selector) — blue set.
+  static const couponTop = Color(0xFF1E88E5);
+  static const couponBottom = Color(0xFF64B5F6);
+  static const couponDark = Color(0xFF0D47A1);
+  static const couponEdge = Color(0xFF90CAF9);
+  static const couponGlow = Color(0xFFBBDEFB);
+
   // Website primaries.
   static const primary = Color(0xFFFF6A00);
   static const royalBlue = Color(0xFF082B66);

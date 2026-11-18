@@ -85,20 +85,26 @@ class _SplashScreenState extends State<SplashScreen> {
     if (!mounted) return;
     final prof = ProfileStore.instance;
     final Widget dest;
+    final String? destName;
     if (prof.isLoggedIn) {
       dest = const HomeScreen();
+      destName = '/home';
     } else if (prof.seenOnboarding) {
       dest = const LoginScreen();
+      destName = null;
     } else {
       dest = const OnboardingScreen();
+      destName = null;
     }
     if (ApplockStore.instance.enabled) {
       replaceScreen(
         context,
-        PinScreen(onUnlock: () => replaceAllWith(context, dest)),
+        PinScreen(
+          onUnlock: () => replaceAllWith(context, dest, name: destName),
+        ),
       );
     } else {
-      replaceScreen(context, dest);
+      replaceScreen(context, dest, name: destName);
     }
   }
 

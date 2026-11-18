@@ -281,7 +281,21 @@ void handleShopNav(BuildContext context, int i) {
       pushScreen(context, const DineoutScreen());
       return;
     default:
-      replaceAllWith(context, const HomeScreen());
+      // If a Home route exists below us, pop back to it — the customer keeps
+      // their scroll offset. Otherwise (cold-start-less stacks, e.g. tests)
+      // swap a fresh Home in.
+      final nav = Navigator.of(context);
+      var hasHome = false;
+      nav.popUntil((route) {
+        if (route.settings.name == '/home') {
+          hasHome = true;
+          return true;
+        }
+        return route.isFirst;
+      });
+      if (!hasHome) {
+        replaceAllWith(context, const HomeScreen(), name: '/home');
+      }
   }
 }
 

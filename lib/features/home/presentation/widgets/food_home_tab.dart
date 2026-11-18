@@ -1471,7 +1471,7 @@ class _OfferSelectorState extends State<_OfferSelector>
     with SingleTickerProviderStateMixin {
   AnimationController? _sheen;
   Timer? _flipTimer;
-  bool _reduced = false;
+  bool? _reduced;
   bool _showBudget = false;
 
   @override
@@ -1489,7 +1489,7 @@ class _OfferSelectorState extends State<_OfferSelector>
   void didChangeDependencies() {
     super.didChangeDependencies();
     final reduce = MediaQuery.disableAnimationsOf(context);
-    if (reduce == _reduced) return;
+    if (_reduced == reduce) return;
     _reduced = reduce;
     _flipTimer?.cancel();
     if (!reduce && OfferSelectorTestHook.frozenFace == null) {
@@ -1516,7 +1516,7 @@ class _OfferSelectorState extends State<_OfferSelector>
 
   @override
   Widget build(BuildContext context) {
-    final reduce = _reduced;
+    final reduce = _reduced ?? MediaQuery.disableAnimationsOf(context);
     return GestureDetector(
       key: const ValueKey('home_offer_selector'),
       onTap: _showBudget ? widget.onBudget : widget.onOffers,
@@ -1541,54 +1541,48 @@ class _OfferSelectorState extends State<_OfferSelector>
                     return Stack(
                       children: [
                         Positioned.fill(
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              borderRadius: BorderRadius.circular(15),
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [
-                                  OxroColors.orangeBottom,
-                                  OxroColors.orangeTop,
-                                  OxroColors.orangeDark,
-                                ],
-                                stops: [0.0, 0.52, 1.0],
-                              ),
-                              border: Border.all(
-                                color: OxroColors.goldSoft.withValues(
-                                  alpha: 0.55,
-                                ),
-                                width: 1,
-                              ),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: OxroColors.orangeDark.withValues(
-                                    alpha: 0.30 + 0.22 * glow,
-                                  ),
-                                  blurRadius: 14 + 6 * glow,
-                                  spreadRadius: 0.5 + 1.4 * glow,
-                                  offset: const Offset(0, 7),
-                                ),
-                                BoxShadow(
-                                  color: OxroColors.orangeTop.withValues(
-                                    alpha: 0.22 + 0.18 * glow,
-                                  ),
-                                  blurRadius: 10,
-                                  spreadRadius: 0.5,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
+                          child: CustomPaint(
+                            painter: _CouponGlowPainter(
+                              glow: glow,
+                              color: OxroColors.couponDark,
                             ),
                           ),
                         ),
                         Positioned.fill(
-                          child: ClipRRect(
-                            borderRadius: BorderRadius.circular(15),
+                          child: ClipPath(
+                            clipper: const _CouponClipper(),
+                            child: const DecoratedBox(
+                              decoration: BoxDecoration(
+                                gradient: LinearGradient(
+                                  begin: Alignment.topLeft,
+                                  end: Alignment.bottomRight,
+                                  colors: [
+                                    OxroColors.couponBottom,
+                                    OxroColors.couponTop,
+                                    OxroColors.couponDark,
+                                  ],
+                                  stops: [0.0, 0.52, 1.0],
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: ClipPath(
+                            clipper: const _CouponClipper(),
                             child: CustomPaint(
                               painter: _OfferSheenPainter(
                                 progress: wave,
                                 glow: glow,
                               ),
+                            ),
+                          ),
+                        ),
+                        Positioned.fill(
+                          child: ClipPath(
+                            clipper: const _CouponClipper(),
+                            child: const CustomPaint(
+                              painter: _CouponDashPainter(),
                             ),
                           ),
                         ),
@@ -1599,16 +1593,12 @@ class _OfferSelectorState extends State<_OfferSelector>
                                 : const Duration(milliseconds: 250),
                             switchInCurve: Curves.easeOutCubic,
                             switchOutCurve: Curves.easeInCubic,
-                            child: Padding(
+                            child: _selectorFace(
                               key: ValueKey(
                                 _showBudget ? 'under250' : 'offers',
                               ),
-                              padding: const EdgeInsets.all(2),
-                              child: _selectorFace(
-                                label: _showBudget
-                                    ? 'UNDER\n₹250'
-                                    : 'BEST\nOFFERS',
-                              ),
+                              budget: _showBudget,
+                              reduce: reduce,
                             ),
                           ),
                         ),
@@ -1624,20 +1614,75 @@ class _OfferSelectorState extends State<_OfferSelector>
     );
   }
 
-  Widget _selectorFace({required String label}) {
+  Widget _selectorFace({
+    required Key key,
+    required bool budget,
+    required bool reduce,
+  }) {
+    final icon = budget
+        ? Icons.currency_rupee_rounded
+        : Icons.local_offer_rounded;
+    final label = budget ? 'UNDER\n₹250' : 'BEST\nOFFERS';
     return Center(
-      child: Text(
-        label,
-        textAlign: TextAlign.center,
-        maxLines: 2,
-        softWrap: true,
-        style: const TextStyle(
-          fontSize: 13,
-          height: 1.12,
-          fontWeight: FontWeight.w900,
-          letterSpacing: 0.6,
-          color: Colors.black,
-        ),
+      key: key,
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        mainAxisAlignment: MainAxisAlignment.center,
+        children: [
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.2, end: 1.0),
+            duration: Duration(milliseconds: reduce ? 0 : 480),
+            curve: Curves.elasticOut,
+            builder: (context, scale, child) =>
+                Transform.scale(scale: scale, child: child),
+            child: Container(
+              width: 24,
+              height: 24,
+              decoration: BoxDecoration(
+                shape: BoxShape.circle,
+                color: Colors.white.withValues(alpha: 0.22),
+                border: Border.all(
+                  color: Colors.white.withValues(alpha: 0.40),
+                  width: 1,
+                ),
+              ),
+              child: Icon(icon, size: 14, color: Colors.white),
+            ),
+          ),
+          const SizedBox(height: 2),
+          TweenAnimationBuilder<double>(
+            tween: Tween(begin: 0.0, end: 1.0),
+            duration: Duration(milliseconds: reduce ? 0 : 340),
+            curve: Curves.easeOutCubic,
+            builder: (context, t, child) => Opacity(
+              opacity: t,
+              child: Transform.translate(
+                offset: Offset(0, 10 * (1 - t)),
+                child: child,
+              ),
+            ),
+            child: Text(
+              label,
+              textAlign: TextAlign.center,
+              maxLines: 2,
+              softWrap: true,
+              style: const TextStyle(
+                fontSize: 12,
+                height: 1.1,
+                fontWeight: FontWeight.w900,
+                letterSpacing: 0.5,
+                color: Colors.white,
+                shadows: [
+                  Shadow(
+                    color: Color(0x660D47A1),
+                    blurRadius: 2,
+                    offset: Offset(0, 1),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
       ),
     );
   }
@@ -1679,7 +1724,7 @@ class _OfferSheenPainter extends CustomPainter {
           colors: [
             const Color(0x00FFFFFF),
             Colors.white.withValues(alpha: 0.10 + 0.12 * glow),
-            OxroColors.goldSoft.withValues(alpha: 0.04 + 0.08 * glow),
+            OxroColors.couponGlow.withValues(alpha: 0.04 + 0.08 * glow),
             const Color(0x00FFFFFF),
           ],
           stops: const [0.0, 0.35, 0.65, 1.0],
@@ -1691,6 +1736,90 @@ class _OfferSheenPainter extends CustomPainter {
   @override
   bool shouldRepaint(covariant _OfferSheenPainter oldDelegate) =>
       oldDelegate.progress != progress || oldDelegate.glow != glow;
+}
+
+Path _couponPath(Size size) {
+  final base = Path()
+    ..addRRect(
+      RRect.fromRectAndRadius(Offset.zero & size, const Radius.circular(15)),
+    );
+  final notch = size.width * 0.078;
+  final y = size.height / 2;
+  final left = Path()
+    ..addOval(Rect.fromCircle(center: Offset(0, y), radius: notch));
+  final right = Path()
+    ..addOval(Rect.fromCircle(center: Offset(size.width, y), radius: notch));
+  final notches = Path.combine(PathOperation.union, left, right);
+  return Path.combine(PathOperation.difference, base, notches);
+}
+
+class _CouponClipper extends CustomClipper<Path> {
+  const _CouponClipper();
+
+  @override
+  Path getClip(Size size) => _couponPath(size);
+
+  @override
+  bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
+}
+
+class _CouponGlowPainter extends CustomPainter {
+  const _CouponGlowPainter({required this.glow, required this.color});
+
+  final double glow;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+    canvas.drawPath(
+      _couponPath(size),
+      Paint()
+        ..color = color.withValues(alpha: 0.35 + 0.30 * glow)
+        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CouponGlowPainter oldDelegate) =>
+      oldDelegate.glow != glow || oldDelegate.color != color;
+}
+
+class _CouponDashPainter extends CustomPainter {
+  const _CouponDashPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    if (size.width <= 0 || size.height <= 0) return;
+    const inset = 3.5;
+    final rrect = RRect.fromRectAndRadius(
+      Offset(inset, inset) &
+          Size(size.width - inset * 2, size.height - inset * 2),
+      const Radius.circular(11.5),
+    );
+    final source = Path()..addRRect(rrect);
+    final dashed = Path();
+    for (final metric in source.computeMetrics()) {
+      double dist = 0;
+      const dash = 4.0;
+      const gap = 3.0;
+      while (dist < metric.length) {
+        final next = math.min(dist + dash, metric.length);
+        dashed.addPath(metric.extractPath(dist, next), Offset.zero);
+        dist = next + gap;
+      }
+    }
+    canvas.drawPath(
+      dashed,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1.1
+        ..color = Colors.white.withValues(alpha: 0.55),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _CouponDashPainter oldDelegate) => false;
 }
 
 class _SeeAllTile extends StatelessWidget {
@@ -2100,62 +2229,18 @@ class _PremiumPromoBanner extends StatelessWidget {
                           ),
                         ),
                       ),
-                      child: Padding(
-                        padding: EdgeInsets.symmetric(
-                          horizontal: context.rs(18),
-                        ),
-                        child: ConstrainedBox(
-                          constraints: const BoxConstraints(maxWidth: 420),
-                          child: Container(
-                            key: ValueKey('premium_banner_card_$index'),
-                            padding: EdgeInsets.fromLTRB(
-                              context.rs(18),
-                              context.rs(16),
-                              context.rs(18),
-                              context.rs(15),
-                            ),
-                            decoration: BoxDecoration(
-                              gradient: const LinearGradient(
-                                begin: Alignment.topLeft,
-                                end: Alignment.bottomRight,
-                                colors: [Color(0xFF90CAF9), Color(0xFFFFB74D)],
+                      child: ClipRect(
+                        child: Center(
+                          child: Transform.rotate(
+                            angle: -0.28 + wave * 0.004,
+                            child: Image.asset(
+                              'assets/images/free_delivery_scooter.png',
+                              key: ValueKey('premium_banner_card_$index'),
+                              width: math.min(
+                                MediaQuery.sizeOf(context).width * 0.88,
+                                440.0,
                               ),
-                              borderRadius: BorderRadius.circular(22),
-                              border: Border.all(
-                                color: OxroColors.premiumChampagne.withValues(
-                                  alpha: 0.9,
-                                ),
-                                width: 1.2,
-                              ),
-                              boxShadow: const [
-                                BoxShadow(
-                                  color: Color(0x66000000),
-                                  blurRadius: 22,
-                                  offset: Offset(0, 12),
-                                ),
-                              ],
-                            ),
-                            child: Column(
-                              mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                const SizedBox(height: 12),
-                                FittedBox(
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: Text(
-                                    'FREE DELIVERY',
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontSize: context.font(27),
-                                      height: 1,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: -0.5,
-                                      color: const Color(0xFF1565C0),
-                                    ),
-                                  ),
-                                ),
-                              ],
+                              fit: BoxFit.contain,
                             ),
                           ),
                         ),
