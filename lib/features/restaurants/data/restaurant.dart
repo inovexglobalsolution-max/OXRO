@@ -25,6 +25,7 @@ class Restaurant {
     this.pureVeg = false,
     this.isOpen = true,
     this.minOrder = 0,
+    this.fssaiLicense = '',
   });
 
   final String id;
@@ -47,6 +48,11 @@ class Restaurant {
 
   /// Minimum bag value before checkout (Swiggy-style restaurant rule).
   final int minOrder;
+
+  /// Restaurant's FSSAI licence number. Empty when the restaurant has not
+  /// supplied one — the footer then shows a graceful fallback, never a
+  /// placeholder number.
+  final String fssaiLicense;
 
   bool get hasOffer => offerText.isNotEmpty;
 

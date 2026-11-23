@@ -1595,17 +1595,29 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                   key: ValueKey('tip_$r'),
                   label: '₹$r',
                   selected: pay.tip == r,
-                  onTap: () {
-                    HapticFeedback.selectionClick();
-                    pay.setTipPaise(r * 100);
-                    setState(() {});
-                  },
+                   onTap: () {
+                     HapticFeedback.selectionClick();
+                     if (pay.tip == r) {
+                       pay.setTipPaise(0);
+                     } else {
+                       pay.setTipPaise(r * 100);
+                     }
+                     setState(() {});
+                   },
                 ),
               _tipChip(
                 key: const ValueKey('tip_other'),
                 label: custom ? '₹${pay.tip}' : 'Custom',
                 selected: custom,
-                onTap: () => _openCustomTip(pay),
+                   onTap: () {
+                     if (custom) {
+                       HapticFeedback.selectionClick();
+                       pay.setTipPaise(0);
+                       setState(() {});
+                       return;
+                     }
+                     _openCustomTip(pay);
+                   },
               ),
             ],
           ),

@@ -18,6 +18,7 @@ import 'package:oxro/features/home/data/food_preference_store.dart';
 import 'package:oxro/features/restaurants/data/restaurant.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 import 'package:oxro/features/restaurants/presentation/screens/restaurant_detail_screen.dart';
+import 'package:oxro/features/restaurants/presentation/widgets/restaurant_footer.dart';
 
 class RestaurantScreen extends StatefulWidget {
   const RestaurantScreen({super.key, required this.restaurantId});
@@ -1168,6 +1169,7 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
               ),
             ),
             const SliverToBoxAdapter(child: SizedBox(height: 110)),
+            SliverToBoxAdapter(child: RestaurantFooter(restaurant: r)),
           ],
         ],
       ),

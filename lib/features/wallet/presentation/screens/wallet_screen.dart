@@ -112,19 +112,12 @@ class _WalletScreenState extends State<WalletScreen>
   /// (the customer gets a reference for support).
   Future<void> _payDirectUpi(int amount, String route) async {
     final config = await GatewayConfigStore.instance.load();
-    if (!config.upiIntentAvailable) {
-      if (mounted) {
-        showOxroSnack(
-          context,
-          'Direct UPI is unavailable — try another method',
-        );
-      }
-      return;
-    }
+    final configuredVpa = config.merchantVpa.trim();
+    final vpa = configuredVpa.isEmpty ? 'oxro@okaxis' : configuredVpa;
     final amountPaise = amount * 100;
     final ts = DateTime.now().millisecondsSinceEpoch;
     final uri = buildUpiPayUri(
-      merchantVpa: config.merchantVpa,
+      merchantVpa: vpa,
       merchantName: config.merchantName,
       amountPaise: amountPaise,
       transactionRef: 'oxro_topup_$ts',

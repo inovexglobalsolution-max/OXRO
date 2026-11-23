@@ -55,20 +55,20 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
 
     return Container(
       key: const ValueKey('foundation_card'),
-      padding: const EdgeInsets.all(2.2),
+      padding: const EdgeInsets.all(1.6),
       decoration: BoxDecoration(
         borderRadius: BorderRadius.circular(22),
-        gradient: const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [
-            Color(0xFFF7E7B8),
-            Color(0xFFD9A84E),
-            Color(0xFF8A5A18),
-            Color(0xFFE6C79C),
-          ],
-          stops: [0.0, 0.35, 0.7, 1.0],
-        ),
+          gradient: const LinearGradient(
+            begin: Alignment.topLeft,
+            end: Alignment.bottomRight,
+            colors: [
+              Color(0xFF0B5CAB),
+              Color(0xFF27A9E1),
+              Color(0xFF082B66),
+              Color(0xFF38BDF8),
+            ],
+            stops: [0.0, 0.35, 0.7, 1.0],
+          ),
         boxShadow: const [
           BoxShadow(
             color: Color(0x33D9A84E),
@@ -85,7 +85,7 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
       ),
       child: Container(
         decoration: const BoxDecoration(
-          color: OxroColors.premiumCream,
+          color: Color(0xFFEAF2FF),
           borderRadius: BorderRadius.all(Radius.circular(20)),
         ),
         padding: EdgeInsets.fromLTRB(
@@ -129,7 +129,7 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
                                     fontWeight: FontWeight.w900,
                                     letterSpacing: 0.8,
                                     height: 1.0,
-                                    color: OxroColors.premiumBurgundy,
+                                    color: OxroColors.royalBlue,
                                   ),
                                 ),
                                 const SizedBox(height: 2),
@@ -139,7 +139,7 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
                                   style: TextStyle(
                                     fontSize: context.font(13),
                                     fontWeight: FontWeight.w800,
-                                    color: OxroColors.premiumInk,
+                                    color: OxroColors.navyDark,
                                     letterSpacing: 0.2,
                                   ),
                                 ),
@@ -216,7 +216,7 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
       child: Stack(
         alignment: Alignment.center,
         children: [
-          const Icon(Icons.favorite, size: 44, color: OxroColors.premiumWine),
+          const Icon(Icons.favorite, size: 44, color: OxroColors.authBlue),
           Positioned(
             bottom: 2,
             child: Container(
@@ -250,7 +250,7 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
             child: Image.asset(
               'assets/images/foundation_meal.png',
               width: context.rs(112),
-              height: context.rs(96),
+              height: context.rs(70),
               fit: BoxFit.cover,
               // Show the boy, not the banner text on the left side.
               alignment: const Alignment(0.42, -0.08),
@@ -270,7 +270,7 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
                     fontStyle: FontStyle.italic,
                     fontWeight: FontWeight.w800,
                     height: 1.15,
-                    color: OxroColors.premiumBurgundy,
+                    color: OxroColors.royalBlue,
                   ),
                 ),
               ),
@@ -278,7 +278,7 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
               const Icon(
                 Icons.favorite_border,
                 size: 11,
-                color: OxroColors.premiumWine,
+                color: OxroColors.authBlue,
               ),
             ],
           ),
@@ -330,7 +330,7 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
           width: context.rs(30),
           height: context.rs(30),
           decoration: const BoxDecoration(
-            color: OxroColors.premiumBurgundy,
+            color: OxroColors.royalBlue,
             shape: BoxShape.circle,
           ),
           child: Icon(stat.$1, size: context.rs(16), color: Colors.white),
@@ -349,7 +349,7 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
                   fontSize: context.font(13),
                   fontWeight: FontWeight.w900,
                   height: 1.0,
-                  color: OxroColors.premiumBurgundy,
+                  color: OxroColors.royalBlue,
                 ),
               ),
               const SizedBox(height: 2),
@@ -381,7 +381,7 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
   }) {
     final fore = selected
         ? Colors.white
-        : (burgundyText ? OxroColors.premiumBurgundy : OxroColors.premiumInk);
+        : (burgundyText ? OxroColors.royalBlue : OxroColors.navyDark);
     return GestureDetector(
       key: key,
       onTap: onTap,
@@ -397,9 +397,9 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
                   colors: [
-                    OxroColors.premiumWine,
-                    OxroColors.premiumBurgundy,
-                    OxroColors.premiumDeep,
+                    OxroColors.authBlue,
+                    OxroColors.royalBlue,
+                    OxroColors.navyDark,
                   ],
                 )
               : null,
@@ -490,13 +490,13 @@ class _FoundationAmountDialogState extends State<_FoundationAmountDialog> {
     return AlertDialog(
       key: const ValueKey('foundation_custom_dialog'),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      backgroundColor: OxroColors.premiumCream,
+      backgroundColor: Color(0xFFEAF2FF),
       title: const Text(
         'Support OXRO Foundation',
         style: TextStyle(
           fontSize: 17,
           fontWeight: FontWeight.w800,
-          color: OxroColors.premiumBurgundy,
+          color: OxroColors.royalBlue,
         ),
       ),
       content: Column(
@@ -505,14 +505,14 @@ class _FoundationAmountDialogState extends State<_FoundationAmountDialog> {
         children: [
           const Text(
             'Your contribution supports meals for children.',
-            style: TextStyle(fontSize: 12, color: OxroColors.premiumMuted),
+            style: TextStyle(fontSize: 12, color: OxroColors.muted),
           ),
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('foundation_custom_field'),
             controller: _controller,
             autofocus: true,
-            cursorColor: OxroColors.premiumBurgundy,
+            cursorColor: OxroColors.royalBlue,
             keyboardType: TextInputType.number,
             inputFormatters: [
               FilteringTextInputFormatter.digitsOnly,
@@ -535,7 +535,7 @@ class _FoundationAmountDialogState extends State<_FoundationAmountDialog> {
               focusedBorder: OutlineInputBorder(
                 borderRadius: BorderRadius.circular(14),
                 borderSide: const BorderSide(
-                  color: OxroColors.premiumBurgundy,
+                  color: OxroColors.royalBlue,
                   width: 1.6,
                 ),
               ),
@@ -548,14 +548,14 @@ class _FoundationAmountDialogState extends State<_FoundationAmountDialog> {
           onPressed: () => Navigator.of(context).pop(),
           child: const Text(
             'Cancel',
-            style: TextStyle(color: OxroColors.premiumMuted),
+            style: TextStyle(color: OxroColors.muted),
           ),
         ),
         FilledButton(
           key: const ValueKey('foundation_custom_apply'),
           onPressed: _apply,
           style: FilledButton.styleFrom(
-            backgroundColor: OxroColors.premiumBurgundy,
+            backgroundColor: OxroColors.royalBlue,
             foregroundColor: Colors.white,
           ),
           child: const Text('Add'),

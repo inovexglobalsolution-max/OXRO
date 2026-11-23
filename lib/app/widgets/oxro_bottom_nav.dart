@@ -308,7 +308,7 @@ class _NavCart extends StatelessWidget {
               color: Colors.white,
             ),
           ),
-          const Positioned(right: -2, top: -2, child: BagBadge()),
+          const Positioned(right: -2, top: 1, child: BagBadge()),
         ],
       ),
     );

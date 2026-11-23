@@ -101,23 +101,23 @@ class PaymentGateway {
     }
 
     // Direct UPI intent: hand the bill straight to the chosen UPI app.
-    if (upiApp != null) {
+    // A picked UPI app always opens that app directly — Razorpay is only
+    // the fallback when the launch itself fails (no app / blocked intent).
+    if (upiApp != null && Platform.isAndroid) {
       final config = await GatewayConfigStore.instance.load();
-      if (config.upiIntentAvailable && Platform.isAndroid) {
-        final uri = Uri.parse(
-          _buildIntentUri(amountPaise, config: config, upiApp: upiApp),
+      final uri = Uri.parse(
+        _buildIntentUri(amountPaise, config: config, upiApp: upiApp),
+      );
+      debugLastUpiUri = uri.toString();
+      final launched = await launchUpiIntent(uri, upiApp: upiApp);
+      if (launched) {
+        return ChargeResult(
+          success: true,
+          upiIntentLaunched: true,
+          upiApp: upiApp,
         );
-        debugLastUpiUri = uri.toString();
-        final launched = await launchUpiIntent(uri, upiApp: upiApp);
-        if (launched) {
-          return ChargeResult(
-            success: true,
-            upiIntentLaunched: true,
-            upiApp: upiApp,
-          );
-        }
-        // Launch failed — fall through to the Razorpay checkout.
       }
+      // Launch failed — fall through to the Razorpay checkout.
     }
 
     final client = ApiClient();
@@ -211,7 +211,8 @@ class PaymentGateway {
     GatewayConfig? config,
     String? upiApp,
   }) {
-    final vpa = config?.merchantVpa ?? 'oxro@okaxis';
+    final configured = (config?.merchantVpa ?? '').trim();
+    final vpa = configured.isEmpty ? 'oxro@okaxis' : configured;
     final paise = amountPaise < 0 ? 0 : amountPaise;
     final ts = DateTime.now().millisecondsSinceEpoch;
     final uri = buildUpiPayUri(
