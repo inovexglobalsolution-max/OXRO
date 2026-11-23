@@ -835,12 +835,12 @@ class FoodHomeTabState extends State<FoodHomeTab>
                                       child: AnimatedSearchHint(
                                         key: const ValueKey('food_search_hint'),
                                         hintKey: 'food_search_hint',
-                                        items: [
-                                          for (final name
-                                              in SearchRepo.dishNames)
-                                            '"$name"',
-                                        ],
-                                        fallback: '"Chicken Biryani"',
+                                         items: [
+                                           for (final name
+                                               in SearchRepo.hintSuggestions)
+                                             '"$name"',
+                                         ],
+                                         fallback: '"Biryani"',
                                         style: const TextStyle(
                                           fontSize: 13,
                                           color: Colors.black,
@@ -1752,8 +1752,8 @@ class _SeeAllTile extends StatelessWidget {
               width: 52,
               height: 52,
               decoration: BoxDecoration(
+                shape: BoxShape.circle,
                 color: OxroColors.coral.withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(14),
                 border: Border.all(
                   color: OxroColors.coral.withValues(alpha: 0.35),
                 ),
