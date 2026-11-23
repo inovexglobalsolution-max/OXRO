@@ -202,31 +202,41 @@ class _DineoutScreenState extends State<DineoutScreen>
               ),
             ),
           ),
-          Container(
-            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 5),
-            decoration: BoxDecoration(
-              color: OxroColors.primary.withValues(alpha: 0.10),
-              borderRadius: BorderRadius.circular(20),
-            ),
-            child: const Row(
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Icon(
-                  Icons.table_restaurant_outlined,
-                  size: 13,
-                  color: OxroColors.primary,
+          Builder(
+            builder: (context) {
+              final pillText = MediaQuery.sizeOf(context).width >= 380;
+              return Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: pillText ? 12 : 9,
+                  vertical: 8,
                 ),
-                SizedBox(width: 4),
-                Text(
-                  'Book a table',
-                  style: TextStyle(
-                    fontSize: 9,
-                    fontWeight: FontWeight.w800,
-                    color: OxroColors.primary,
-                  ),
+                decoration: BoxDecoration(
+                  color: OxroColors.primary.withValues(alpha: 0.10),
+                  borderRadius: BorderRadius.circular(22),
                 ),
-              ],
-            ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Icon(
+                      Icons.table_restaurant_outlined,
+                      size: 21,
+                      color: OxroColors.primary,
+                    ),
+                    if (pillText) ...[
+                      const SizedBox(width: 6),
+                      const Text(
+                        'Book a table',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: OxroColors.primary,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              );
+            },
           ),
           const SizedBox(width: 6),
           ListenableBuilder(
@@ -243,44 +253,44 @@ class _DineoutScreenState extends State<DineoutScreen>
                   onTap: () => pushScreen(context, const ReservationsScreen()),
                   child: Padding(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 6,
+                      horizontal: 12,
+                      vertical: 9,
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         const Icon(
                           Icons.receipt_long_rounded,
-                          size: 15,
+                          size: 24,
                           color: OxroColors.charcoal,
                         ),
                         if (wide) ...[
-                          const SizedBox(width: 5),
+                          const SizedBox(width: 6),
                           const Text(
                             'My reservations',
                             style: TextStyle(
-                              fontSize: 9.5,
+                              fontSize: 13,
                               fontWeight: FontWeight.w800,
                               color: OxroColors.charcoal,
                             ),
                           ),
                         ],
                         if (count > 0) ...[
-                          const SizedBox(width: 4),
+                          const SizedBox(width: 5),
                           Container(
                             key: const ValueKey('dineout_bookings_count'),
                             padding: const EdgeInsets.symmetric(
-                              horizontal: 5,
-                              vertical: 1,
+                              horizontal: 7,
+                              vertical: 2,
                             ),
                             decoration: BoxDecoration(
                               color: OxroColors.royalBlue,
-                              borderRadius: BorderRadius.circular(10),
+                              borderRadius: BorderRadius.circular(12),
                             ),
                             child: Text(
                               '$count',
                               style: const TextStyle(
-                                fontSize: 9.5,
+                                fontSize: 12.5,
                                 fontWeight: FontWeight.w900,
                                 height: 1.1,
                                 color: Colors.white,

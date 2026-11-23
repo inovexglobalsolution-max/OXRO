@@ -43,10 +43,10 @@ class FoodHomeTab extends StatefulWidget {
   final ValueChanged<int> onTab;
 
   @override
-  State<FoodHomeTab> createState() => _FoodHomeTabState();
+  State<FoodHomeTab> createState() => FoodHomeTabState();
 }
 
-class _FoodHomeTabState extends State<FoodHomeTab>
+class FoodHomeTabState extends State<FoodHomeTab>
     with TickerProviderStateMixin {
   late final PageController _bannerCtrl;
   late final ScrollController _scrollCtrl;
@@ -109,96 +109,6 @@ class _FoodHomeTabState extends State<FoodHomeTab>
       icon: Icons.local_pizza_outlined,
       image: FoodMedia.pizza,
     ),
-    _CuisineStop(
-      label: 'Burger',
-      cuisine: 'Burgers',
-      icon: Icons.lunch_dining_outlined,
-      image: FoodMedia.burger,
-    ),
-    _CuisineStop(
-      label: 'Noodles',
-      cuisine: 'Chinese',
-      icon: Icons.ramen_dining_outlined,
-      image: FoodMedia.chinese,
-    ),
-    _CuisineStop(
-      label: 'Chinese',
-      cuisine: 'Chinese',
-      icon: Icons.ramen_dining_outlined,
-      image: FoodMedia.chinese,
-    ),
-    _CuisineStop(
-      label: 'South Indian',
-      cuisine: 'South Indian',
-      icon: Icons.breakfast_dining_outlined,
-      image: FoodMedia.heroSouthIndian,
-    ),
-    _CuisineStop(
-      label: 'North Indian',
-      cuisine: 'North Indian',
-      icon: Icons.dinner_dining_outlined,
-      image: FoodMedia.northIndian,
-    ),
-    _CuisineStop(
-      label: 'Shawarma',
-      query: 'Shawarma',
-      icon: Icons.kebab_dining_outlined,
-      image: FoodMedia.wrap,
-    ),
-    _CuisineStop(
-      label: 'Meals',
-      cuisine: 'North Indian',
-      icon: Icons.dinner_dining_outlined,
-      image: FoodMedia.thali,
-    ),
-    _CuisineStop(
-      label: 'Desserts',
-      cuisine: 'Desserts',
-      icon: Icons.cake_outlined,
-      image: FoodMedia.dessert,
-    ),
-    _CuisineStop(
-      label: 'Juice',
-      cuisine: 'Juices & Shakes',
-      icon: Icons.local_cafe_outlined,
-      image: FoodMedia.milkshake,
-    ),
-    _CuisineStop(
-      label: 'Ice Cream',
-      cuisine: 'Ice Cream',
-      icon: Icons.icecream_outlined,
-      image: FoodMedia.dessertBrownie,
-    ),
-    _CuisineStop(
-      label: 'Sandwich',
-      cuisine: 'Sandwiches',
-      icon: Icons.bakery_dining_outlined,
-      image: FoodMedia.sandwich,
-    ),
-    _CuisineStop(
-      label: 'Paneer',
-      query: 'Paneer',
-      icon: Icons.dinner_dining_outlined,
-      image: FoodMedia.curry,
-    ),
-    _CuisineStop(
-      label: 'Rice',
-      query: 'Rice',
-      icon: Icons.rice_bowl_rounded,
-      image: FoodMedia.curry,
-    ),
-    _CuisineStop(
-      label: 'Veg Meal',
-      query: 'Veg',
-      icon: Icons.dinner_dining_outlined,
-      image: FoodMedia.thali,
-    ),
-    _CuisineStop(
-      label: 'Chicken',
-      query: 'Chicken',
-      icon: Icons.local_fire_department_outlined,
-      image: FoodMedia.grill,
-    ),
   ];
 
   @override
@@ -229,6 +139,16 @@ class _FoodHomeTabState extends State<FoodHomeTab>
         );
     FoodPreferenceStore.instance.addListener(_onPreferenceChanged);
     _armBannerTimer();
+  }
+
+  void resetScroll() {
+    if (_scrollCtrl.hasClients) {
+      _scrollCtrl.animateTo(
+        0,
+        duration: const Duration(milliseconds: 300),
+        curve: Curves.easeOut,
+      );
+    }
   }
 
   @override
@@ -343,7 +263,7 @@ class _FoodHomeTabState extends State<FoodHomeTab>
   }
 
   void _openQuickStop(_CuisineStop stop) {
-    _openListing(cuisine: stop.cuisine, query: stop.query);
+    _openListing(cuisine: stop.cuisine, query: null);
   }
 
   /// Select first so the glow/underline is visible, then open the listing.
@@ -481,15 +401,33 @@ class _FoodHomeTabState extends State<FoodHomeTab>
                 child: FilterChipRow(
                   chips: [
                     OxroFilterChip(
-                      key: const ValueKey('home_filter_schedule'),
-                      label: _schedule?.chipLabel ?? 'Schedule',
-                      selected: _schedule != null,
+                      key: const ValueKey('home_filter_all'),
+                      label: 'Filters',
+                      icon: Icons.tune_rounded,
+                      selected: _effectiveFilters.isActive,
                       prominent: true,
-                      trailingIcon: Icons.keyboard_arrow_down_rounded,
-                      onTap: _pickSchedule,
-                      onClear: _schedule == null
-                          ? null
-                          : () => setState(() => _schedule = null),
+                      badge: _filters.count > 0 ? _filters.count : null,
+                      onTap: () => _openListing(),
+                    ),
+                    OxroFilterChip(
+                      key: const ValueKey('food_filter_fast'),
+                      label: 'Near & Fast',
+                      icon: Icons.bolt_rounded,
+                      selected: _filters.under30,
+                      prominent: true,
+                      onTap: () => setState(() {
+                        _filters = _filters.copyWith(
+                          under30: !_filters.under30,
+                        );
+                      }),
+                    ),
+                    OxroFilterChip(
+                      key: const ValueKey('home_filter_budget'),
+                      label: 'Under ₹150',
+                      icon: Icons.currency_rupee_rounded,
+                      selected: _filters.maxCostForTwo == 150,
+                      prominent: true,
+                      onTap: () => _openBudget(150),
                     ),
                     OxroFilterChip(
                       key: const ValueKey('home_filter_great_offers'),
@@ -523,42 +461,15 @@ class _FoodHomeTabState extends State<FoodHomeTab>
                       }),
                     ),
                     OxroFilterChip(
-                      key: const ValueKey('home_filter_all'),
-                      label: 'Filters',
-                      icon: Icons.tune_rounded,
-                      selected: _effectiveFilters.isActive,
+                      key: const ValueKey('home_filter_schedule'),
+                      label: _schedule?.chipLabel ?? 'Schedule',
+                      selected: _schedule != null,
                       prominent: true,
-                      badge: _filters.count > 0 ? _filters.count : null,
-                      onTap: () => _openListing(),
-                    ),
-                    if (_filters.isActive || _schedule != null)
-                      OxroResetChip(
-                        key: const ValueKey('home_filter_reset'),
-                        prominent: true,
-                        onTap: () => setState(() {
-                          _filters = const RestaurantFilters();
-                          _schedule = null;
-                        }),
-                      ),
-                    OxroFilterChip(
-                      key: const ValueKey('food_filter_fast'),
-                      label: 'Near & Fast',
-                      icon: Icons.bolt_rounded,
-                      selected: _filters.under30,
-                      prominent: true,
-                      onTap: () => setState(() {
-                        _filters = _filters.copyWith(
-                          under30: !_filters.under30,
-                        );
-                      }),
-                    ),
-                    OxroFilterChip(
-                      key: const ValueKey('home_filter_budget'),
-                      label: 'Under ₹150',
-                      icon: Icons.currency_rupee_rounded,
-                      selected: _filters.maxCostForTwo == 150,
-                      prominent: true,
-                      onTap: () => _openBudget(150),
+                      trailingIcon: Icons.keyboard_arrow_down_rounded,
+                      onTap: _pickSchedule,
+                      onClear: _schedule == null
+                          ? null
+                          : () => setState(() => _schedule = null),
                     ),
                   ],
                 ),
@@ -1327,14 +1238,12 @@ class _CuisineStop {
     required this.icon,
     required this.image,
     this.cuisine,
-    this.query,
   });
 
   final String label;
   final IconData icon;
   final String image;
   final String? cuisine;
-  final String? query;
 }
 
 class _DealsGlowHeader extends StatefulWidget {

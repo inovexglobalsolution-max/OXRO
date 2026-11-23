@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import 'package:oxro/app/router/route_observer.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/features/splash/presentation/screens/splash_screen.dart';
 
@@ -17,6 +18,7 @@ class MyApp extends StatelessWidget {
         colorScheme: OxroColors.scheme,
         scaffoldBackgroundColor: Colors.white,
       ),
+      navigatorObservers: [routeObserver],
       home: const SplashScreen(),
     );
   }

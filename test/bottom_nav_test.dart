@@ -1,10 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/home/presentation/screens/home_screen.dart';
 import 'package:oxro/features/home/presentation/widgets/food_home_tab.dart';
+import 'package:oxro/features/offers/data/offer_store.dart';
+import 'package:oxro/features/offers/data/restaurant_offer.dart';
 
 const _tee = Product(
   id: 9101,
@@ -29,7 +32,9 @@ Future<void> _dispose(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('Home, raised cart and the 5-item nav form the bar', (
+  tearDown(() => OfferStore.instance.resetForTests());
+
+  testWidgets('Home, OXRO AI, raised cart, Dining and Offers form the bar', (
     tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
@@ -38,21 +43,26 @@ void main() {
     double cx(String key) => tester.getCenter(find.byKey(ValueKey(key))).dx;
 
     final home = cx('nav_home');
-    final favorite = cx('nav_favorite');
+    final ai = cx('nav_ai');
     final cart = cx('nav_cart');
     final dining = cx('nav_dining');
-    final chat = cx('nav_chat');
-    expect(home, lessThan(favorite));
-    expect(favorite, lessThan(cart));
+    final offers = cx('nav_offers');
+    expect(home, lessThan(ai));
+    expect(ai, lessThan(cart));
     expect(cart, lessThan(dining));
-    expect(dining, lessThan(chat));
+    expect(dining, lessThan(offers));
     expect(
       cart,
       closeTo(tester.getCenter(find.byKey(const ValueKey('nav_bar'))).dx, 1),
     );
 
-    expect(find.byKey(const ValueKey('nav_under250')), findsNothing);
-    expect(find.text('Under ₹250'), findsNothing);
+    expect(find.byKey(const ValueKey('nav_favorite')), findsNothing);
+    expect(find.byKey(const ValueKey('nav_chat')), findsNothing);
+
+    final bar = tester.widget<Container>(find.byKey(const ValueKey('nav_bar')));
+    final decoration = bar.decoration! as BoxDecoration;
+    expect(decoration.color, OxroColors.authBlue);
+    expect(decoration.gradient, isNull);
 
     final barTop = tester.getTopLeft(find.byKey(const ValueKey('nav_bar'))).dy;
     final cartTop = tester
@@ -70,10 +80,10 @@ void main() {
         matching: find.byIcon(Icons.home_rounded),
       ),
     );
-    final favoriteIcon = tester.widget<Icon>(
+    final aiIcon = tester.widget<Icon>(
       find.descendant(
-        of: find.byKey(const ValueKey('nav_favorite')),
-        matching: find.byIcon(Icons.favorite_rounded),
+        of: find.byKey(const ValueKey('nav_ai')),
+        matching: find.byIcon(Icons.auto_awesome_rounded),
       ),
     );
     final diningIcon = tester.widget<Icon>(
@@ -82,16 +92,16 @@ void main() {
         matching: find.byIcon(Icons.restaurant_rounded),
       ),
     );
-    final chatIcon = tester.widget<Icon>(
+    final offersIcon = tester.widget<Icon>(
       find.descendant(
-        of: find.byKey(const ValueKey('nav_chat')),
-        matching: find.byIcon(Icons.chat_bubble_rounded),
+        of: find.byKey(const ValueKey('nav_offers')),
+        matching: find.byIcon(Icons.local_offer_rounded),
       ),
     );
-    expect(homeIcon.size, 22);
-    expect(favoriteIcon.size, 22);
-    expect(diningIcon.size, 22);
-    expect(chatIcon.size, 22);
+    expect(homeIcon.size, 24);
+    expect(aiIcon.size, 24);
+    expect(diningIcon.size, 24);
+    expect(offersIcon.size, 24);
     expect(
       tester.getSize(find.byKey(const ValueKey('nav_cart_button'))).width,
       58,
@@ -100,6 +110,30 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('nav_cart')));
     await _settle(tester);
     expect(find.text('My Cart'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _dispose(tester);
+  });
+
+  testWidgets('OXRO AI nav opens the AI chat screen', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await _settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('nav_ai')));
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('ai_chat_screen')), findsOneWidget);
+    expect(find.text('OXRO AI'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await _dispose(tester);
+  });
+
+  testWidgets('Offers nav opens the live offers screen', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await _settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('nav_offers')));
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('offers_screen')), findsOneWidget);
+    expect(find.byKey(const ValueKey('offers_unread_pill')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
@@ -156,6 +190,38 @@ void main() {
     expect(find.byKey(const ValueKey('bag_badge_1')), findsOneWidget);
     expect(find.byKey(const ValueKey('bag_badge_count')), findsOneWidget);
     expect(tester.takeException(), isNull);
+    await _dispose(tester);
+  });
+
+  testWidgets('Offers nav shows the unread badge from the offer store', (
+    tester,
+  ) async {
+    OfferStore.instance.setForTests(const [
+      RestaurantOffer(
+        id: 'off_1',
+        restaurantName: 'BBQ Inn',
+        title: '50% OFF',
+        unread: true,
+      ),
+      RestaurantOffer(
+        id: 'off_2',
+        restaurantName: 'Thalappakatti Biryani',
+        title: 'Free dessert',
+        unread: false,
+      ),
+    ]);
+
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await _settle(tester);
+
+    expect(find.byKey(const ValueKey('nav_offers_badge')), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('nav_offers_badge')),
+        matching: find.text('1'),
+      ),
+      findsOneWidget,
+    );
     await _dispose(tester);
   });
 }

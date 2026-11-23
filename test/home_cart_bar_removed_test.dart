@@ -46,7 +46,9 @@ Future<void> _settle(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('Cart bar shows full text at 320 width', (tester) async {
+  testWidgets('Home shows no floating cart bar; nav badge carries the count', (
+    tester,
+  ) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -59,34 +61,17 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
-    expect(find.byKey(const ValueKey('cart_bar')), findsOneWidget);
-    expect(find.text('3 Items'), findsOneWidget);
-    // Full amount visible (FittedBox shrinks, never ellipsis-cuts).
+    expect(find.byKey(const ValueKey('cart_bar')), findsNothing);
+    expect(find.text('VIEW CART'), findsNothing);
     expect(
-      find.textContaining(Product.inr(CartStore.instance.totalPrice)),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('cart_bar_go')), findsOneWidget);
-    expect(find.text('VIEW CART'), findsOneWidget);
-    // Total key still renders on the combined count · total line.
-    expect(
-      find.byKey(ValueKey('cart_bar_total_${CartStore.instance.totalPrice}')),
-      findsOneWidget,
+      tester
+          .widgetList(find.byKey(const ValueKey('bag_badge_count')))
+          .map((w) => (w as Text).data)
+          .toSet(),
+      {'3'},
     );
     expect(tester.takeException(), isNull);
 
-    // Bar floats on Home + Account too, hides on Bag.
-    await tester.tap(find.byKey(const ValueKey('nav_home')));
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('cart_bar')), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('profile_btn')));
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('cart_bar')), findsOneWidget);
-
-    // Account hides the bottom nav; use its circular back button.
-    await tester.tap(find.byKey(const ValueKey('profile_back')));
-    await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('nav_cart')));
     await _settle(tester);
     expect(find.byKey(const ValueKey('cart_bar')), findsNothing);

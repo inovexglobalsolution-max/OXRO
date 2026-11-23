@@ -38,12 +38,12 @@ void main() {
     );
     await _settle(tester);
 
-    // Shared nav: Home · Favorite · Cart · Dining · Chat.
+    // Shared nav: Home · OXRO AI · Cart · Dining · Offers.
     expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Favorite'), findsOneWidget);
+    expect(find.text('OXRO AI'), findsOneWidget);
     expect(find.byKey(const ValueKey('nav_cart')), findsOneWidget);
     expect(find.text('Dining'), findsOneWidget);
-    expect(find.text('Chat'), findsOneWidget);
+    expect(find.text('Offers'), findsOneWidget);
     expect(find.byKey(const ValueKey('nav_under250')), findsNothing);
     expect(find.byKey(const ValueKey('nav_account')), findsNothing);
     expect(tester.takeException(), isNull);

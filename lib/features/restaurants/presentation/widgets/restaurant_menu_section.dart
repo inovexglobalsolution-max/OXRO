@@ -4,6 +4,8 @@ import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/widgets/food_image.dart';
 import 'package:oxro/app/widgets/rating_chip.dart';
 import 'package:oxro/app/widgets/veg_mark.dart';
+import 'package:oxro/features/cart/data/cart_store.dart';
+import 'package:oxro/features/cart/presentation/quick_add.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/restaurants/data/restaurant.dart';
 
@@ -16,14 +18,14 @@ class RestaurantMenuSection extends StatelessWidget {
     required this.restaurant,
     required this.onOpen,
     required this.onAddDish,
-    required this.onViewCart,
+    this.onViewCart,
     this.dishLimit = 5,
   });
 
   final Restaurant restaurant;
   final VoidCallback onOpen;
   final ValueChanged<Product> onAddDish;
-  final VoidCallback onViewCart;
+  final VoidCallback? onViewCart;
   final int dishLimit;
 
   static const _offerBlue = Color(0xFF2F6FE0);
@@ -115,7 +117,6 @@ class RestaurantMenuSection extends StatelessWidget {
                     dish: dish,
                     hasRestaurantOffer: restaurant.hasOffer,
                     onTap: () => onAddDish(dish),
-                    onViewCart: onViewCart,
                   );
                 },
               ),
@@ -169,14 +170,12 @@ class _DishCard extends StatelessWidget {
     required this.dish,
     required this.hasRestaurantOffer,
     required this.onTap,
-    required this.onViewCart,
   });
 
   final String restaurantId;
   final Product dish;
   final bool hasRestaurantOffer;
   final VoidCallback onTap;
-  final VoidCallback onViewCart;
 
   bool get _hasOffer => dish.off > 0 || hasRestaurantOffer;
 
@@ -274,10 +273,10 @@ class _DishCard extends StatelessWidget {
                           ),
                         ),
                         const SizedBox(width: 6),
-                        _ViewCartPill(
+                        _QtySelector(
                           dishKey:
                               'restaurant_dish_cart_${restaurantId}_${dish.id}',
-                          onTap: onViewCart,
+                          dish: dish,
                         ),
                       ],
                     ),
@@ -305,42 +304,84 @@ class _DishCard extends StatelessWidget {
   }
 }
 
-class _ViewCartPill extends StatelessWidget {
-  const _ViewCartPill({required this.dishKey, required this.onTap});
+class _QtySelector extends StatelessWidget {
+  const _QtySelector({required this.dishKey, required this.dish});
 
   final String dishKey;
-  final VoidCallback onTap;
+  final Product dish;
 
   @override
   Widget build(BuildContext context) {
-    return GestureDetector(
-      key: ValueKey(dishKey),
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        height: 30,
-        padding: const EdgeInsets.symmetric(horizontal: 9),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(8),
-          border: Border.all(color: OxroColors.coral, width: 1.2),
-        ),
-        child: const Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              'View cart',
-              style: TextStyle(
-                fontSize: 11.5,
-                fontWeight: FontWeight.w800,
-                color: OxroColors.coral,
+    return ListenableBuilder(
+      listenable: CartStore.instance,
+      builder: (context, _) {
+        final store = CartStore.instance;
+        final qty = store.qty(dish.id);
+        if (qty <= 0) {
+          return GestureDetector(
+            key: ValueKey(dishKey),
+            onTap: () => quickAddProduct(context, dish),
+            behavior: HitTestBehavior.opaque,
+            child: Container(
+              height: 30,
+              padding: const EdgeInsets.symmetric(horizontal: 12),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(8),
+                border: Border.all(color: OxroColors.coral, width: 1.2),
+              ),
+              child: const Center(
+                child: Text(
+                  'ADD',
+                  style: TextStyle(
+                    fontSize: 11.5,
+                    fontWeight: FontWeight.w800,
+                    color: OxroColors.coral,
+                  ),
+                ),
               ),
             ),
-            SizedBox(width: 1),
-            Icon(Icons.play_arrow_rounded, size: 13, color: OxroColors.coral),
-          ],
-        ),
-      ),
+          );
+        }
+        return Container(
+          key: ValueKey(dishKey),
+          height: 30,
+          decoration: BoxDecoration(
+            color: Colors.white,
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(color: OxroColors.coral, width: 1.2),
+          ),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              GestureDetector(
+                onTap: () => store.decrement(dish.id),
+                behavior: HitTestBehavior.opaque,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Icon(Icons.remove, size: 14, color: OxroColors.coral),
+                ),
+              ),
+              Text(
+                '$qty',
+                style: const TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: OxroColors.charcoal,
+                ),
+              ),
+              GestureDetector(
+                onTap: () => store.add(dish),
+                behavior: HitTestBehavior.opaque,
+                child: const Padding(
+                  padding: EdgeInsets.symmetric(horizontal: 8),
+                  child: Icon(Icons.add, size: 14, color: OxroColors.coral),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
     );
   }
 }

@@ -249,7 +249,8 @@ void main() {
     await _settle(tester);
 
     expect(find.text('Home'), findsOneWidget);
-    expect(find.text('Favorite'), findsOneWidget);
+    expect(find.text('OXRO AI'), findsOneWidget);
+    expect(find.text('Offers'), findsOneWidget);
     expect(find.text('Delivery'), findsNothing);
     expect(find.text('Dining'), findsOneWidget);
     expect(find.byKey(const ValueKey('nav_cart')), findsOneWidget);

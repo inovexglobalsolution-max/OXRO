@@ -46,7 +46,7 @@ void main() {
       findsOneWidget,
     );
     expect(find.text('View full menu'), findsWidgets);
-    expect(find.text('View cart'), findsWidgets);
+    expect(find.text('ADD'), findsWidgets);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
@@ -67,7 +67,9 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('View cart pill opens the bag', (tester) async {
+  testWidgets('Dish card shows a stepper once it is in the bag', (
+    tester,
+  ) async {
     final first = RestaurantRepo.forCuisine('Biryani').first;
     final topDish = ([
       ...first.dishes,
@@ -82,10 +84,9 @@ void main() {
     );
     await tester.ensureVisible(pill);
     await tester.pump(const Duration(milliseconds: 300));
-    await tester.tap(pill);
-    await _settle(tester);
 
-    expect(find.byKey(const ValueKey('bag_restaurant')), findsOneWidget);
+    expect(pill, findsOneWidget);
+    expect(find.descendant(of: pill, matching: find.text('1')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });

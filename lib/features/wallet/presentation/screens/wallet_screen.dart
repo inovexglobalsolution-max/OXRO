@@ -472,17 +472,13 @@ class _WalletScreenState extends State<WalletScreen>
                             width: context.rs(38),
                             height: context.rs(38),
                             decoration: BoxDecoration(
-                              color: Colors.white,
+                              color: Colors.white.withValues(alpha: 0.18),
                               shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.6),
-                                width: 1,
-                              ),
                             ),
                             child: Icon(
                               Icons.account_balance_wallet_rounded,
                               size: context.rs(19),
-                              color: OxroColors.logoBlueBottom,
+                              color: Colors.white,
                             ),
                           ),
                           SizedBox(width: context.rs(10)),

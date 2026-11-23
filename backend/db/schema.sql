@@ -514,3 +514,36 @@ insert into faqs (id, role, category, question, answer) values
   ('faq_d_earn', 'delivery', 'earnings', 'How are delivery earnings calculated?', 'Earnings include distance-based payout plus any eligible incentives and customer tips.'),
   ('faq_d_docs', 'delivery', 'onboarding', 'Which documents are needed?', 'A valid driving licence, vehicle documents and bank details are required for verification.')
 on conflict (id) do nothing;
+
+-- ============================================================ restaurant offers
+create table if not exists restaurant_offers (
+  id text primary key,
+  partner_id uuid not null references partner_users (id) on delete cascade,
+  restaurant_id text,
+  restaurant_name text not null default '',
+  title text not null,
+  description text not null default '',
+  discount_label text not null default '',
+  discount_percent integer,
+  discount_amount integer,
+  image_url text,
+  terms text not null default '',
+  valid_from timestamptz,
+  valid_until timestamptz,
+  status text not null default 'active' check (status in ('active', 'paused', 'expired')),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_restaurant_offers_active on restaurant_offers (status, created_at desc);
+create index if not exists idx_restaurant_offers_partner on restaurant_offers (partner_id, created_at desc);
+alter table restaurant_offers enable row level security;
+
+-- Per-customer read watermark rows keep the OFFERS badge duplicate-free.
+create table if not exists offer_reads (
+  customer_id text not null references customers (customer_id) on delete cascade,
+  offer_id text not null references restaurant_offers (id) on delete cascade,
+  seen_at timestamptz not null default now(),
+  primary key (customer_id, offer_id)
+);
+create index if not exists idx_offer_reads_customer on offer_reads (customer_id);
+alter table offer_reads enable row level security;

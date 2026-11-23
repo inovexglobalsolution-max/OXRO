@@ -14,7 +14,6 @@ String normalizeDishName(String raw) {
 /// Exact aliases for long product names → short display name.
 const Map<String, String> dishShortNames = {
   // Biryani
-  'special chicken biryani': 'Biryani',
   'chicken biryani': 'Biryani',
   'chicken dum biryani': 'Biryani',
   'dum biryani': 'Biryani',
@@ -25,6 +24,19 @@ const Map<String, String> dishShortNames = {
   'lamb biryani': 'Biryani',
   'egg biryani': 'Biryani',
   'veg biryani': 'Biryani',
+  'chocolate milkshake': 'Milkshake',
+  'strawberry milkshake': 'Milkshake',
+  'chocolate ice cream': 'Icecream',
+  'chocolate falooda': 'Falooda',
+  'masala dosa': 'Dosa',
+  'plain dosa': 'Dosa',
+  'chicken noodles': 'Noodles',
+  'veg noodles': 'Noodles',
+  'chicken burger': 'Burger',
+  'cheese pizza': 'Pizza',
+  'tandoori chicken': 'Tandoori',
+  'ghee roast': 'Roast',
+  'ghee roast chicken': 'Roast',
   'vegetable biryani': 'Biryani',
   'paneer biryani': 'Biryani',
   'prawn biryani': 'Biryani',
@@ -43,7 +55,6 @@ const Map<String, String> dishShortNames = {
   'family pack biryani': 'Biryani',
   'mini biryani': 'Biryani',
   // Chicken / Mutton / Tandoori
-  'tandoori chicken': 'Tandoori',
   'tandoori chicken half': 'Tandoori',
   'tandoori chicken full': 'Tandoori',
   'tandoori chicken tikka': 'Tandoori',
@@ -75,9 +86,7 @@ const Map<String, String> dishShortNames = {
   'nihari': 'Nihari',
   'keema pav': 'Keema',
   // Dosa
-  'masala dosa': 'Dosa',
   'ghee roast dosa': 'Dosa',
-  'plain dosa': 'Dosa',
   'onion dosa': 'Dosa',
   'rava dosa': 'Dosa',
   'mysore dosa': 'Dosa',
@@ -147,8 +156,6 @@ const Map<String, String> dishShortNames = {
   'non veg meals': 'Meals',
   'chicken meals': 'Meals',
   // Noodles
-  'chicken noodles': 'Noodles',
-  'veg noodles': 'Noodles',
   'vegetable noodles': 'Noodles',
   'hakka noodles': 'Noodles',
   'schezwan noodles': 'Noodles',
@@ -156,7 +163,6 @@ const Map<String, String> dishShortNames = {
   'paneer noodles': 'Noodles',
   'maggi noodles': 'Noodles',
   // Pizza
-  'cheese pizza': 'Pizza',
   'margherita pizza': 'Pizza',
   'farmhouse pizza': 'Pizza',
   'veg pizza': 'Pizza',
@@ -166,7 +172,6 @@ const Map<String, String> dishShortNames = {
   'paneer pizza': 'Pizza',
   'corn pizza': 'Pizza',
   // Burger
-  'chicken burger': 'Burger',
   'veg burger': 'Burger',
   'cheese burger': 'Burger',
   'double patty burger': 'Burger',
@@ -199,7 +204,6 @@ const Map<String, String> dishShortNames = {
   'jangiri': 'Jangiri',
   'boondi laddu': 'Laddu',
   // Ice Cream
-  'chocolate ice cream': 'Ice Cream',
   'vanilla ice cream': 'Ice Cream',
   'mango ice cream': 'Ice Cream',
   'butterscotch ice cream': 'Ice Cream',
@@ -287,7 +291,9 @@ const List<MapEntry<String, String>> _canonicalKeywords = [
   MapEntry('jangiri', 'Jangiri'),
   MapEntry('laddu', 'Laddu'),
   MapEntry('palkova', 'Palkova'),
-  MapEntry('brownie', 'Brownie'),
+  MapEntry('milkshake', 'Milkshake'),
+  MapEntry('falooda', 'Falooda'),
+  MapEntry('roast', 'Roast'),
   MapEntry('fried chicken', 'Fried Chicken'),
   MapEntry('chicken', 'Chicken'),
   MapEntry('mutton', 'Mutton'),
@@ -306,11 +312,9 @@ final List<MapEntry<String, String>> _rankedKeywords = () {
 
 String _titleCaseFallback(String normalized) {
   final words = normalized.split(' ').where((w) => w.isNotEmpty).toList();
-  if (words.length <= 2) {
-    return words.map((w) => w[0].toUpperCase() + w.substring(1)).join(' ');
-  }
-  final last = words.last;
-  return last[0].toUpperCase() + last.substring(1);
+  if (words.isEmpty) return '';
+  final word = words.last;
+  return word[0].toUpperCase() + word.substring(1);
 }
 
 /// Short recognisable display name for a long catalogue dish name.

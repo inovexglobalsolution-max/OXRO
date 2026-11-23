@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 
 import 'package:oxro/app/router/oxro_routes.dart';
+import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/features/bag/presentation/screens/bag_screen.dart';
 import 'package:oxro/features/dineout/data/reservation.dart';
 import 'package:oxro/features/dineout/presentation/screens/dineout_screen.dart';
+import 'package:oxro/features/offers/data/offer_store.dart';
 import 'package:oxro/app/widgets/add_button.dart';
 import 'package:oxro/features/home/presentation/screens/home_screen.dart';
 
@@ -17,20 +19,19 @@ class OxroBottomNav extends StatelessWidget {
   final int currentIndex;
   final ValueChanged<int> onTap;
 
-  static const double _barH = 62;
+  static const double _barH = 68;
   static const double _lift = 22;
   static const double _shadowPad = 2;
   static const double _stackH = _barH + _lift + _shadowPad;
   static const double _cartSize = 58;
 
-  static const _orange = Color(0xFFFF7900);
-  static const _brightOrange = Color(0xFFFF9A24);
-  static const _royalBlue = Color(0xFF1746C8);
-  static const _deepBlue = Color(0xFF102F83);
+  static const Color _blue = OxroColors.authBlue;
+  static const Color _barGlow = Color(0x330B5CAB);
 
   @override
   Widget build(BuildContext context) {
     final bottomPad = MediaQuery.paddingOf(context).bottom;
+    final reduceMotion = MediaQuery.disableAnimationsOf(context);
     return Container(
       key: const ValueKey('oxro_bottom_nav'),
       padding: EdgeInsets.fromLTRB(14, 0, 14, 6 + bottomPad),
@@ -51,12 +52,7 @@ class OxroBottomNav extends StatelessWidget {
                   child: Container(
                     key: const ValueKey('nav_bar'),
                     decoration: BoxDecoration(
-                      gradient: const LinearGradient(
-                        colors: [_orange, _brightOrange, _royalBlue, _deepBlue],
-                        stops: [0.0, 0.35, 0.7, 1.0],
-                        begin: Alignment.centerLeft,
-                        end: Alignment.centerRight,
-                      ),
+                      color: _blue,
                       borderRadius: BorderRadius.circular(32),
                       border: Border.all(color: Colors.white24, width: 1),
                       boxShadow: const [
@@ -66,7 +62,7 @@ class OxroBottomNav extends StatelessWidget {
                           offset: Offset(0, 10),
                         ),
                         BoxShadow(
-                          color: Color(0x33FF7900),
+                          color: _barGlow,
                           blurRadius: 30,
                           spreadRadius: -6,
                         ),
@@ -87,13 +83,15 @@ class OxroBottomNav extends StatelessWidget {
                         icon: Icons.home_rounded,
                         selected: currentIndex == 0,
                         onTap: () => onTap(0),
+                        reduceMotion: reduceMotion,
                       ),
                       _NavItem(
-                        key: const ValueKey('nav_favorite'),
-                        label: 'Favorite',
-                        icon: Icons.favorite_rounded,
+                        key: const ValueKey('nav_ai'),
+                        label: 'OXRO AI',
+                        icon: Icons.auto_awesome_rounded,
                         selected: currentIndex == 1,
                         onTap: () => onTap(1),
+                        reduceMotion: reduceMotion,
                       ),
                       const Expanded(child: SizedBox()),
                       ListenableBuilder(
@@ -105,14 +103,22 @@ class OxroBottomNav extends StatelessWidget {
                           selected: currentIndex == 3,
                           onTap: () => onTap(3),
                           badge: ReservationStore.instance.activeCount,
+                          badgeKey: const ValueKey('dining_badge_count'),
+                          reduceMotion: reduceMotion,
                         ),
                       ),
-                      _NavItem(
-                        key: const ValueKey('nav_chat'),
-                        label: 'Chat',
-                        icon: Icons.chat_bubble_rounded,
-                        selected: currentIndex == 4,
-                        onTap: () => onTap(4),
+                      ListenableBuilder(
+                        listenable: OfferStore.instance,
+                        builder: (context, _) => _NavItem(
+                          key: const ValueKey('nav_offers'),
+                          label: 'Offers',
+                          icon: Icons.local_offer_rounded,
+                          selected: currentIndex == 4,
+                          onTap: () => onTap(4),
+                          badge: OfferStore.instance.unreadCount,
+                          badgeKey: const ValueKey('nav_offers_badge'),
+                          reduceMotion: reduceMotion,
+                        ),
                       ),
                     ],
                   ),
@@ -144,6 +150,8 @@ class _NavItem extends StatelessWidget {
     required this.selected,
     required this.onTap,
     this.badge = 0,
+    this.badgeKey,
+    this.reduceMotion = false,
   });
 
   final String label;
@@ -151,71 +159,104 @@ class _NavItem extends StatelessWidget {
   final bool selected;
   final VoidCallback onTap;
   final int badge;
+  final Key? badgeKey;
+  final bool reduceMotion;
 
   @override
   Widget build(BuildContext context) {
+    final duration = reduceMotion
+        ? Duration.zero
+        : const Duration(milliseconds: 220);
     return Expanded(
       child: GestureDetector(
         onTap: onTap,
         behavior: HitTestBehavior.opaque,
-        child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
-          children: [
-            Stack(
-              clipBehavior: Clip.none,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 3, vertical: 5),
+          child: AnimatedContainer(
+            duration: duration,
+            curve: Curves.easeOutCubic,
+            decoration: const BoxDecoration(color: Colors.transparent),
+            child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                Icon(icon, size: 22, color: Colors.white),
-                if (badge > 0)
-                  Positioned(
-                    right: -12,
-                    top: -6,
-                    child: Container(
-                      key: const ValueKey('dining_badge_count'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 5,
-                        vertical: 1,
-                      ),
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        borderRadius: BorderRadius.circular(10),
-                        border: Border.all(
-                          color: const Color(0xFFFF7900),
-                          width: 1.5,
-                        ),
-                      ),
-                      child: Text(
-                        badge > 9 ? '9+' : '$badge',
-                        style: const TextStyle(
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w900,
-                          height: 1.1,
-                          color: Color(0xFFFF7900),
+                Stack(
+                  clipBehavior: Clip.none,
+                  children: [
+                    AnimatedScale(
+                      scale: selected ? 1.1 : 1.0,
+                      duration: duration,
+                      curve: Curves.easeOutBack,
+                      child: Icon(
+                        icon,
+                        size: 24,
+                        color: Colors.white.withValues(
+                          alpha: selected ? 1.0 : 0.82,
                         ),
                       ),
                     ),
+                    if (badge > 0)
+                      Positioned(
+                        right: -11,
+                        top: -6,
+                        child: AnimatedScale(
+                          scale: 1,
+                          duration: duration,
+                          child: Container(
+                            key: badgeKey,
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 5,
+                              vertical: 1,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(
+                                color: OxroColors.authBlue,
+                                width: 1.5,
+                              ),
+                              boxShadow: const [
+                                BoxShadow(
+                                  color: Color(0x33000000),
+                                  blurRadius: 4,
+                                  offset: Offset(0, 1),
+                                ),
+                              ],
+                            ),
+                            child: Text(
+                              badge > 9 ? '9+' : '$badge',
+                              style: const TextStyle(
+                                fontSize: 8.5,
+                                fontWeight: FontWeight.w900,
+                                height: 1.1,
+                                color: OxroColors.royalBlue,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+                const SizedBox(height: 3),
+                AnimatedDefaultTextStyle(
+                  duration: duration,
+                  curve: Curves.easeOut,
+                  style: TextStyle(
+                    fontSize: 9.5,
+                    height: 1.1,
+                    fontWeight: selected ? FontWeight.w900 : FontWeight.w600,
+                    color: Colors.white.withValues(alpha: selected ? 1 : 0.82),
+                    letterSpacing: 0.1,
                   ),
+                  child: Text(
+                    label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                  ),
+                ),
               ],
             ),
-            const SizedBox(height: 2),
-            Text(
-              label,
-              style: TextStyle(
-                fontSize: 9,
-                fontWeight: selected ? FontWeight.w800 : FontWeight.w600,
-                color: Colors.white,
-              ),
-            ),
-            if (selected)
-              Container(
-                margin: const EdgeInsets.only(top: 2),
-                width: 14,
-                height: 2,
-                decoration: BoxDecoration(
-                  color: Colors.white,
-                  borderRadius: BorderRadius.circular(2),
-                ),
-              ),
-          ],
+          ),
         ),
       ),
     );
@@ -236,24 +277,29 @@ class _NavCart extends StatelessWidget {
       child: Stack(
         clipBehavior: Clip.none,
         children: [
-          Container(
+          AnimatedContainer(
             key: const ValueKey('nav_cart_button'),
+            duration: MediaQuery.disableAnimationsOf(context)
+                ? Duration.zero
+                : const Duration(milliseconds: 220),
             width: 58,
             height: 58,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              gradient: const LinearGradient(
-                colors: [Color(0xFFFF7900), Color(0xFF1746C8)],
-                begin: Alignment.topLeft,
-                end: Alignment.bottomRight,
-              ),
+              color: OxroColors.royalBlue,
               border: Border.all(color: Colors.white, width: 3),
-              boxShadow: const [
+              boxShadow: [
                 BoxShadow(
-                  color: Color(0x55000000),
+                  color: Colors.black.withValues(alpha: 0.32),
                   blurRadius: 16,
-                  offset: Offset(0, 6),
+                  offset: const Offset(0, 6),
                 ),
+                if (selected)
+                  const BoxShadow(
+                    color: Color(0x660B5CAB),
+                    blurRadius: 22,
+                    spreadRadius: 2,
+                  ),
               ],
             ),
             child: const Icon(
@@ -317,7 +363,7 @@ class HideableOxroBottomNav extends StatelessWidget {
     return AnimatedContainer(
       duration: const Duration(milliseconds: 250),
       curve: Curves.easeOutCubic,
-      height: visible ? 86 + bottomPad : 0,
+      height: visible ? 92 + bottomPad : 0,
       child: ClipRect(
         child: OverflowBox(
           alignment: Alignment.bottomCenter,

@@ -98,6 +98,8 @@ void main() {
     );
     expect(_isSelected(tester, 'home_filter_schedule'), isTrue);
 
+    await tester.ensureVisible(scheduleChip);
+    await _settle(tester);
     await tester.tap(scheduleChip);
     await _settle(tester);
     expect(find.byKey(const ValueKey('schedule_sheet')), findsOneWidget);

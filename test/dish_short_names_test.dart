@@ -45,7 +45,7 @@ void main() {
       'Veg Meals': 'Meals',
       'Chicken Burger': 'Burger',
       'Cheese Pizza': 'Pizza',
-      'Chocolate Ice Cream': 'Ice Cream',
+      'Chocolate Ice Cream': 'Icecream',
     };
     cases.forEach((input, expected) {
       expect(shortDishName(input), expected, reason: 'for "$input"');

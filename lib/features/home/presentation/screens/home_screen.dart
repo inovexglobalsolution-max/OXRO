@@ -4,6 +4,7 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 import 'package:oxro/app/router/oxro_routes.dart';
+import 'package:oxro/app/router/route_observer.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/add_button.dart';
@@ -12,6 +13,9 @@ import 'package:oxro/app/widgets/press_scale.dart';
 import 'package:oxro/app/widgets/product_share.dart';
 import 'package:oxro/app/widgets/shimmer.dart';
 import 'package:oxro/features/account/data/profile_store.dart';
+import 'package:oxro/features/ai/presentation/screens/ai_chat_screen.dart';
+import 'package:oxro/features/offers/data/offer_store.dart';
+import 'package:oxro/features/offers/presentation/screens/offers_screen.dart';
 import 'package:oxro/features/account/presentation/widgets/profile_avatar.dart';
 import 'package:oxro/features/account/presentation/screens/edit_profile_screen.dart';
 import 'package:oxro/features/account/presentation/screens/profile_screen.dart';
@@ -22,7 +26,6 @@ import 'package:oxro/features/wallet/data/wallet_store.dart';
 import 'package:oxro/features/notifications/presentation/screens/notifications_screen.dart';
 import 'package:oxro/features/settings/presentation/screens/settings_screen.dart';
 import 'package:oxro/features/wallet/presentation/screens/wallet_screen.dart';
-import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/orders/presentation/screens/orders_screen.dart';
 import 'package:oxro/features/wishlist/data/wishlist_store.dart';
 import 'package:oxro/features/wishlist/presentation/screens/wishlist_screen.dart';
@@ -32,6 +35,7 @@ import 'package:oxro/features/detail/presentation/screens/product_detail_screen.
 import 'package:oxro/features/dineout/presentation/screens/dineout_screen.dart';
 import 'package:oxro/features/search/presentation/screens/search_screen.dart';
 import 'package:oxro/app/widgets/oxro_bottom_nav.dart';
+import 'package:oxro/features/home/presentation/widgets/active_order_banner.dart';
 import 'package:oxro/features/home/presentation/widgets/food_home_tab.dart';
 import 'package:oxro/features/home/presentation/widgets/welcome_popup.dart';
 import 'package:oxro/features/home/data/home_data.dart';
@@ -55,7 +59,9 @@ class HomeScreen extends StatefulWidget {
 }
 
 class _HomeScreenState extends State<HomeScreen>
-    with TickerProviderStateMixin, AutoHideNavState {
+    with TickerProviderStateMixin, AutoHideNavState, RouteAware {
+  final GlobalKey<FoodHomeTabState> _foodHomeKey =
+      GlobalKey<FoodHomeTabState>();
   late int _tab = widget.initialTab;
   int _banner = 0;
   late final PageController _bannerCtrl;
@@ -107,6 +113,7 @@ class _HomeScreenState extends State<HomeScreen>
   @override
   void initState() {
     super.initState();
+    OfferStore.instance.startPolling();
     // First successful Home entry after login/registration only.
     // Persist immediately so rebuilds and back-navigation never
     // replay it.
@@ -225,6 +232,25 @@ class _HomeScreenState extends State<HomeScreen>
     });
   }
 
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final route = ModalRoute.of(context);
+    if (route is PageRoute) routeObserver.subscribe(this, route);
+  }
+
+  @override
+  void didPopNext() => _resetHomeScroll();
+
+  /// Every re-entry to Home starts from the very top — never restored
+  /// offset. Only fires on leave → return, never during normal scrolling.
+  void _resetHomeScroll() {
+    _foodHomeKey.currentState?.resetScroll();
+    if (_homeScroll.hasClients && _homeScroll.offset != 0) {
+      _homeScroll.jumpTo(0);
+    }
+  }
+
   void _onHomeScroll() {
     if (_homeScroll.hasClients) {
       final sc = _homeScroll.position.pixels > 40;
@@ -269,7 +295,9 @@ class _HomeScreenState extends State<HomeScreen>
     _typeTimer?.cancel();
     _cursorTimer?.cancel();
     _feedTimer?.cancel();
+    OfferStore.instance.stopPolling();
     cancelNavTimer();
+    routeObserver.unsubscribe(this);
     _hintShown.dispose();
     _entry.dispose();
     _tabFade.dispose();
@@ -281,9 +309,11 @@ class _HomeScreenState extends State<HomeScreen>
   void _switchTab(int i) {
     if (i == _tab || _switching) return;
     _switching = true;
+    final returningHome = i == 0 && _tab != 0;
     _tabFade.reverse().then((_) {
       if (!mounted) return;
       setState(() => _tab = i);
+      if (returningHome) _resetHomeScroll();
       _tabFade.forward().then((_) => _switching = false);
     });
   }
@@ -296,7 +326,7 @@ class _HomeScreenState extends State<HomeScreen>
   void _onNavTap(int i) {
     switch (i) {
       case 1:
-        pushScreen(context, WishlistScreen(onDiscover: () => _switchTab(0)));
+        pushScreen(context, const AiChatScreen());
         return;
       case 2:
         _switchTab(2);
@@ -305,7 +335,7 @@ class _HomeScreenState extends State<HomeScreen>
         pushScreen(context, const DineoutScreen());
         return;
       case 4:
-        pushScreen(context, HelpScreen(onOrders: () => _switchTab(3)));
+        pushScreen(context, const OffersScreen());
         return;
       default:
         _switchTab(0);
@@ -608,17 +638,15 @@ class _HomeScreenState extends State<HomeScreen>
             child: Stack(
               children: [
                 IndexedStack(index: _tab, children: _tabChildren),
-                // Floating cart bar on every tab except Bag itself
-                // (Bag already shows totals). Slides up when non-empty.
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 6,
-                  child: _CartBar(
-                    visible: _tab != 2,
-                    onTap: () => _switchTab(2),
+                // "Order on the way" strip — floats above the cart bar on
+                // the Home tab only; store-driven, hides when no active order.
+                if (_tab == 0)
+                  const Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 8,
+                    child: ActiveOrderBanner(),
                   ),
-                ),
                 // Premium welcome popup — once on first Home entry.
                 if (_showWelcome)
                   Positioned.fill(
@@ -646,7 +674,7 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _homeTab() {
     if (_useLegacyHome) return _legacyHomeTab();
-    return FoodHomeTab(onTab: _switchTab);
+    return FoodHomeTab(key: _foodHomeKey, onTab: _switchTab);
   }
 
   Widget _legacyHomeTab() {
@@ -2128,137 +2156,6 @@ class _FeedSkeleton extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Solid-orange floating cart bar (Image 2 layout): one line with
-/// item count + total on the left, VIEW CART on the right.
-/// Home tab only; slides up when the bag is non-empty.
-class _CartBar extends StatefulWidget {
-  const _CartBar({required this.visible, required this.onTap});
-
-  final bool visible;
-  final VoidCallback onTap;
-
-  @override
-  State<_CartBar> createState() => _CartBarState();
-}
-
-class _CartBarState extends State<_CartBar> {
-  @override
-  Widget build(BuildContext context) {
-    return ListenableBuilder(
-      listenable: CartStore.instance,
-      builder: (context, _) {
-        final store = CartStore.instance;
-        final show = widget.visible && store.count > 0;
-        return AnimatedSlide(
-          offset: show ? Offset.zero : const Offset(0, 1.5),
-          duration: const Duration(milliseconds: 300),
-          curve: Curves.easeOutCubic,
-          child: AnimatedOpacity(
-            opacity: show ? 1.0 : 0.0,
-            duration: const Duration(milliseconds: 250),
-            child: show
-                ? Padding(
-                    padding: EdgeInsets.fromLTRB(
-                      context.padX,
-                      0,
-                      context.padX,
-                      12,
-                    ),
-                    child: GestureDetector(
-                      key: const ValueKey('cart_bar'),
-                      onTap: widget.onTap,
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        height: 48,
-                        padding: const EdgeInsets.symmetric(horizontal: 16),
-                        decoration: BoxDecoration(
-                          color: OxroColors.primary,
-                          borderRadius: BorderRadius.circular(14),
-                          boxShadow: [
-                            BoxShadow(
-                              color: OxroColors.primary.withValues(alpha: 0.30),
-                              blurRadius: 14,
-                              offset: const Offset(0, 6),
-                            ),
-                          ],
-                        ),
-                        child: Row(
-                          children: [
-                            Expanded(
-                              child: AnimatedSwitcher(
-                                duration: const Duration(milliseconds: 200),
-                                transitionBuilder: (child, anim) =>
-                                    ScaleTransition(scale: anim, child: child),
-                                child: FittedBox(
-                                  key: ValueKey('bar_${store.count}'),
-                                  fit: BoxFit.scaleDown,
-                                  alignment: Alignment.centerLeft,
-                                  child: Row(
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Text(
-                                        '${store.count} Item${store.count == 1 ? '' : 's'}',
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                      Text(
-                                        ' · ${Product.inr(store.totalPrice)}',
-                                        key: ValueKey(
-                                          'cart_bar_total_${store.totalPrice}',
-                                        ),
-                                        style: const TextStyle(
-                                          fontSize: 14,
-                                          fontWeight: FontWeight.w800,
-                                          color: Colors.white,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            GestureDetector(
-                              key: const ValueKey('cart_bar_go'),
-                              onTap: widget.onTap,
-                              behavior: HitTestBehavior.opaque,
-                              child: const Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Text(
-                                    'VIEW CART',
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w900,
-                                      letterSpacing: 0.3,
-                                      color: Colors.white,
-                                    ),
-                                  ),
-                                  SizedBox(width: 2),
-                                  Icon(
-                                    Icons.chevron_right_rounded,
-                                    size: 18,
-                                    color: Colors.white,
-                                  ),
-                                ],
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  )
-                : const SizedBox.shrink(),
-          ),
-        );
-      },
     );
   }
 }

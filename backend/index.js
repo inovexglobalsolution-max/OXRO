@@ -42,6 +42,10 @@ const supportRoutes = require('./routes/support');
 const notificationRoutes = require('./routes/notifications');
 const couponRoutes = require('./routes/coupons');
 const dineoutRoutes = require('./routes/dineout');
+const offerRoutes = require('./routes/offers');
+const partnerOfferRoutes = require('./routes/partnerOffers');
+const aiRoutes = require('./routes/ai');
+const assistantRoutes = require('./routes/assistant');
 const errorHandler = require('./middleware/errorHandler');
 const partnerAuthRoutes = require('./routes/partnerAuth');
 
@@ -63,8 +67,12 @@ app.use('/support', supportRoutes);
 app.use('/notifications', notificationRoutes);
 app.use('/coupons', couponRoutes);
 app.use('/dineout', dineoutRoutes);
+app.use('/offers', offerRoutes);
+app.use('/ai', aiRoutes);
+app.use('/assistant', assistantRoutes);
 // Restaurant Partner App auth (additive; existing customer auth untouched)
 app.use('/partner/v1/auth', partnerAuthRoutes);
+app.use('/partner/v1/offers', partnerOfferRoutes);
 // order tracking endpoints — orders/:id/tracking, messages, instructions, assignment
 app.use('/', trackingRoutes);
 app.use('/delivery-partners', deliveryPartnerRoutes);

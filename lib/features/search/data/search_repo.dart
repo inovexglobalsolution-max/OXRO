@@ -148,7 +148,7 @@ class SearchRepo {
   /// then backfilled with unique short catalogue names to reach 20+.
   static const _hintSeeds = [
     'Biryani',
-    'Ghee Roast',
+    'Roast',
     'Tandoori',
     'Fried Rice',
     'Noodles',
