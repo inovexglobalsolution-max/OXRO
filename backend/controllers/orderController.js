@@ -25,6 +25,37 @@ const orderController = {
     if (out.error) return res.status(out.code || 400).json({ error: out.error });
     res.json({ order: out.order, duplicate: !!out.duplicate });
   },
+
+  updateStatus: async (req, res) => {
+    const raw = String((req.body || {}).status || '').trim();
+    const aliases = {
+      confirmed: 'processing',
+      accepted: 'processing',
+      preparing: 'shipped',
+      prepared: 'shipped',
+      ready: 'shipped',
+      pickedup: 'outForDelivery',
+      out_for_delivery: 'outForDelivery',
+      'out-for-delivery': 'outForDelivery',
+      delivered: 'delivered',
+      cancelled: 'cancelled',
+    };
+    const key = raw.toLowerCase();
+    const status = aliases[key] || raw;
+    const allowed = [
+      'processing',
+      'shipped',
+      'outForDelivery',
+      'delivered',
+      'cancelled',
+    ];
+    if (!allowed.includes(status)) {
+      return res.status(400).json({ error: 'invalid_status' });
+    }
+    const out = await store.updateStatus(req.params.id, status);
+    if (out.error) return res.status(out.code || 400).json({ error: out.error });
+    res.json({ order: out.order });
+  },
 };
 
 module.exports = orderController;

@@ -51,12 +51,11 @@ dependencies:
   confetti: ^0.8.0
   flutter_svg: ^2.0.10+1
   razorpay_flutter: ^1.4.7
-  flutter_map: ^8.3.2
   latlong2: ^0.10.1
-  google_maps_flutter: ^2.18.1
   google_sign_in: ^7.2.0
   connectivity_plus: ^7.3.2
   android_intent_plus: ^6.1.0
+  maplibre_gl: ^0.28.0
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -81,6 +80,7 @@ flutter:
 
   assets:
     - assets/logo/oxro_logo.jpeg
+    - assets/icons/oxro_ai.png
     - assets/food/
     - assets/images/
     - assets/images/payment_methods/google_pay.svg

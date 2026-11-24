@@ -3,7 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
-import 'package:flutter_map/flutter_map.dart';
+import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 import 'package:latlong2/latlong.dart';
 
 import 'package:oxro/app/theme/app_colors.dart';
@@ -42,7 +42,7 @@ const _indiaSouthWest = LatLng(6.5, 67.5);
 const _indiaNorthEast = LatLng(37.5, 97.5);
 
 /// Interactive delivery-location picker: GPS (primary), OpenStreetMap via
-/// flutter_map, Photon search + reverse geocoding. Never fakes a location —
+/// MapLibre, Photon search + reverse geocoding. Never fakes a location —
 /// the confirm button is disabled until the customer picks a real point.
 class LocationPickerScreen extends StatefulWidget {
   /// Test hook: when false, OSM tiles are replaced with a deterministic
@@ -77,7 +77,7 @@ class LocationPickerScreen extends StatefulWidget {
 }
 
 class _LocationPickerScreenState extends State<LocationPickerScreen> {
-  final _mapController = MapController();
+  ml.MapLibreMapController? _mapController;
   final _searchController = TextEditingController();
   final _landmarkController = TextEditingController();
   final _searchFocus = FocusNode();
@@ -206,7 +206,9 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       _locationError = null;
     });
     if (moveMap && _mapReady && widget.useLiveTiles) {
-      _mapController.move(LatLng(lat, lng), 16);
+      _mapController?.animateCamera(
+        ml.CameraUpdate.newLatLngZoom(ml.LatLng(lat, lng), 16),
+      );
     }
   }
 
@@ -304,7 +306,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             bottom: _bottomPanelHeight(context),
             child: _MapSurface(
               key: const ValueKey('location_map'),
-              mapController: _mapController,
+              onMapCreated: (controller) => _mapController = controller,
               lat: lat ?? 20.5937,
               lng: lng ?? 78.9629,
               zoom: lat != null ? 16 : 5,
@@ -313,7 +315,9 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                 _mapReady = true;
                 final lat0 = _lat, lng0 = _lng;
                 if (lat0 != null && lng0 != null) {
-                  _mapController.move(LatLng(lat0, lng0), 16);
+                  _mapController?.animateCamera(
+                    ml.CameraUpdate.newLatLngZoom(ml.LatLng(lat0, lng0), 16),
+                  );
                 }
               },
               onMoveEnd: (center) {
@@ -473,15 +477,20 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       return;
     }
     if (_mapReady && widget.useLiveTiles) {
-      _mapController.move(LatLng(lat, lng), 16);
+      _mapController?.animateCamera(
+        ml.CameraUpdate.newLatLngZoom(ml.LatLng(lat, lng), 16),
+      );
     }
   }
 
   Future<void> _zoomBy(double delta) async {
     if (!_mapReady || !widget.useLiveTiles) return;
-    final camera = _mapController.camera;
+    final camera = await _mapController?.queryCameraPosition();
+    if (camera == null) return;
     final zoom = (camera.zoom + delta).clamp(1.0, 19.0).toDouble();
-    _mapController.move(camera.center, zoom);
+    await _mapController?.animateCamera(
+      ml.CameraUpdate.newLatLngZoom(camera.target, zoom),
+    );
   }
 
   Widget _circleButton(Key key, IconData icon, VoidCallback onTap) {
@@ -505,7 +514,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
 class _MapSurface extends StatelessWidget {
   const _MapSurface({
     super.key,
-    required this.mapController,
+    required this.onMapCreated,
     required this.lat,
     required this.lng,
     required this.zoom,
@@ -515,7 +524,7 @@ class _MapSurface extends StatelessWidget {
     required this.onTap,
   });
 
-  final MapController mapController;
+  final ValueChanged<ml.MapLibreMapController?> onMapCreated;
   final double lat;
   final double lng;
   final double zoom;
@@ -530,30 +539,41 @@ class _MapSurface extends StatelessWidget {
       // Deterministic stand-in for widget tests: same semantics, no network.
       return _TestMap(onReady: onReady);
     }
-    return FlutterMap(
-      mapController: mapController,
-      options: MapOptions(
-        initialCenter: LatLng(lat, lng),
-        initialZoom: zoom,
-        minZoom: 4,
-        maxZoom: 19,
-        onMapReady: onReady,
-        onMapEvent: (event) {
-          if (event is MapEventMoveEnd) {
-            onMoveEnd(event.camera.center);
-          }
-        },
-        onTap: (_, point) => onTap(point),
+    ml.MapLibreMapController? controller;
+    return ml.MapLibreMap(
+      styleString: 'https://tiles.openfreemap.org/styles/liberty',
+      initialCameraPosition: ml.CameraPosition(
+        target: ml.LatLng(lat, lng),
+        zoom: zoom,
       ),
-      children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.oxro.app',
+      minMaxZoomPreference: const ml.MinMaxZoomPreference(4, 19),
+      cameraTargetBounds: ml.CameraTargetBounds(
+        ml.LatLngBounds(
+          southwest: ml.LatLng(
+            _indiaSouthWest.latitude,
+            _indiaSouthWest.longitude,
+          ),
+          northeast: ml.LatLng(
+            _indiaNorthEast.latitude,
+            _indiaNorthEast.longitude,
+          ),
         ),
-        const SimpleAttributionWidget(
-          source: Text('© OpenStreetMap contributors'),
-        ),
-      ],
+      ),
+      trackCameraPosition: true,
+      attributionEnabled: true,
+      onMapCreated: (created) {
+        controller = created;
+        onMapCreated(created);
+      },
+      onStyleLoadedCallback: onReady,
+      onCameraIdle: () async {
+        final position = await controller?.queryCameraPosition();
+        if (position == null) return;
+        onMoveEnd(LatLng(position.target.latitude, position.target.longitude));
+      },
+      onMapClick: (_, coordinates) {
+        onTap(LatLng(coordinates.latitude, coordinates.longitude));
+      },
     );
   }
 }

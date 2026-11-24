@@ -38,10 +38,10 @@ void main() {
     );
     await _settle(tester);
 
-    // Shared nav: Home · OXRO AI · Cart · Dining · Offers.
-    expect(find.text('Home'), findsOneWidget);
+    // Shared dock: Food · Dining · Orders · Offers · OXRO AI.
+    expect(find.text('Food'), findsOneWidget);
     expect(find.text('OXRO AI'), findsOneWidget);
-    expect(find.byKey(const ValueKey('nav_cart')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav_orders')), findsOneWidget);
     expect(find.text('Dining'), findsOneWidget);
     expect(find.text('Offers'), findsOneWidget);
     expect(find.byKey(const ValueKey('nav_under250')), findsNothing);
@@ -113,13 +113,13 @@ void main() {
     final nav = find.byKey(const ValueKey('oxro_bottom_nav'));
     expect(nav, findsOneWidget);
     expect(
-      find.descendant(of: nav, matching: find.text('Home')),
+      find.descendant(of: nav, matching: find.text('Food')),
       findsOneWidget,
     );
     expect(
       find.descendant(
         of: nav,
-        matching: find.byKey(const ValueKey('nav_cart')),
+        matching: find.byKey(const ValueKey('nav_orders')),
       ),
       findsOneWidget,
     );

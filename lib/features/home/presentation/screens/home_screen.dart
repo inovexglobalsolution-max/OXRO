@@ -319,23 +319,23 @@ class _HomeScreenState extends State<HomeScreen>
   }
 
   int get _navIndex => switch (_tab) {
-    2 => 2,
+    2 || 3 => 2,
     _ => 0,
   };
 
   void _onNavTap(int i) {
     switch (i) {
       case 1:
-        pushScreen(context, const AiChatScreen());
-        return;
-      case 2:
-        _switchTab(2);
-        return;
-      case 3:
         pushScreen(context, const DineoutScreen());
         return;
-      case 4:
+      case 2:
+        _switchTab(3);
+        return;
+      case 3:
         pushScreen(context, const OffersScreen());
+        return;
+      case 4:
+        pushScreen(context, const AiChatScreen());
         return;
       default:
         _switchTab(0);
@@ -666,6 +666,7 @@ class _HomeScreenState extends State<HomeScreen>
         visible: navVisible && _tab != 4,
         currentIndex: _navIndex,
         onTap: _onNavTap,
+        onCartTap: () => _switchTab(2),
       ),
     );
   }

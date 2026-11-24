@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
-import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/home/presentation/screens/home_screen.dart';
@@ -32,9 +31,13 @@ Future<void> _dispose(WidgetTester tester) async {
 }
 
 void main() {
-  tearDown(() => OfferStore.instance.resetForTests());
+  setUp(CartStore.resetForTests);
+  tearDown(() {
+    CartStore.resetForTests();
+    OfferStore.instance.resetForTests();
+  });
 
-  testWidgets('Home, OXRO AI, raised cart, Dining and Offers form the bar', (
+  testWidgets('Food, Dining, Orders, Offers and OXRO AI form the dock', (
     tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
@@ -42,70 +45,39 @@ void main() {
 
     double cx(String key) => tester.getCenter(find.byKey(ValueKey(key))).dx;
 
-    final home = cx('nav_home');
-    final ai = cx('nav_ai');
-    final cart = cx('nav_cart');
+    final food = cx('nav_food');
     final dining = cx('nav_dining');
+    final orders = cx('nav_orders');
     final offers = cx('nav_offers');
-    expect(home, lessThan(ai));
-    expect(ai, lessThan(cart));
-    expect(cart, lessThan(dining));
-    expect(dining, lessThan(offers));
-    expect(
-      cart,
-      closeTo(tester.getCenter(find.byKey(const ValueKey('nav_bar'))).dx, 1),
-    );
+    final ai = cx('nav_ai');
+    expect(food, lessThan(dining));
+    expect(dining, lessThan(orders));
+    expect(orders, lessThan(offers));
+    expect(offers, lessThan(ai));
 
+    final nav = find.byKey(const ValueKey('oxro_bottom_nav'));
+    expect(nav, findsOneWidget);
+    expect(find.byKey(const ValueKey('nav_home')), findsOneWidget);
     expect(find.byKey(const ValueKey('nav_favorite')), findsNothing);
     expect(find.byKey(const ValueKey('nav_chat')), findsNothing);
+    for (final label in ['Food', 'Dining', 'Orders', 'Offers', 'OXRO AI']) {
+      expect(
+        find.descendant(of: nav, matching: find.text(label)),
+        findsOneWidget,
+      );
+    }
 
-    final bar = tester.widget<Container>(find.byKey(const ValueKey('nav_bar')));
-    final decoration = bar.decoration! as BoxDecoration;
-    expect(decoration.color, OxroColors.authBlue);
-    expect(decoration.gradient, isNull);
+    final bar = tester.widget<DecoratedBox>(
+      find.byKey(const ValueKey('nav_bar')),
+    );
+    final decoration = bar.decoration as BoxDecoration;
+    expect(decoration.color, Colors.white);
+    expect(decoration.borderRadius, BorderRadius.circular(24));
 
-    final barTop = tester.getTopLeft(find.byKey(const ValueKey('nav_bar'))).dy;
-    final cartTop = tester
-        .getTopLeft(find.byKey(const ValueKey('nav_cart_button')))
-        .dy;
-    expect(
-      cartTop,
-      lessThan(barTop - 8),
-      reason: 'cart button should lift above the bar',
-    );
-
-    final homeIcon = tester.widget<Icon>(
-      find.descendant(
-        of: find.byKey(const ValueKey('nav_home')),
-        matching: find.byIcon(Icons.home_rounded),
-      ),
-    );
-    final aiIcon = tester.widget<Icon>(
-      find.descendant(
-        of: find.byKey(const ValueKey('nav_ai')),
-        matching: find.byIcon(Icons.auto_awesome_rounded),
-      ),
-    );
-    final diningIcon = tester.widget<Icon>(
-      find.descendant(
-        of: find.byKey(const ValueKey('nav_dining')),
-        matching: find.byIcon(Icons.restaurant_rounded),
-      ),
-    );
-    final offersIcon = tester.widget<Icon>(
-      find.descendant(
-        of: find.byKey(const ValueKey('nav_offers')),
-        matching: find.byIcon(Icons.local_offer_rounded),
-      ),
-    );
-    expect(homeIcon.size, 24);
-    expect(aiIcon.size, 24);
-    expect(diningIcon.size, 24);
-    expect(offersIcon.size, 24);
-    expect(
-      tester.getSize(find.byKey(const ValueKey('nav_cart_button'))).width,
-      58,
-    );
+    CartStore.instance.add(_tee);
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('nav_cart')), findsOneWidget);
+    expect(find.byKey(const ValueKey('bag_badge_count')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('nav_cart')));
     await _settle(tester);
@@ -122,6 +94,17 @@ void main() {
     await _settle(tester);
     expect(find.byKey(const ValueKey('ai_chat_screen')), findsOneWidget);
     expect(find.text('OXRO AI'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await _dispose(tester);
+  });
+
+  testWidgets('Orders nav opens the live orders screen', (tester) async {
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await _settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('nav_orders')));
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('orders_list')), findsWidgets);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
@@ -152,12 +135,10 @@ void main() {
   testWidgets('Under ₹250 category tile opens the budget listing', (
     tester,
   ) async {
-    // Pin the offers selector on the UNDER ₹250 face (no 2s timer in tests).
     OfferSelectorTestHook.frozenFace = false;
     addTearDown(() => OfferSelectorTestHook.frozenFace = null);
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
-    // Rail sits below the fold at 800×600 — scroll it into view first.
     await tester.drag(
       find.byKey(const ValueKey('home_scroll')),
       const Offset(0, -400),
@@ -179,21 +160,20 @@ void main() {
   });
 
   testWidgets('Raised cart keeps the bag badge', (tester) async {
-    CartStore.resetForTests();
     CartStore.instance.add(_tee);
     addTearDown(CartStore.resetForTests);
 
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
-    expect(find.byKey(const ValueKey('nav_cart_button')), findsOneWidget);
+    expect(find.byKey(const ValueKey('nav_cart')), findsOneWidget);
     expect(find.byKey(const ValueKey('bag_badge_1')), findsOneWidget);
     expect(find.byKey(const ValueKey('bag_badge_count')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
 
-  testWidgets('Offers nav shows the unread badge from the offer store', (
+  testWidgets('Offers nav shows the unread dot from the offer store', (
     tester,
   ) async {
     OfferStore.instance.setForTests(const [
@@ -215,13 +195,6 @@ void main() {
     await _settle(tester);
 
     expect(find.byKey(const ValueKey('nav_offers_badge')), findsOneWidget);
-    expect(
-      find.descendant(
-        of: find.byKey(const ValueKey('nav_offers_badge')),
-        matching: find.text('1'),
-      ),
-      findsOneWidget,
-    );
     await _dispose(tester);
   });
 }

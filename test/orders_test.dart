@@ -397,10 +397,6 @@ void main() {
 
     expect(find.byKey(const ValueKey('track_screen')), findsOneWidget);
     expect(find.textContaining('Being Prepared'), findsWidgets);
-    // Copy pill works.
-    await tester.tap(find.byKey(const ValueKey('track_copy')));
-    await _settle(tester);
-    expect(find.textContaining('copied'), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });

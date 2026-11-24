@@ -248,12 +248,25 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
-    expect(find.text('Home'), findsOneWidget);
-    expect(find.text('OXRO AI'), findsOneWidget);
-    expect(find.text('Offers'), findsOneWidget);
+    final nav = find.byKey(const ValueKey('oxro_bottom_nav'));
+    expect(
+      find.descendant(of: nav, matching: find.text('Food')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: nav, matching: find.text('OXRO AI')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: nav, matching: find.text('Offers')),
+      findsOneWidget,
+    );
     expect(find.text('Delivery'), findsNothing);
-    expect(find.text('Dining'), findsOneWidget);
-    expect(find.byKey(const ValueKey('nav_cart')), findsOneWidget);
+    expect(
+      find.descendant(of: nav, matching: find.text('Dining')),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('nav_cart')), findsNothing);
     expect(find.byKey(const ValueKey('nav_under250')), findsNothing);
     expect(find.byKey(const ValueKey('home_offer_selector')), findsOneWidget);
     expect(find.byKey(const ValueKey('nav_account')), findsNothing);

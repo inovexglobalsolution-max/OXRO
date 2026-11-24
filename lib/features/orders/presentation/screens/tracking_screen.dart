@@ -1,12 +1,10 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
-import 'package:flutter_map/flutter_map.dart';
+import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:share_plus/share_plus.dart';
 import 'package:oxro_pricing/oxro_pricing.dart';
 
 import 'package:latlong2/latlong.dart' as latlng;
@@ -33,8 +31,8 @@ import 'package:oxro/features/restaurants/data/restaurant.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 import 'package:oxro/features/restaurants/presentation/screens/restaurant_screen.dart';
 
-const _headerGreen = Color(0xFFFF6A00);
-const _headerGreenSoft = Color(0xFFE65100);
+const _blue = Color(0xFF1769FF);
+const _blueDeep = Color(0xFF0D47C9);
 
 class TrackingScreen extends StatefulWidget {
   const TrackingScreen({super.key, required this.orderId});
@@ -56,12 +54,14 @@ class _TrackingScreenState extends State<TrackingScreen>
   final _directions = DirectionsClient();
   final _scroll = ScrollController();
 
-  final _mapController = MapController();
+  ml.MapLibreMapController? _mapController;
+  bool _mapStyleReady = false;
   final _connectivity = Connectivity();
   StreamSubscription<List<ConnectivityResult>>? _connSub;
   bool _mapOnline = true;
   Timer? _poll;
   LiveTracking? _live;
+  List<Map<String, dynamic>> _messages = const [];
   List<latlng.LatLng> _routePoints = const [];
   double? _routeDistanceKm;
   int? _routeDurationMin;
@@ -75,7 +75,6 @@ class _TrackingScreenState extends State<TrackingScreen>
 
   final _customInstructionController = TextEditingController();
   final ValueNotifier<double> _collapse = ValueNotifier(0);
-  late final AnimationController _ambient;
   late final AnimationController _entry;
 
   @override
@@ -85,10 +84,6 @@ class _TrackingScreenState extends State<TrackingScreen>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..forward();
-    _ambient = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 1800),
-    )..repeat(reverse: true);
     _scroll.addListener(_onScroll);
     _watchConnectivity();
     _poll = Timer.periodic(const Duration(seconds: 15), (_) => _refreshLive());
@@ -102,7 +97,6 @@ class _TrackingScreenState extends State<TrackingScreen>
     _poll?.cancel();
     _connSub?.cancel();
     _customInstructionController.dispose();
-    _ambient.dispose();
     _entry.dispose();
     _scroll
       ..removeListener(_onScroll)
@@ -185,6 +179,8 @@ class _TrackingScreenState extends State<TrackingScreen>
       _loading = false;
       _trackingError = null;
     });
+    final messages = await _repo.fetchMessages(widget.orderId);
+    if (mounted) setState(() => _messages = messages);
     final newPartner = live.partnerLat != null && live.partnerLng != null
         ? latlng.LatLng(live.partnerLat!, live.partnerLng!)
         : null;
@@ -199,6 +195,7 @@ class _TrackingScreenState extends State<TrackingScreen>
         (from.latitude == target.latitude &&
             from.longitude == target.longitude)) {
       setState(() => _displayedPartner = target);
+      _syncMapLayers();
       return;
     }
     final start = _displayedPartner ?? from;
@@ -221,6 +218,7 @@ class _TrackingScreenState extends State<TrackingScreen>
           start.longitude + (target.longitude - start.longitude) * eased,
         );
       });
+      _syncMapLayers();
       if (i >= steps) timer.cancel();
     });
   }
@@ -249,6 +247,7 @@ class _TrackingScreenState extends State<TrackingScreen>
       _routeDistanceKm = route.distanceKm;
       _routeDurationMin = route.durationMinutes;
     });
+    _syncMapLayers();
   }
 
   // ─── helpers ────────────────────────────────────────────────
@@ -307,18 +306,6 @@ class _TrackingScreenState extends State<TrackingScreen>
         : RestaurantRepo.byId(order!.restaurantId!);
     final base = kitchen?.etaMinutes ?? 30;
     return st == OrderStatus.outForDelivery ? 12 : base;
-  }
-
-  void _copyId() {
-    Clipboard.setData(ClipboardData(text: widget.orderId));
-    showOxroSnack(context, 'Order ID copied');
-  }
-
-  Future<void> _shareOrder() async {
-    final id = widget.orderId;
-    await SharePlus.instance.share(
-      ShareParams(text: 'Track my OXRO order $id — I ordered from OXRO.'),
-    );
   }
 
   Future<void> _openHelp() async {
@@ -389,8 +376,6 @@ class _TrackingScreenState extends State<TrackingScreen>
     final store = OrderStore.instance;
     final order = store.byId(widget.orderId);
     final status = store.statusOf(widget.orderId);
-    final steps = store.trackingSteps(widget.orderId);
-    final done = _doneCount(status);
     final kitchenId = order?.restaurantId;
     final kitchenName = order?.kitchenName;
     final restaurant = kitchenId == null
@@ -400,7 +385,7 @@ class _TrackingScreenState extends State<TrackingScreen>
     final eta = _etaMinutes();
     final progress = status == OrderStatus.cancelled
         ? 0.18
-        : (done / 5).clamp(0.0, 1.0);
+        : (_doneCount(status) / 5).clamp(0.0, 1.0);
     final payable =
         order?.payablePaise ??
         (order == null
@@ -411,10 +396,7 @@ class _TrackingScreenState extends State<TrackingScreen>
         ? order!.products.first.name
         : 'Order items';
     final savings = _savingsText(order?.bill);
-    final accent = status == OrderStatus.cancelled
-        ? OxroColors.red
-        : OxroColors.green;
-    final headerHeight = context.rs(76);
+    final headerHeight = context.rs(150);
     final live = _live;
 
     return Scaffold(
@@ -430,88 +412,93 @@ class _TrackingScreenState extends State<TrackingScreen>
               child: Center(
                 child: ConstrainedBox(
                   constraints: BoxConstraints(maxWidth: context.maxContentW),
-                  child: Padding(
-                    padding: EdgeInsets.symmetric(horizontal: context.padX),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        _in(
-                          0,
-                          _mapCard(
-                            context,
-                            status: status,
-                            eta: eta,
-                            live: live,
-                            orderId: widget.orderId,
-                          ),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      _in(0.02, _messageCard(context)),
+                      SizedBox(height: context.rs(12)),
+                      _in(
+                        0,
+                        _mapCard(
+                          context,
+                          status: status,
+                          eta: eta,
+                          live: live,
+                          orderId: widget.orderId,
                         ),
-                        SizedBox(height: context.rs(12)),
-                        _in(
-                          0.1,
-                          _partnerCard(context, status: status, live: live),
+                      ),
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: context.padX),
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            SizedBox(height: context.rs(12)),
+                            _in(0.06, _adCard(context)),
+                            SizedBox(height: context.rs(12)),
+                            _in(
+                              0.08,
+                              _restaurantCard(
+                                context,
+                                status: status,
+                                kitchenId: kitchenId,
+                                kitchenName: kitchenName,
+                                restaurant: restaurant,
+                              ),
+                            ),
+                            SizedBox(height: context.rs(12)),
+                            _in(
+                              0.1,
+                              _partnerCard(context, status: status, live: live),
+                            ),
+                            SizedBox(height: context.rs(12)),
+                            _in(
+                              0.18,
+                              _deliveryInstructionsCard(context, status),
+                            ),
+                            SizedBox(height: context.rs(12)),
+                            if (live?.guaranteeEligible == true) ...[
+                              _in(0.24, _arrivalGuaranteeCard(live!)),
+                              SizedBox(height: context.rs(12)),
+                            ],
+                            _in(
+                              0.32,
+                              _trackRow(
+                                context,
+                                key: const ValueKey('track_address'),
+                                icon: Icons.location_on_outlined,
+                                iconColor: OxroColors.royalBlue,
+                                title:
+                                    'Delivering to ${address?.label ?? 'Home'}',
+                                subtitle: _addressLine(address),
+                              ),
+                            ),
+                            const _DashedDivider(),
+                            _in(
+                              0.4,
+                              _orderSummaryRow(
+                                context,
+                                payable: payable,
+                                itemCount: itemCount,
+                                firstItem: firstItem,
+                                statusPill: _statusPill(status),
+                                savings: savings,
+                                paymentStatus: _paymentLabel(
+                                  order?.paymentStatus,
+                                ),
+                              ),
+                            ),
+                            if (savings != null) ...[
+                              SizedBox(height: context.rs(8)),
+                              _savingsTile(savings),
+                            ],
+                            const _DashedDivider(),
+                            _in(0.52, _helpSupportRow(context)),
+                            SizedBox(height: context.rs(14)),
+                            _in(0.58, _promoSection(context)),
+                          ],
                         ),
-                        SizedBox(height: context.rs(12)),
-                        _in(0.18, _deliveryInstructionsCard(context, status)),
-                        SizedBox(height: context.rs(12)),
-                        if (live?.guaranteeEligible == true) ...[
-                          _in(0.24, _arrivalGuaranteeCard(live!)),
-                          SizedBox(height: context.rs(12)),
-                        ],
-                        _in(
-                          0.26,
-                          _progressTracker(
-                            context,
-                            status,
-                            steps,
-                            done,
-                            accent,
-                          ),
-                        ),
-                        SizedBox(height: context.rs(12)),
-                        _in(
-                          0.32,
-                          _trackRow(
-                            context,
-                            key: const ValueKey('track_address'),
-                            icon: Icons.location_on_outlined,
-                            iconColor: OxroColors.royalBlue,
-                            title: 'Delivering to ${address?.label ?? 'Home'}',
-                            subtitle: _addressLine(address),
-                          ),
-                        ),
-                        const _DashedDivider(),
-                        _in(
-                          0.4,
-                          _orderSummaryRow(
-                            context,
-                            payable: payable,
-                            itemCount: itemCount,
-                            firstItem: firstItem,
-                            statusPill: _statusPill(status),
-                            savings: savings,
-                            paymentStatus: _paymentLabel(order?.paymentStatus),
-                          ),
-                        ),
-                        if (savings != null) ...[
-                          SizedBox(height: context.rs(8)),
-                          _savingsTile(savings),
-                        ],
-                        const _DashedDivider(),
-                        _in(
-                          0.46,
-                          _restaurantRow(
-                            context,
-                            kitchenId: kitchenId,
-                            kitchenName: kitchenName,
-                            restaurant: restaurant,
-                          ),
-                        ),
-                        const _DashedDivider(),
-                        _in(0.52, _helpSupportRow(context)),
-                        SizedBox(height: context.rs(14)),
-                        _in(0.58, _promoSection(context)),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -525,8 +512,6 @@ class _TrackingScreenState extends State<TrackingScreen>
                 status: status,
                 eta: eta,
                 progress: progress,
-                accent: accent,
-                kitchenName: kitchenName ?? 'OXRO Kitchen',
                 height: headerHeight,
               ),
             ),
@@ -538,154 +523,183 @@ class _TrackingScreenState extends State<TrackingScreen>
 
   // ─── header ────────────────────────────────────────────────
 
+  String _liveStatusText(OrderStatus status) {
+    final raw = _live?.status.trim().toLowerCase();
+    if (raw != null && raw.isNotEmpty) {
+      final known = switch (raw) {
+        'processing' => 'Order confirmed',
+        'shipped' => 'Being Prepared',
+        'outfordelivery' => 'On the way',
+        'delivered' => 'Delivered',
+        'cancelled' => 'Cancelled',
+        _ => null,
+      };
+      if (known != null) return known;
+    }
+    return _headline(status);
+  }
+
+  String _withHeadlineEmoji(String text) {
+    final clean = text.replaceAll('🤟', '').trimRight();
+    return '$clean 🤟';
+  }
+
+  String _liveBigHeadline(OrderStatus status, String headline) =>
+      _withHeadlineEmoji(headline);
+
   Widget _header(
     BuildContext context, {
     required OrderStatus status,
     required int eta,
     required double progress,
-    required Color accent,
-    required String kitchenName,
     required double height,
   }) {
     return ValueListenableBuilder<double>(
       valueListenable: _collapse,
       builder: (context, t, _) {
-        final active =
-            status != OrderStatus.delivered && status != OrderStatus.cancelled;
-        final statusLine = active
-            ? '$eta Mins left • ${_headline(status)}'
-            : _headline(status);
+        final collapsed = t > 0.02;
+        final headline = _liveStatusText(status);
+        final statusLine = '$eta Mins left • $headline';
+        final bigHeadline = _liveBigHeadline(status, headline);
+        final contentWidth = (context.maxContentW - context.rs(96))
+            .clamp(140.0, context.maxContentW)
+            .toDouble();
         return Container(
           key: const ValueKey('track_header'),
           height: height,
           decoration: const BoxDecoration(
-            color: _headerGreen,
+            color: _blue,
             gradient: LinearGradient(
               begin: Alignment.topLeft,
               end: Alignment.bottomRight,
-              colors: [_headerGreen, _headerGreenSoft],
+              colors: [_blue, _blueDeep],
             ),
           ),
           child: SafeArea(
             bottom: false,
             child: Stack(
               children: [
+                Positioned(
+                  right: 0,
+                  top: -40,
+                  child: Container(
+                    width: height * 0.8,
+                    height: height * 0.6,
+                    decoration: BoxDecoration(
+                      color: Colors.white.withValues(alpha: 0.07),
+                      shape: BoxShape.circle,
+                    ),
+                  ),
+                ),
+                Positioned(
+                  left: context.rs(2),
+                  top: context.rs(2),
+                  child: IconButton(
+                    key: const ValueKey('track_back'),
+                    onPressed: () => Navigator.of(context).maybePop(),
+                    icon: const Icon(Icons.arrow_back, color: Colors.white),
+                  ),
+                ),
+                Positioned(
+                  right: context.rs(2),
+                  top: context.rs(2),
+                  child: IconButton(
+                    key: const ValueKey('track_help'),
+                    tooltip: 'Help',
+                    onPressed: _openHelp,
+                    icon: const Icon(
+                      Icons.help_outline_rounded,
+                      color: Colors.white,
+                      size: 20,
+                    ),
+                  ),
+                ),
                 Center(
                   child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      maxWidth: context.maxContentW + context.padX * 2,
-                    ),
-                    child: Padding(
-                      padding: EdgeInsets.only(
-                        left: context.rs(2),
-                        right: context.padX,
-                      ),
-                      child: Row(
-                        children: [
-                          IconButton(
-                            key: const ValueKey('track_back'),
-                            onPressed: () => Navigator.of(context).maybePop(),
-                            icon: const Icon(
-                              Icons.arrow_back,
+                    constraints: BoxConstraints(maxWidth: contentWidth),
+                    child: Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.center,
+                      children: [
+                        SizedBox(height: context.rs(16)),
+                        if (!collapsed) ...[
+                          Text(
+                            'OXRO',
+                            key: const ValueKey('track_brand'),
+                            textAlign: TextAlign.center,
+                            style: TextStyle(
+                              fontSize: context.font(12),
+                              fontWeight: FontWeight.w800,
+                              color: Colors.white.withValues(alpha: 0.85),
+                              letterSpacing: 1.6,
+                            ),
+                          ),
+                          SizedBox(height: context.rs(10)),
+                          Text(
+                            bigHeadline,
+                            key: const ValueKey('track_status_visible'),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: context.font(22),
+                              fontWeight: FontWeight.w900,
                               color: Colors.white,
                             ),
                           ),
-                          Expanded(
-                            child: Column(
+                          SizedBox(height: context.rs(12)),
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 12,
+                              vertical: 7,
+                            ),
+                            decoration: BoxDecoration(
+                              color: Colors.white.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.fromBorderSide(
+                                BorderSide(
+                                  color: Colors.white.withValues(alpha: 0.30),
+                                ),
+                              ),
+                            ),
+                            child: Row(
                               mainAxisSize: MainAxisSize.min,
-                              crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
+                                Icon(
+                                  _loading
+                                      ? Icons.sync_rounded
+                                      : Icons.refresh_rounded,
+                                  size: 13,
+                                  color: Colors.white,
+                                ),
+                                const SizedBox(width: 6),
                                 Text(
-                                  kitchenName,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: TextStyle(
-                                    fontSize: context.font(13),
-                                    fontWeight: FontWeight.w800,
-                                    color: Colors.white.withValues(alpha: 0.85),
-                                    letterSpacing: 0.2,
+                                  'Arriving in $eta min',
+                                  key: const ValueKey('track_eta_top'),
+                                  style: const TextStyle(
+                                    fontSize: 12,
+                                    fontWeight: FontWeight.w900,
+                                    color: Colors.white,
                                   ),
                                 ),
-                                const SizedBox(height: 2),
-                                // Always-visible status line (header headline).
-                                if (t <= 0.02)
-                                  Text(
-                                    statusLine,
-                                    key: const ValueKey('track_status_visible'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: context.font(16.5),
-                                      fontWeight: FontWeight.w900,
-                                      color: Colors.white,
-                                      letterSpacing: -0.2,
-                                    ),
-                                  ),
-                                if (t > 0.02)
-                                  Text(
-                                    statusLine,
-                                    key: const ValueKey('track_status'),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: context.font(12),
-                                      fontWeight: FontWeight.w900,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.92,
-                                      ),
-                                    ),
-                                  ),
                               ],
                             ),
                           ),
-                          _headerIcon(
-                            key: const ValueKey('track_refresh'),
-                            tooltip: 'Refresh tracking',
-                            icon: _loading
-                                ? Icons.sync_rounded
-                                : Icons.refresh_rounded,
-                            onTap: () => _refreshLive(force: true),
-                          ),
-                          SizedBox(width: context.rs(4)),
-                          _headerIcon(
-                            key: const ValueKey('track_share'),
-                            tooltip: 'Share order',
-                            icon: Icons.share_outlined,
-                            onTap: _shareOrder,
-                          ),
-                          SizedBox(width: context.rs(4)),
-                          _headerIcon(
-                            key: const ValueKey('track_copy'),
-                            tooltip: 'Copy order id',
-                            icon: Icons.copy_rounded,
-                            onTap: _copyId,
-                          ),
-                          SizedBox(width: context.rs(6)),
-                          TextButton(
-                            key: const ValueKey('track_help'),
-                            onPressed: _openHelp,
-                            style: TextButton.styleFrom(
-                              foregroundColor: Colors.white,
-                              backgroundColor: Colors.white.withValues(
-                                alpha: 0.16,
-                              ),
-                              side: BorderSide(
-                                color: Colors.white.withValues(alpha: 0.35),
-                              ),
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(999),
-                              ),
-                            ),
-                            child: const Text(
-                              'Help',
-                              style: TextStyle(
-                                fontWeight: FontWeight.w800,
-                                fontSize: 12,
-                              ),
-                            ),
-                          ),
                         ],
-                      ),
+                        if (collapsed)
+                          Text(
+                            statusLine,
+                            key: const ValueKey('track_status'),
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: context.font(14),
+                              fontWeight: FontWeight.w900,
+                              color: Colors.white.withValues(alpha: 0.92),
+                            ),
+                          ),
+                      ],
                     ),
                   ),
                 ),
@@ -716,20 +730,6 @@ class _TrackingScreenState extends State<TrackingScreen>
     );
   }
 
-  Widget _headerIcon({
-    required Key key,
-    required String tooltip,
-    required IconData icon,
-    required VoidCallback onTap,
-  }) {
-    return IconButton(
-      key: key,
-      tooltip: tooltip,
-      onPressed: onTap,
-      icon: Icon(icon, color: Colors.white),
-    );
-  }
-
   // ─── map ───────────────────────────────────────────────────
 
   Widget _mapCard(
@@ -741,26 +741,15 @@ class _TrackingScreenState extends State<TrackingScreen>
   }) {
     return Container(
       key: const ValueKey('track_map_card'),
-      height: context.rs(210),
-      decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: OxroColors.border),
-        color: Colors.white,
-        boxShadow: [
-          BoxShadow(
-            color: OxroColors.charcoal.withValues(alpha: 0.06),
-            blurRadius: 14,
-            offset: const Offset(0, 6),
-          ),
-        ],
-      ),
+      height: context.rs(280),
+      decoration: const BoxDecoration(color: Colors.white),
       clipBehavior: Clip.antiAlias,
       child: Stack(
         children: [
           if (!CustomerIdentity.networkEnabled || !_mapOnline)
             _mapOfflineFallback()
           else
-            _osmMap(status: status, eta: eta, live: live),
+            _mapLibreMap(live: live),
           // ETA pill overlay
           Positioned(
             left: 10,
@@ -784,7 +773,7 @@ class _TrackingScreenState extends State<TrackingScreen>
                   const Icon(
                     Icons.directions_bike_rounded,
                     size: 14,
-                    color: _headerGreen,
+                    color: _blue,
                   ),
                   const SizedBox(width: 6),
                   Text(
@@ -793,7 +782,7 @@ class _TrackingScreenState extends State<TrackingScreen>
                     style: const TextStyle(
                       fontSize: 11.5,
                       fontWeight: FontWeight.w900,
-                      color: _headerGreen,
+                      color: _blue,
                     ),
                   ),
                 ],
@@ -862,11 +851,7 @@ class _TrackingScreenState extends State<TrackingScreen>
     return '$eta min ETA';
   }
 
-  Widget _osmMap({
-    required OrderStatus status,
-    required int eta,
-    required LiveTracking? live,
-  }) {
+  Widget _mapLibreMap({required LiveTracking? live}) {
     final customerLat =
         live?.customerLat ?? AddressStore.instance.address?.latitude;
     final customerLng =
@@ -874,79 +859,89 @@ class _TrackingScreenState extends State<TrackingScreen>
     if (customerLat == null || customerLng == null) {
       return _mapOfflineFallback();
     }
-    final customer = latlng.LatLng(customerLat, customerLng);
+    final customer = ml.LatLng(customerLat, customerLng);
     final displayed = _displayedPartner;
     final partnerLat = live?.partnerLat;
     final partnerLng = live?.partnerLng;
-    final latlng.LatLng? partner =
-        displayed ??
-        (partnerLat != null && partnerLng != null
-            ? latlng.LatLng(partnerLat, partnerLng)
-            : null);
+    final ml.LatLng? partner = displayed != null
+        ? _toMapLibre(displayed)
+        : (partnerLat != null && partnerLng != null
+              ? ml.LatLng(partnerLat, partnerLng)
+              : null);
 
-    return FlutterMap(
-      mapController: _mapController,
-      options: MapOptions(
-        initialCenter: customer,
-        initialZoom: 13,
-        minZoom: 4,
-        maxZoom: 19,
-        onMapReady: () => _fitCamera(customer, partner),
-      ),
+    return Stack(
       children: [
-        TileLayer(
-          urlTemplate: 'https://tile.openstreetmap.org/{z}/{x}/{y}.png',
-          userAgentPackageName: 'com.oxro.app',
+        ml.MapLibreMap(
+          styleString: 'https://tiles.openfreemap.org/styles/liberty',
+          initialCameraPosition: ml.CameraPosition(target: customer, zoom: 13),
+          minMaxZoomPreference: const ml.MinMaxZoomPreference(4, 19),
+          attributionEnabled: true,
+          compassEnabled: true,
+          onMapCreated: (controller) => _mapController = controller,
+          onStyleLoadedCallback: () {
+            if (!mounted) return;
+            _mapStyleReady = true;
+            _syncMapLayers();
+            _fitCamera(customer, partner);
+          },
         ),
-        if (_routePoints.length >= 2)
-          PolylineLayer(
-            polylines: [
-               Polyline(
-                 points: _routePoints,
-                 color: const Color(0xFFFF6A00),
-                 strokeWidth: 5,
-               ),
-            ],
+        const Positioned(
+          left: 8,
+          bottom: 6,
+          child: Text(
+            '© OpenStreetMap contributors',
+            style: TextStyle(fontSize: 9, color: Color(0xFF8A94A6)),
           ),
-        MarkerLayer(
-          markers: [
-            Marker(
-              point: customer,
-              width: 40,
-              height: 40,
-              child: const Tooltip(
-                message: 'Delivery address',
-                child: Icon(
-                  Icons.location_on_rounded,
-                  size: 40,
-                  color: Color(0xFF2563EB),
-                ),
-              ),
-            ),
-            if (partner != null)
-              Marker(
-                point: partner,
-                width: 44,
-                height: 44,
-                child: Tooltip(
-                  message: _routeDistanceKm != null
-                      ? '${live?.partnerName ?? 'Delivery partner'} • '
-                            '${_routeDistanceKm!.toStringAsFixed(1)} km away'
-                      : live?.partnerName ?? 'Delivery partner',
-                   child: Icon(
-                     Icons.delivery_dining_rounded,
-                     size: 44,
-                     color: const Color(0xFFFF6A00),
-                   ),
-                ),
-              ),
-          ],
-        ),
-        const SimpleAttributionWidget(
-          source: Text('© OpenStreetMap contributors'),
         ),
       ],
     );
+  }
+
+  ml.LatLng _toMapLibre(latlng.LatLng p) => ml.LatLng(p.latitude, p.longitude);
+
+  Future<void> _syncMapLayers() async {
+    final controller = _mapController;
+    if (controller == null || !_mapStyleReady || !mounted) return;
+    try {
+      await controller.clearLines();
+      await controller.clearCircles();
+      if (_routePoints.length >= 2) {
+        await controller.addLine(
+          ml.LineOptions(
+            geometry: _routePoints.map(_toMapLibre).toList(),
+            lineColor: '#FF6A00',
+            lineWidth: 5,
+          ),
+        );
+      }
+      final customerLat =
+          _live?.customerLat ?? AddressStore.instance.address?.latitude;
+      final customerLng =
+          _live?.customerLng ?? AddressStore.instance.address?.longitude;
+      if (customerLat != null && customerLng != null) {
+        await controller.addCircle(
+          ml.CircleOptions(
+            geometry: ml.LatLng(customerLat, customerLng),
+            circleRadius: 10,
+            circleColor: '#2563EB',
+            circleStrokeWidth: 2,
+            circleStrokeColor: '#FFFFFF',
+          ),
+        );
+      }
+      final partner = _displayedPartner;
+      if (partner != null) {
+        await controller.addCircle(
+          ml.CircleOptions(
+            geometry: _toMapLibre(partner),
+            circleRadius: 12,
+            circleColor: '#FF6A00',
+            circleStrokeWidth: 2,
+            circleStrokeColor: '#FFFFFF',
+          ),
+        );
+      }
+    } catch (_) {}
   }
 
   Widget _mapOfflineFallback() {
@@ -982,31 +977,33 @@ class _TrackingScreenState extends State<TrackingScreen>
     );
   }
 
-  void _fitCamera(latlng.LatLng customer, latlng.LatLng? partner) {
-    if (partner == null) {
-      _mapController.move(customer, 13);
+  void _fitCamera(ml.LatLng customer, ml.LatLng? partner) {
+    final controller = _mapController;
+    if (controller == null) return;
+    if (partner == null ||
+        (partner.latitude == customer.latitude &&
+            partner.longitude == customer.longitude)) {
+      controller.animateCamera(ml.CameraUpdate.newLatLngZoom(customer, 13));
       return;
     }
-    final bounds = _boundsFor([customer, partner]);
-    _mapController.fitCamera(
-      CameraFit.bounds(bounds: bounds, padding: const EdgeInsets.all(72)),
+    final bounds = ml.LatLngBounds(
+      southwest: ml.LatLng(
+        math.min(customer.latitude, partner.latitude),
+        math.min(customer.longitude, partner.longitude),
+      ),
+      northeast: ml.LatLng(
+        math.max(customer.latitude, partner.latitude),
+        math.max(customer.longitude, partner.longitude),
+      ),
     );
-  }
-
-  LatLngBounds _boundsFor(List<latlng.LatLng> points) {
-    var minLat = points.first.latitude;
-    var maxLat = points.first.latitude;
-    var minLng = points.first.longitude;
-    var maxLng = points.first.longitude;
-    for (final p in points) {
-      if (p.latitude < minLat) minLat = p.latitude;
-      if (p.latitude > maxLat) maxLat = p.latitude;
-      if (p.longitude < minLng) minLng = p.longitude;
-      if (p.longitude > maxLng) maxLng = p.longitude;
-    }
-    return LatLngBounds(
-      latlng.LatLng(minLat, minLng),
-      latlng.LatLng(maxLat, maxLng),
+    controller.animateCamera(
+      ml.CameraUpdate.newLatLngBounds(
+        bounds,
+        left: 72,
+        top: 72,
+        right: 72,
+        bottom: 72,
+      ),
     );
   }
 
@@ -1016,7 +1013,9 @@ class _TrackingScreenState extends State<TrackingScreen>
     final lat = live?.customerLat ?? customer?.latitude;
     final lng = live?.customerLng ?? customer?.longitude;
     if (lat == null || lng == null) return;
-    _mapController.move(latlng.LatLng(lat, lng), 14);
+    _mapController?.animateCamera(
+      ml.CameraUpdate.newLatLngZoom(ml.LatLng(lat, lng), 14),
+    );
   }
 
   // ─── partner ────────────────────────────────────────────────
@@ -1141,6 +1140,27 @@ class _TrackingScreenState extends State<TrackingScreen>
               _callChatButtons(live),
             ],
           ),
+          const Divider(height: 20),
+          Row(
+            key: const ValueKey('track_tip_row'),
+            children: [
+              const Icon(Icons.card_giftcard_rounded, size: 18, color: _blue),
+              SizedBox(width: context.rs(10)),
+              Expanded(
+                child: Text(
+                  'Thank ${partnerName ?? 'your partner'} by leaving a tip',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: context.font(12.5),
+                    fontWeight: FontWeight.w700,
+                    color: OxroColors.charcoal,
+                  ),
+                ),
+              ),
+              const Icon(Icons.chevron_right_rounded, color: OxroColors.muted),
+            ],
+          ),
         ],
       ),
     );
@@ -1169,7 +1189,7 @@ class _TrackingScreenState extends State<TrackingScreen>
     return CircleAvatar(
       key: const ValueKey('track_partner_avatar'),
       radius: 26,
-      backgroundColor: _headerGreen,
+      backgroundColor: _blue,
       child: Text(
         initials,
         style: const TextStyle(
@@ -1457,196 +1477,6 @@ class _TrackingScreenState extends State<TrackingScreen>
     );
   }
 
-  // ─── progress tracker ──────────────────────────────────────
-
-  static const _stages = <(String, IconData)>[
-    ('Order Confirmed', Icons.receipt_outlined),
-    ('Restaurant Preparing', Icons.restaurant_outlined),
-    ('Food Ready', Icons.check_circle_outline),
-    ('Picked Up', Icons.delivery_dining_outlined),
-    ('On The Way', Icons.directions_bike_outlined),
-    ('Delivered', Icons.home_outlined),
-  ];
-
-  Widget _progressTracker(
-    BuildContext context,
-    OrderStatus status,
-    List<TrackingStep> steps,
-    int done,
-    Color accent,
-  ) {
-    if (status == OrderStatus.cancelled) {
-      return Container(
-        key: const ValueKey('track_cancelled'),
-        padding: EdgeInsets.all(context.rs(14)),
-        decoration: BoxDecoration(
-          color: const Color(0xFFFDECEA),
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: const Color(0xFFF5B5B0)),
-        ),
-        child: const Row(
-          children: [
-            Icon(Icons.cancel_rounded, color: OxroColors.red, size: 20),
-            SizedBox(width: 10),
-            Expanded(
-              child: Text(
-                'This order was cancelled.',
-                style: TextStyle(
-                  fontWeight: FontWeight.w800,
-                  color: Color(0xFF7B271F),
-                ),
-              ),
-            ),
-          ],
-        ),
-      );
-    }
-    const currentIdx = {
-      OrderStatus.processing: 1,
-      OrderStatus.shipped: 2,
-      OrderStatus.outForDelivery: 4,
-      OrderStatus.delivered: 5,
-    };
-    final current = currentIdx[status] ?? 1;
-
-    return Container(
-      key: const ValueKey('track_progress'),
-      padding: EdgeInsets.fromLTRB(
-        context.rs(12),
-        context.rs(12),
-        context.rs(12),
-        context.rs(12),
-      ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: OxroColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.timeline_rounded,
-                size: 18,
-                color: OxroColors.royalBlue,
-              ),
-              const SizedBox(width: 8),
-              Expanded(
-                child: Text(
-                  'Order progress',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: context.font(13.5),
-                    fontWeight: FontWeight.w900,
-                    color: OxroColors.charcoal,
-                  ),
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 10),
-          for (var i = 0; i < _stages.length; i++)
-            _progressStage(
-              _stages[i],
-              state: i < current
-                  ? _StageState.done
-                  : (i == current && status != OrderStatus.delivered)
-                  ? _StageState.current
-                  : (status == OrderStatus.delivered && i == _stages.length - 1)
-                  ? _StageState.done
-                  : _StageState.upcoming,
-              terminalDelivered: status == OrderStatus.delivered,
-            ),
-        ],
-      ),
-    );
-  }
-
-  Widget _progressStage(
-    (String, IconData) stage, {
-    required _StageState state,
-    required bool terminalDelivered,
-  }) {
-    final done = state == _StageState.done;
-    final current = state == _StageState.current;
-    return Padding(
-      padding: const EdgeInsets.symmetric(vertical: 5),
-      child: Row(
-        children: [
-          current
-              ? AnimatedBuilder(
-                  animation: _ambient,
-                  builder: (_, _) {
-                    final pulse = (math.sin(_ambient.value * math.pi) + 1) / 2;
-                    return Container(
-                      width: 26,
-                      height: 26,
-                      decoration: BoxDecoration(
-                        shape: BoxShape.circle,
-                        border: Border.all(
-                          color: OxroColors.green.withValues(
-                            alpha: 0.6 + 0.4 * pulse,
-                          ),
-                          width: 2.5,
-                        ),
-                      ),
-                      alignment: Alignment.center,
-                      child: Container(
-                        width: 18,
-                        height: 18,
-                        decoration: BoxDecoration(
-                          color: OxroColors.green.withValues(
-                            alpha: 0.15 + 0.25 * pulse,
-                          ),
-                          shape: BoxShape.circle,
-                        ),
-                        child: Icon(
-                          stage.$2,
-                          size: 11,
-                          color: OxroColors.green,
-                        ),
-                      ),
-                    );
-                  },
-                )
-              : Container(
-                  width: 26,
-                  height: 26,
-                  decoration: BoxDecoration(
-                    color: done
-                        ? OxroColors.green.withValues(alpha: 0.15)
-                        : Colors.transparent,
-                    shape: BoxShape.circle,
-                    border: done ? null : Border.all(color: OxroColors.border),
-                  ),
-                  alignment: Alignment.center,
-                  child: done
-                      ? const Icon(
-                          Icons.check_rounded,
-                          size: 16,
-                          color: OxroColors.green,
-                        )
-                      : Icon(stage.$2, size: 14, color: OxroColors.muted),
-                ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Text(
-              stage.$1,
-              style: TextStyle(
-                fontSize: 13,
-                fontWeight: done || current ? FontWeight.w800 : FontWeight.w600,
-                color: done || current ? OxroColors.charcoal : OxroColors.muted,
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
   // ─── address / summary / restaurant / support ──────────────
 
   Widget _trackRow(
@@ -1736,30 +1566,110 @@ class _TrackingScreenState extends State<TrackingScreen>
     );
   }
 
-  Widget _restaurantRow(
+  Widget _restaurantCard(
     BuildContext context, {
+    required OrderStatus status,
     required String? kitchenId,
     required String? kitchenName,
     required Restaurant? restaurant,
   }) {
     final canOpen = kitchenId != null && RestaurantRepo.byId(kitchenId) != null;
-    final restaurantSub = restaurant == null
-        ? 'Freshly prepared for you'
-        : '${restaurant.distanceLabel} away • View menu';
-    final child = _trackRow(
-      context,
-      key: const ValueKey('track_restaurant'),
-      icon: Icons.storefront_outlined,
-      iconColor: OxroColors.primary,
-      title: 'Restaurant',
-      subtitle: restaurantSub,
-      trailing: const Icon(
-        Icons.chevron_right_rounded,
-        color: OxroColors.muted,
+    final imageUrl = restaurant?.imageUrl;
+    return PressScale(
+      key: const ValueKey('track_restaurant_tap'),
+      onTap: canOpen ? () => _openRestaurant(kitchenId) : () {},
+      child: Container(
+        key: const ValueKey('track_restaurant'),
+        padding: EdgeInsets.all(context.rs(12)),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: OxroColors.border),
+        ),
+        child: Row(
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(12),
+              child: SizedBox(
+                width: context.rs(64),
+                height: context.rs(64),
+                child: imageUrl != null
+                    ? Image.network(
+                        imageUrl,
+                        fit: BoxFit.cover,
+                        errorBuilder: (_, _, _) => const DecoratedBox(
+                          decoration: BoxDecoration(
+                            gradient: LinearGradient(
+                              colors: [
+                                OxroColors.royalBlue,
+                                OxroColors.skyBlue,
+                              ],
+                            ),
+                          ),
+                        ),
+                      )
+                    : const DecoratedBox(
+                        decoration: BoxDecoration(
+                          gradient: LinearGradient(
+                            colors: [OxroColors.royalBlue, OxroColors.skyBlue],
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+            SizedBox(width: context.rs(12)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    kitchenName ?? 'OXRO Restaurant',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: context.font(14),
+                      fontWeight: FontWeight.w900,
+                      color: OxroColors.charcoal,
+                    ),
+                  ),
+                  SizedBox(height: context.rs(4)),
+                  Text(
+                    restaurant?.cuisineLabel ??
+                        'Biryani • South Indian • Fast Food',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: context.font(11.5),
+                      color: OxroColors.muted,
+                    ),
+                  ),
+                  SizedBox(height: context.rs(8)),
+                  Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: context.rs(10),
+                      vertical: context.rs(5),
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFEAF2FF),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Text(
+                      _headline(status),
+                      style: TextStyle(
+                        fontSize: context.font(11),
+                        fontWeight: FontWeight.w800,
+                        color: _blue,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, color: OxroColors.muted),
+          ],
+        ),
       ),
     );
-    if (!canOpen) return child;
-    return PressScale(onTap: () => _openRestaurant(kitchenId), child: child);
   }
 
   Widget _helpSupportRow(BuildContext context) {
@@ -1893,6 +1803,72 @@ class _TrackingScreenState extends State<TrackingScreen>
     }
   }
 
+  int _unseenMsgCount(BuildContext context) {
+    if (!CustomerIdentity.networkEnabled) return 1;
+    return _messages
+        .where((m) => (m['senderRole'] ?? '').toString() == 'partner')
+        .length;
+  }
+
+  /// Partner message notification card — sits between header and map.
+  Widget _messageCard(BuildContext context) {
+    final n = _unseenMsgCount(context);
+    if (n == 0) return const SizedBox.shrink();
+    return PressScale(
+      key: const ValueKey('track_message_tap'),
+      onTap: _openChat,
+      child: Container(
+        key: const ValueKey('track_message_card'),
+        margin: EdgeInsets.symmetric(horizontal: context.padX),
+        padding: EdgeInsets.symmetric(
+          horizontal: context.rs(14),
+          vertical: context.rs(12),
+        ),
+        decoration: BoxDecoration(
+          color: const Color(0xFFEAF2FF),
+          borderRadius: BorderRadius.circular(16),
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: context.rs(40),
+              height: context.rs(40),
+              decoration: const BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+              ),
+              alignment: Alignment.center,
+              child: const Icon(Icons.schedule_rounded, size: 22, color: _blue),
+            ),
+            SizedBox(width: context.rs(10)),
+            Expanded(
+              child: Text(
+                'You have $n new message${n == 1 ? '' : 's'} from the delivery partner',
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: context.font(12.5),
+                  fontWeight: FontWeight.w800,
+                  color: OxroColors.charcoal,
+                ),
+              ),
+            ),
+            SizedBox(width: context.rs(8)),
+            Text(
+              'CHAT NOW',
+              style: TextStyle(
+                fontSize: context.font(11),
+                fontWeight: FontWeight.w900,
+                color: _blue,
+              ),
+            ),
+            const Icon(Icons.chevron_right_rounded, size: 18, color: _blue),
+          ],
+        ),
+      ),
+    );
+  }
+
   Widget _premiumCard(BuildContext context) {
     return ListenableBuilder(
       listenable: PremiumStore.instance,
@@ -2024,8 +2000,6 @@ class _TrackingScreenState extends State<TrackingScreen>
     );
   }
 }
-
-enum _StageState { done, current, upcoming }
 
 class _InstructionChip extends StatelessWidget {
   const _InstructionChip({required this.label, this.onTap});

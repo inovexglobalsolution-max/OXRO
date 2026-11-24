@@ -206,9 +206,12 @@ void main() {
     );
     await _frames(tester);
 
+    final add = find.text('ADD').first;
+    await tester.ensureVisible(add);
+    await _frames(tester);
     final before = find.text('ADD').evaluate().length;
     expect(before, greaterThan(0));
-    await tester.tap(find.text('ADD').first);
+    await tester.tap(add);
     await _frames(tester, 3);
     await tester.tap(find.byKey(const ValueKey('customize_add')));
     await _frames(tester, 3);
