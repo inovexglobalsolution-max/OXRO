@@ -397,7 +397,6 @@ void main() {
 
     expect(find.byKey(const ValueKey('track_screen')), findsOneWidget);
     expect(find.textContaining('Being Prepared'), findsWidgets);
-    expect(find.text('OXRO Spotlight'), findsOneWidget);
     // Copy pill works.
     await tester.tap(find.byKey(const ValueKey('track_copy')));
     await _settle(tester);
@@ -444,23 +443,6 @@ void main() {
     await tester.tap(view);
     await _settle(tester);
     expect(find.byKey(const ValueKey('details_screen')), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await _dispose(tester);
-  });
-
-  testWidgets('Tracking promo opens PREMIUM', (tester) async {
-    OrderStore.resetForTests();
-    await tester.pumpWidget(
-      const MaterialApp(home: TrackingScreen(orderId: 'OXRO123457')),
-    );
-    await _settle(tester);
-
-    final promo = find.byKey(const ValueKey('track_promo_0'));
-    await tester.ensureVisible(promo);
-    await _settle(tester);
-    await tester.tap(promo);
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('premium_screen')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });

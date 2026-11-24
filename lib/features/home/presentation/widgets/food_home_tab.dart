@@ -835,12 +835,12 @@ class FoodHomeTabState extends State<FoodHomeTab>
                                       child: AnimatedSearchHint(
                                         key: const ValueKey('food_search_hint'),
                                         hintKey: 'food_search_hint',
-                                         items: [
-                                           for (final name
-                                               in SearchRepo.hintSuggestions)
-                                             '"$name"',
-                                         ],
-                                         fallback: '"Biryani"',
+                                        items: [
+                                          for (final name
+                                              in SearchRepo.hintSuggestions)
+                                            '"$name"',
+                                        ],
+                                        fallback: '"Biryani"',
                                         style: const TextStyle(
                                           fontSize: 13,
                                           color: Colors.black,
@@ -920,7 +920,10 @@ class FoodHomeTabState extends State<FoodHomeTab>
                   );
                 }
                 if (i == 1 + _cuisineStops.length) {
-                  return _SeeAllTile(onTap: _showCuisinesSheet);
+                  return _SeeAllTile(
+                    onTap: _showCuisinesSheet,
+                    itemWidth: itemWidth,
+                  );
                 }
                 final stop = _cuisineStops[i - 1];
                 final index = i - 1;
@@ -1450,14 +1453,6 @@ class _OfferSelectorState extends State<_OfferSelector>
                     return Stack(
                       children: [
                         Positioned.fill(
-                          child: CustomPaint(
-                            painter: _CouponGlowPainter(
-                              glow: glow,
-                              color: OxroColors.couponDark,
-                            ),
-                          ),
-                        ),
-                        Positioned.fill(
                           child: ClipPath(
                             clipper: const _CouponClipper(),
                             child: const DecoratedBox(
@@ -1672,28 +1667,6 @@ class _CouponClipper extends CustomClipper<Path> {
   bool shouldReclip(covariant CustomClipper<Path> oldClipper) => false;
 }
 
-class _CouponGlowPainter extends CustomPainter {
-  const _CouponGlowPainter({required this.glow, required this.color});
-
-  final double glow;
-  final Color color;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    if (size.width <= 0 || size.height <= 0) return;
-    canvas.drawPath(
-      _couponPath(size),
-      Paint()
-        ..color = color.withValues(alpha: 0.35 + 0.30 * glow)
-        ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 9),
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _CouponGlowPainter oldDelegate) =>
-      oldDelegate.glow != glow || oldDelegate.color != color;
-}
-
 class _CouponDashPainter extends CustomPainter {
   const _CouponDashPainter();
 
@@ -1732,9 +1705,10 @@ class _CouponDashPainter extends CustomPainter {
 }
 
 class _SeeAllTile extends StatelessWidget {
-  const _SeeAllTile({required this.onTap});
+  const _SeeAllTile({required this.onTap, required this.itemWidth});
 
   final VoidCallback onTap;
+  final double itemWidth;
 
   @override
   Widget build(BuildContext context) {
@@ -1743,10 +1717,8 @@ class _SeeAllTile extends StatelessWidget {
       onTap: onTap,
       behavior: HitTestBehavior.opaque,
       child: SizedBox(
-        width: 68,
-        height: 122,
+        width: itemWidth,
         child: Column(
-          mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Container(
               width: 52,
