@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -7,7 +9,11 @@ import 'package:oxro_pricing/oxro_pricing.dart';
 import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
+import 'package:oxro/app/widgets/oxro_snack.dart';
 import 'package:oxro/app/widgets/press_scale.dart';
+import 'package:oxro/features/orders/data/delivery_audio_service.dart';
+import 'package:oxro/features/orders/data/delivery_instructions.dart';
+import 'package:oxro/features/orders/data/delivery_instructions_store.dart';
 import 'package:oxro/features/detail/presentation/screens/product_detail_screen.dart';
 import 'package:oxro/features/help/presentation/screens/help_screen.dart';
 import 'package:oxro/features/home/data/home_data.dart';
@@ -57,6 +63,7 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen>
   @override
   void initState() {
     super.initState();
+    unawaited(DeliveryInstructionsStore.instance.load());
     _entry = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 820),
@@ -275,6 +282,25 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen>
                       ),
                       SizedBox(height: context.rs(12)),
                     ],
+                    ListenableBuilder(
+                      listenable: DeliveryInstructionsStore.instance,
+                      builder: (context, _) {
+                        final saved = DeliveryInstructionsStore.instance.get(
+                          widget.orderId,
+                        );
+                        if (!saved.hasAny) return const SizedBox.shrink();
+                        return Column(
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            _in(
+                              0.28,
+                              _deliveryInstructionsSummary(context, saved),
+                            ),
+                            SizedBox(height: context.rs(12)),
+                          ],
+                        );
+                      },
+                    ),
                     _in(0.32, _itemsSection(context, products)),
                     SizedBox(height: context.rs(12)),
                     if (!_adDismissed) ...[
@@ -785,6 +811,221 @@ class _OrderDetailsScreenState extends State<OrderDetailsScreen>
               ),
             ),
           ],
+        ],
+      ),
+    );
+  }
+
+  Widget _diLine(
+    BuildContext context,
+    IconData icon,
+    String title,
+    String body,
+  ) {
+    return Padding(
+      padding: EdgeInsets.only(top: context.rs(10)),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: OxroColors.instructionBlue),
+          SizedBox(width: context.rs(10)),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: _odInk,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  body,
+                  style: const TextStyle(fontSize: 11, color: _odMuted),
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _deliveryInstructionsSummary(
+    BuildContext context,
+    DeliveryInstructions di,
+  ) {
+    return _card(
+      key: const ValueKey('details_delivery_instructions'),
+      context: context,
+      padding: EdgeInsets.all(context.rs(13)),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              const Icon(
+                Icons.location_on_outlined,
+                size: 18,
+                color: OxroColors.instructionBlue,
+              ),
+              const SizedBox(width: 8),
+              const Expanded(
+                child: Text(
+                  'Delivery Instructions',
+                  style: TextStyle(
+                    fontSize: 14,
+                    fontWeight: FontWeight.w900,
+                    color: _odInk,
+                  ),
+                ),
+              ),
+              TextButton(
+                key: const ValueKey('details_edit_instructions'),
+                onPressed: () => pushScreen(
+                  context,
+                  TrackingScreen(orderId: widget.orderId),
+                ),
+                child: const Text('Edit'),
+              ),
+            ],
+          ),
+          if (di.recordAudio)
+            Padding(
+              padding: EdgeInsets.only(top: context.rs(10)),
+              child: Container(
+                padding: EdgeInsets.all(context.rs(10)),
+                decoration: BoxDecoration(
+                  color: OxroColors.instructionBluePale,
+                  borderRadius: BorderRadius.circular(12),
+                  border: Border.all(
+                    color: OxroColors.instructionBlue.withValues(alpha: 0.3),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.mic_rounded,
+                      size: 18,
+                      color: OxroColors.instructionBlue,
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          const Text(
+                            'Voice Instruction',
+                            style: TextStyle(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w800,
+                              color: _odInk,
+                            ),
+                          ),
+                          Text(
+                            di.durationLabel,
+                            style: const TextStyle(
+                              fontSize: 11,
+                              color: _odMuted,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                    if (di.audioUrl != null && di.audioUrl!.isNotEmpty)
+                      ValueListenableBuilder<bool>(
+                        valueListenable: DeliveryAudioService.instance.playing,
+                        builder: (context, playing, _) {
+                          return InkWell(
+                            key: const ValueKey('details_play_audio'),
+                            onTap: () async {
+                              try {
+                                if (playing) {
+                                  await DeliveryAudioService.instance
+                                      .pausePlayback();
+                                } else {
+                                  await DeliveryAudioService.instance.playUrl(
+                                    di.audioUrl!,
+                                  );
+                                }
+                              } catch (e) {
+                                if (context.mounted) {
+                                  showOxroSnack(context, '$e');
+                                }
+                              }
+                            },
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(
+                                horizontal: 10,
+                                vertical: 6,
+                              ),
+                              decoration: BoxDecoration(
+                                color: OxroColors.instructionBlue,
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  Icon(
+                                    playing ? Icons.pause : Icons.play_arrow,
+                                    size: 14,
+                                    color: Colors.white,
+                                  ),
+                                  const SizedBox(width: 5),
+                                  Text(
+                                    playing ? 'Pause' : 'Play Audio',
+                                    style: const TextStyle(
+                                      fontSize: 11,
+                                      fontWeight: FontWeight.w800,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          );
+                        },
+                      )
+                    else
+                      const Text(
+                        'Audio unavailable',
+                        style: TextStyle(fontSize: 11, color: _odMuted),
+                      ),
+                  ],
+                ),
+              ),
+            ),
+          if (di.leaveAtDoor)
+            _diLine(
+              context,
+              Icons.door_front_door_outlined,
+              'Leave at Door',
+              'Leave the order near the customer\'s door.',
+            ),
+          if (di.leaveWithGuard)
+            _diLine(
+              context,
+              Icons.shield_outlined,
+              'Leave with Guard',
+              'Give the order to the security/guard.',
+            ),
+          if (di.dontRingBell)
+            _diLine(
+              context,
+              Icons.notifications_off_outlined,
+              "Don't Ring Bell",
+              'Please don\'t ring the bell.',
+            ),
+          if (di.hasCustom)
+            _diLine(
+              context,
+              Icons.edit_outlined,
+              'Custom Instruction',
+              '“${di.customInstruction!.trim()}”',
+            ),
         ],
       ),
     );

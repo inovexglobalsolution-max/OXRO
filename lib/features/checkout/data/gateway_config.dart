@@ -58,7 +58,7 @@ class GatewayConfigStore {
   Future<GatewayConfig> _fetch() async {
     if (!CustomerIdentity.networkEnabled) {
       _cached = const GatewayConfig(
-        merchantVpa: 'oxro@okaxis',
+        merchantVpa: '6383737008@hdfc',
         merchantName: 'OXRO',
       );
       return _cached!;
@@ -69,17 +69,24 @@ class GatewayConfigStore {
         timeout: const Duration(seconds: 5),
       );
       if (res.statusCode != 200) {
-        _cached = const GatewayConfig(merchantVpa: '', merchantName: 'OXRO');
+        _cached = const GatewayConfig(
+          merchantVpa: '6383737008@hdfc',
+          merchantName: 'OXRO',
+        );
         return _cached!;
       }
       final body = jsonDecode(res.body) as Map<String, dynamic>;
+      final served = (body['merchantVpa'] as String?)?.trim() ?? '';
       _cached = GatewayConfig(
-        merchantVpa: (body['merchantVpa'] as String?)?.trim() ?? '',
+        merchantVpa: served.isEmpty ? '6383737008@hdfc' : served,
         merchantName: (body['merchantName'] as String?) ?? 'OXRO',
       );
       return _cached!;
     } catch (_) {
-      _cached = const GatewayConfig(merchantVpa: '', merchantName: 'OXRO');
+      _cached = const GatewayConfig(
+        merchantVpa: '6383737008@hdfc',
+        merchantName: 'OXRO',
+      );
       return _cached!;
     }
   }

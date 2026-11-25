@@ -55,12 +55,13 @@ void main() {
       expect(find.byKey(const ValueKey('track_map_card')), findsOneWidget);
       expect(find.byKey(const ValueKey('track_partner_card')), findsOneWidget);
       expect(find.text('Rahul Kumar'), findsOneWidget);
-       expect(find.text('Phone not available'), findsNothing);
-       expect(find.byKey(const ValueKey('track_address')), findsOneWidget);
+      expect(find.text('Phone not available'), findsNothing);
+      expect(find.byKey(const ValueKey('track_address')), findsOneWidget);
       expect(find.byKey(const ValueKey('track_restaurant')), findsOneWidget);
       expect(find.byKey(const ValueKey('track_partner_call')), findsOneWidget);
       expect(find.byKey(const ValueKey('track_partner_chat')), findsOneWidget);
       expect(find.byKey(const ValueKey('track_help_support')), findsOneWidget);
+      expect(find.text('© OpenStreetMap contributors'), findsNothing);
 
       expect(tester.takeException(), isNull);
     },

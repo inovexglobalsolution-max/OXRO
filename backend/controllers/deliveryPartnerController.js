@@ -3,7 +3,9 @@
 const dpStore = require('../services/deliveryPartnerStore');
 const orderStore = require('../services/orderStore');
 const messages = require('../services/orderMessages');
-const { safeId } = require('../utils/ids');
+const deliveryAudioStore = require('../services/deliveryAudioStore');
+const { safeId, nowIso } = require('../utils/ids');
+const { customerIdFrom } = require('../utils/request');
 
 const EARTH_RADIUS_KM = 6371;
 const AVG_SPEED_KMH = 22; // realistic city scooter average
@@ -31,6 +33,53 @@ function snapshotCoords(order) {
     return { latitude: order.latitude, longitude: order.longitude };
   }
   return null;
+}
+
+function asBool(value) {
+  return value === true || value === 'true';
+}
+
+function summaryFrom(details) {
+  const parts = [];
+  if (details.record_audio) parts.push('Voice instruction');
+  if (details.leave_at_door) parts.push('Leave at Door');
+  if (details.leave_with_guard) parts.push('Leave with Guard');
+  if (details.dont_ring_bell) parts.push("Don't Ring Bell");
+  if (details.custom_instruction) parts.push(details.custom_instruction);
+  return parts.join(', ');
+}
+
+function sanitizeInstructions(raw) {
+  if (!raw || typeof raw !== 'object') {
+    return { error: 'delivery instructions must be an object' };
+  }
+  const leaveAtDoor = asBool(raw.leave_at_door);
+  const leaveWithGuard = asBool(raw.leave_with_guard);
+  if (leaveAtDoor && leaveWithGuard) {
+    return {
+      error: 'Leave at Door and Leave with Guard cannot both be selected',
+    };
+  }
+  const custom =
+    typeof raw.custom_instruction === 'string'
+      ? raw.custom_instruction.trim().slice(0, 300)
+      : '';
+  const duration = Number(raw.audio_duration_ms);
+  return {
+    value: {
+      record_audio: asBool(raw.record_audio),
+      audio_url: null,
+      audio_duration_ms:
+        Number.isFinite(duration) && duration >= 0
+          ? Math.min(Math.round(duration), 600000)
+          : null,
+      leave_at_door: leaveAtDoor,
+      leave_with_guard: leaveWithGuard,
+      dont_ring_bell: asBool(raw.dont_ring_bell),
+      custom_instruction: custom || null,
+      updated_at: nowIso(),
+    },
+  };
 }
 
 function etaMinutes(status, restaurantEtaMinutes, distanceKm) {
@@ -97,6 +146,13 @@ const deliveryPartnerController = {
         : null;
     const restaurantEta = 30; // until restaurants expose live ETA
     const eta = etaMinutes(order.status, restaurantEta, distanceKm);
+    const stored = order.deliveryInstructions;
+    let details = null;
+    if (stored && typeof stored === 'object') {
+      details = { ...stored };
+      details.audio_url = await deliveryAudioStore.signedUrl(stored.audio_path);
+      delete details.audio_path;
+    }
     res.json({
       orderId: order.id,
       status: order.status,
@@ -120,6 +176,7 @@ const deliveryPartnerController = {
       pickedUpAt: assignment ? assignment.pickedUpAt : null,
       deliveredAt: assignment ? assignment.deliveredAt : null,
       deliveryInstructions: order.instructions || null,
+      deliveryInstructionDetails: details,
       customerCoordinates: customerCoords,
       restaurant: {
         id: order.restaurantId || null,
@@ -164,11 +221,65 @@ const deliveryPartnerController = {
         .status(409)
         .json({ error: 'Instructions can no longer be changed for this order' });
     }
-    const text = String((req.body && req.body.instructions) || '').trim();
-    const patch = text || null;
-    const updated = await orderStore.update(orderId, { instructions: patch });
-    if (!updated) return res.status(500).json({ error: 'Could not update instructions' });
-    res.json({ instructions: updated.instructions ?? patch });
+    const body = req.body || {};
+    const supplied =
+      typeof body.customerId === 'string' && body.customerId.trim().length > 0;
+    const claimed = customerIdFrom(req);
+    if (supplied && order.customerId && order.customerId !== claimed) {
+      return res.status(403).json({ error: 'Not your order' });
+    }
+
+    // Legacy text-only callers keep working unchanged.
+    if (!body.deliveryInstructions || typeof body.deliveryInstructions !== 'object') {
+      const text = String(body.instructions || '').trim();
+      const updated = await orderStore.update(orderId, {
+        instructions: text || null,
+      });
+      if (updated && updated.error) {
+        return res.status(updated.code || 500).json({ error: updated.error });
+      }
+      return res.json({ instructions: text || null });
+    }
+
+    const parsed = sanitizeInstructions(body.deliveryInstructions);
+    if (parsed.error) return res.status(400).json({ error: parsed.error });
+    const details = parsed.value;
+    const previous = order.deliveryInstructions;
+
+    if (details.record_audio && body.audio) {
+      const uploaded = await deliveryAudioStore.upload(orderId, body.audio);
+      if (uploaded.error) {
+        return res.status(uploaded.code || 502).json({ error: uploaded.error });
+      }
+      details.audio_path = uploaded.path;
+      const duration = Number(body.audio.durationMs);
+      if (Number.isFinite(duration) && duration >= 0) {
+        details.audio_duration_ms = Math.min(Math.round(duration), 600000);
+      }
+    } else if (details.record_audio && previous && previous.audio_path) {
+      details.audio_path = previous.audio_path;
+    } else {
+      if (previous && previous.audio_path) {
+        await deliveryAudioStore.remove(previous.audio_path);
+      }
+      details.audio_path = null;
+      details.audio_duration_ms = null;
+    }
+    details.updated_at = nowIso();
+
+    const summary = summaryFrom(details);
+    const updated = await orderStore.update(orderId, {
+      deliveryInstructions: details,
+      instructions: summary,
+    });
+    if (updated && updated.error) {
+      if (details.audio_path) await deliveryAudioStore.remove(details.audio_path);
+      return res.status(updated.code || 500).json({ error: updated.error });
+    }
+    res.json({
+      instructions: summary,
+      deliveryInstructions: { ...details, audio_url: null },
+    });
   },
 };
 

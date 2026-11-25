@@ -1,11 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
-// Native Flutter conversion of the supplied five-tab HTML dock.
 const _navy = Color(0xFF0A2472);
-const _inactive = Color(0xFF78716C);
-const _charcoal = Color(0xFF27272A);
 const _orange = Color(0xFFFF5A1F);
+const _ink = Color(0xFF27272A);
 const _labels = ['Food', 'Dining', 'Orders', 'Offers', 'OXRO AI'];
 const _navKeys = [
   'nav_food',
@@ -15,78 +13,46 @@ const _navKeys = [
   'nav_ai',
 ];
 const _defaultAiIcon = 'assets/icons/oxro_ai.png';
-const _tabSvgs = <List<String>>[
-  [
-    r'''<svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-<path d="M4 12h16a8 8 0 0 1-16 0Z"></path>
-<path d="M7 19h10"></path>
-<path d="M9 5.5c0 1 .8 1.5.8 2.5"></path>
-<path d="M12 4.5c0 1 .8 1.5.8 2.5"></path>
-<path d="M15 5.5c0 1 .8 1.5.8 2.5"></path>
-</svg>''',
-    r'''<svg fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-<path d="M3.25 11.5a.75.75 0 0 1 .75-.75h16a.75.75 0 0 1 .75.75 8.75 8.75 0 0 1-17.5 0Z"></path>
-<rect height="1.8" rx="0.9" width="11" x="6.5" y="19"></rect>
-<path d="M9 5.5c0 .9.75 1.4.75 2.3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7"></path>
-<path d="M12 4.5c0 .9.75 1.4.75 2.3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7"></path>
-<path d="M15 5.5c0 .9.75 1.4.75 2.3" fill="none" stroke="currentColor" stroke-linecap="round" stroke-width="1.7"></path>
-</svg>''',
-  ],
-  [
-    r'''<svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-<path d="M6.5 3.5v6.2a2.5 2.5 0 0 0 5 0V3.5"></path>
-<path d="M9 3.5v17"></path>
-<path d="M16.5 3.5c1.7 0 2.8 1.4 2.8 3.6 0 1.8-.9 3.1-2.3 3.4V20.5"></path>
-<path d="M17 3.5v17"></path>
-</svg>''',
-    r'''<svg fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-<path d="M6 3.5a.85.85 0 0 1 .85.85v4.4h1.3v-4.4a.85.85 0 0 1 1.7 0v4.4h1.3v-4.4a.85.85 0 0 1 1.7 0v5.1a3.45 3.45 0 0 1-2.6 3.34V20.5a.9.9 0 0 1-1.8 0v-7.71A3.45 3.45 0 0 1 6 9.45v-5.1A.85.85 0 0 1 6 3.5Z"></path>
-<path d="M16.6 3.2c2.1 0 3.4 1.7 3.4 4.1 0 2-.95 3.45-2.35 3.9V20.5a.9.9 0 0 1-1.8 0V4.1a.9.9 0 0 1 .75-.9Z"></path>
-</svg>''',
-  ],
-  [
-    r'''<svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-<path d="M5 8h14l1 11.5a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 4 19.5L5 8Z"></path>
-<path d="M8.5 8V6a3.5 3.5 0 0 1 7 0v2"></path>
-<path d="M9.5 14.2l1.8 1.8 3.4-3.6"></path>
-</svg>''',
-    r'''<svg fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-<path d="M12 2a4 4 0 0 0-4 4v1.5H5a1 1 0 0 0-1 .91l-1 11.5A2.5 2.5 0 0 0 5.5 22.5h13a2.5 2.5 0 0 0 2.5-2.59l-1-11.5a1 1 0 0 0-1-.91h-3V6a4 4 0 0 0-4-4Zm2.2 5.5H9.8V6a2.2 2.2 0 1 1 4.4 0v1.5Zm1.15 4.85a.9.9 0 0 1 0 1.27l-3.7 3.7a.9.9 0 0 1-1.27 0l-1.75-1.75a.9.9 0 1 1 1.27-1.27l1.12 1.11 3.06-3.06a.9.9 0 0 1 1.27 0Z"></path>
-</svg>''',
-  ],
-  [
-    r'''<svg fill="none" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="1.8" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-<path d="M20.59 13.41l-7.17 7.17a2 2 0 0 1-2.83 0L3 13V4a1 1 0 0 1 1-1h9l7.59 7.59a2 2 0 0 1 0 2.82Z"></path>
-<circle cx="8" cy="8" fill="currentColor" r="1.35" stroke="none"></circle>
-</svg>''',
-    r'''<svg fill="currentColor" viewBox="0 0 24 24" xmlns="http://www.w3.org/2000/svg">
-<path d="M12.59 2.59A2 2 0 0 1 14 3.17l7.42 7.42a2.5 2.5 0 0 1 0 3.54l-6.29 6.29a2.5 2.5 0 0 1-3.54 0L4.17 13A2 2 0 0 1 3.59 11.59V4.5a2 2 0 0 1 2-2h7Zm-4.59 4a1.5 1.5 0 1 0 0 3 1.5 1.5 0 0 0 0-3Z"></path>
-</svg>''',
-  ],
+const _iconAssets = 'assets/icons/';
+const _accents = [
+  Color(0xFFFF7A45),
+  Color(0xFF60A5FA),
+  Color(0xFF34D399),
+  Color(0xFFC084FC),
+  Color(0xFF38BDF8),
 ];
-const _cartSvg =
-    r'''<svg fill="none" height="15" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2" viewBox="0 0 24 24" width="15" xmlns="http://www.w3.org/2000/svg">
-<circle cx="9" cy="20" fill="currentColor" r="1.4" stroke="none"></circle>
-<circle cx="17.5" cy="20" fill="currentColor" r="1.4" stroke="none"></circle>
-<path d="M2.5 3.5h2.6l2.1 10.5a1.5 1.5 0 0 0 1.47 1.2h8.6a1.5 1.5 0 0 0 1.46-1.15l1.27-5.55H6.2"></path>
-</svg>''';
-const _chevronSvg =
-    r'''<svg fill="none" height="12" stroke="currentColor" stroke-linecap="round" stroke-linejoin="round" stroke-width="2.8" viewBox="0 0 24 24" width="12" xmlns="http://www.w3.org/2000/svg">
-<path d="M9 18l6-6-6-6"></path>
-</svg>''';
-const _dismissSvg =
-    r'''<svg fill="none" height="10" stroke="currentColor" stroke-linecap="round" stroke-width="2.6" viewBox="0 0 24 24" width="10" xmlns="http://www.w3.org/2000/svg">
-<path d="M18 6L6 18M6 6l12 12"></path>
-</svg>''';
+const _pills = [
+  Color(0x38FF5A1F),
+  Color(0x3360A5FA),
+  Color(0x3334D399),
+  Color(0x33C084FC),
+  Color(0x3338BDF8),
+];
+const _washes = [
+  Color(0x24FF5A1F),
+  Color(0x2460A5FA),
+  Color(0x2434D399),
+  Color(0x24C084FC),
+  Color(0x2438BDF8),
+];
 
-Widget _svg(String source, Color color, double size) {
-  final argb = color.toARGB32().toRadixString(16).padLeft(8, '0');
-  final hex = argb.substring(2);
-  return SvgPicture.string(
-    source.replaceAll('currentColor', '#$hex'),
-    width: size,
-    height: size,
-  );
+Widget _svg(String name, [double size = 22]) => SvgPicture.asset(
+  '$_iconAssets$name.svg',
+  width: size,
+  height: size,
+  fit: BoxFit.contain,
+);
+
+// Piecewise keyframes in normalized time. Each pair is [time, value].
+double _key(double t, List<List<double>> keys) {
+  for (var i = 1; i < keys.length; i++) {
+    if (t <= keys[i][0]) {
+      final a = keys[i - 1], b = keys[i];
+      return a[1] +
+          (b[1] - a[1]) * ((t - a[0]) / (b[0] - a[0])).clamp(0.0, 1.0);
+    }
+  }
+  return keys.last[1];
 }
 
 /// Use in Scaffold.bottomNavigationBar. The host controls tab and cart state.
@@ -159,37 +125,63 @@ class OxroBottomBar extends StatelessWidget {
                   ),
                   child: ClipRRect(
                     borderRadius: BorderRadius.circular(24),
-                    child: Padding(
-                      padding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
-                      child: Row(
-                        children: [
-                          for (var i = 0; i < 5; i++) ...[
-                            if (i > 0) const SizedBox(width: 2),
-                            Expanded(
-                              child: i == 0
-                                  ? KeyedSubtree(
-                                      key: const ValueKey('nav_home'),
-                                      child: _DockTab(
-                                        key: ValueKey(_navKeys[i]),
-                                        index: i,
-                                        selected: i == selectedIndex,
-                                        showOfferDot: showOfferDot,
-                                        aiIcon: aiIcon,
-                                        onTap: () => onTabChanged(i),
-                                      ),
-                                    )
-                                  : _DockTab(
-                                      key: ValueKey(_navKeys[i]),
-                                      index: i,
-                                      selected: i == selectedIndex,
-                                      showOfferDot: showOfferDot,
-                                      aiIcon: aiIcon,
-                                      onTap: () => onTabChanged(i),
-                                    ),
+                    child: Stack(
+                      children: [
+                        const Positioned.fill(
+                          child: DecoratedBox(
+                            decoration: BoxDecoration(
+                              gradient: LinearGradient(
+                                begin: Alignment.topLeft,
+                                end: Alignment.bottomRight,
+                                colors: [
+                                  Color(0xFF071952),
+                                  _navy,
+                                  Color(0xFF0F2E8A),
+                                ],
+                                stops: [0, .52, 1],
+                                transform: _CssGradientTransform(),
+                              ),
                             ),
-                          ],
-                        ],
-                      ),
+                          ),
+                        ),
+                        Padding(
+                          padding: const EdgeInsets.fromLTRB(9, 1, 9, 9),
+                          child: Row(
+                            children: [
+                              for (var i = 0; i < 5; i++) ...[
+                                if (i > 0) const SizedBox(width: 2),
+                                Expanded(
+                                  child: i == 0
+                                      ? KeyedSubtree(
+                                          key: const ValueKey('nav_home'),
+                                          child: _DockTab(
+                                            key: ValueKey(_navKeys[i]),
+                                            index: i,
+                                            selected: i == selectedIndex,
+                                            showOfferDot: showOfferDot,
+                                            aiIcon: aiIcon,
+                                            onTap: () => onTabChanged(i),
+                                          ),
+                                        )
+                                      : _DockTab(
+                                          key: ValueKey(_navKeys[i]),
+                                          index: i,
+                                          selected: i == selectedIndex,
+                                          showOfferDot: showOfferDot,
+                                          aiIcon: aiIcon,
+                                          onTap: () => onTabChanged(i),
+                                        ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ),
+                        const Positioned.fill(
+                          child: IgnorePointer(
+                            child: CustomPaint(painter: _RimPainter()),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
                 ),
@@ -200,6 +192,68 @@ class OxroBottomBar extends StatelessWidget {
       ),
     );
   }
+}
+
+// Gradient is computed using CSS's projected-corner geometry instead of a
+// box-relative diagonal, so the angle remains constant on different widths.
+class _CssGradientTransform extends GradientTransform {
+  const _CssGradientTransform();
+
+  @override
+  Matrix4 transform(Rect bounds, {TextDirection? textDirection}) {
+    const dx = .70710678, dy = .70710678;
+    final w = bounds.width, h = bounds.height;
+    if (w <= 0 || h <= 0) return Matrix4.identity();
+    final span = dx * w + dy * h;
+    final oldLength = Offset(w, h).distance;
+    final c = (w * dx + h * dy) / oldLength;
+    final s = (w * dy - h * dx) / oldLength;
+    final k = span / oldLength;
+    final a = c * k, b = s * k;
+    final x = bounds.center.dx, y = bounds.center.dy;
+    return Matrix4.identity()
+      ..setEntry(0, 0, a)
+      ..setEntry(0, 1, -b)
+      ..setEntry(1, 0, b)
+      ..setEntry(1, 1, a)
+      ..setEntry(0, 3, x - a * x + b * y)
+      ..setEntry(1, 3, y - b * x - a * y);
+  }
+}
+
+class _RimPainter extends CustomPainter {
+  const _RimPainter();
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = Offset.zero & size;
+    final rim = RRect.fromRectAndRadius(
+      rect.deflate(.5),
+      const Radius.circular(23.5),
+    );
+    canvas.drawRRect(
+      rim,
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..color = const Color(0x24FFFFFF),
+    );
+    canvas.drawRRect(
+      RRect.fromRectAndRadius(rect.deflate(1), const Radius.circular(23)),
+      Paint()
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = 1
+        ..shader = const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [Color(0x2EFFFFFF), Color(0x00FFFFFF)],
+          stops: [0, .18],
+        ).createShader(rect),
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant _RimPainter oldDelegate) => false;
 }
 
 class _DockTab extends StatefulWidget {
@@ -222,21 +276,397 @@ class _DockTab extends StatefulWidget {
   State<_DockTab> createState() => _DockTabState();
 }
 
-class _DockTabState extends State<_DockTab> {
+class _DockTabState extends State<_DockTab> with TickerProviderStateMixin {
   bool _pressed = false;
+  bool _reduce = false;
+  late final AnimationController _loop, _burst, _dot, _check;
+  static const _periods = [1500, 1400, 1800, 1500, 1800];
+
+  @override
+  void initState() {
+    super.initState();
+    _loop = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: _periods[widget.index]),
+    );
+    _burst = AnimationController(
+      vsync: this,
+      duration: Duration(milliseconds: widget.index == 3 ? 600 : 550),
+      value: 1,
+    );
+    _dot = AnimationController(
+      vsync: this,
+      duration: const Duration(seconds: 2),
+    );
+    _check = AnimationController(
+      vsync: this,
+      duration: const Duration(milliseconds: 900),
+      value: widget.selected ? 0 : 1,
+    );
+    _sync();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduce = MediaQuery.disableAnimationsOf(context);
+    if (_reduce != reduce) {
+      _reduce = reduce;
+      _sync();
+    }
+  }
+
+  void _sync() {
+    if (widget.selected && !_reduce) {
+      if (!_loop.isAnimating) _loop.repeat();
+      if (widget.index == 2 && _check.value < 1) _check.forward();
+    } else {
+      _loop.stop();
+      _loop.value = 0;
+      _burst.value = 1;
+      _check.value = 1;
+    }
+    if (widget.index == 3 && widget.showOfferDot && !_reduce) {
+      if (!_dot.isAnimating) _dot.repeat();
+    } else {
+      _dot.stop();
+      _dot.value = 0;
+    }
+  }
+
+  @override
+  void didUpdateWidget(covariant _DockTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selected && !oldWidget.selected && !_reduce) {
+      _loop.value = 0;
+      _burst.forward(from: 0);
+      if (widget.index == 2) _check.forward(from: 0);
+    }
+    _sync();
+  }
+
+  @override
+  void dispose() {
+    _loop.dispose();
+    _burst.dispose();
+    _dot.dispose();
+    _check.dispose();
+    super.dispose();
+  }
+
+  void _tap() {
+    if (widget.selected && !_reduce) {
+      _burst.forward(from: 0);
+      if (widget.index == 2) _check.forward(from: 0);
+    }
+    widget.onTap();
+  }
+
+  Widget _layer(String name) => _svg(name);
+
+  Widget _icon() {
+    final on = widget.selected, active = on && !_reduce;
+    final state = on ? 'on' : 'off';
+    final loop = active ? Curves.easeInOut.transform(_loop.value) : 0.0;
+    final bursting = active && _burst.isAnimating;
+    final burst = bursting ? _burst.value : 0.0;
+    final phase = bursting ? burst : loop;
+    const size = 22.0;
+    switch (widget.index) {
+      case 0:
+        final sx = bursting
+            ? _key(burst, [
+                [0, 1],
+                [.35, 1.12],
+                [.65, .96],
+                [1, 1],
+              ])
+            : 1.0;
+        final sy = bursting
+            ? _key(burst, [
+                [0, 1],
+                [.35, .92],
+                [.65, 1.06],
+                [1, 1],
+              ])
+            : 1.0;
+        final y = bursting
+            ? _key(burst, [
+                [0, 0],
+                [.35, 1.5],
+                [.65, -2],
+                [1, 0],
+              ])
+            : 0.0;
+        return SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            clipBehavior: Clip.none,
+            fit: StackFit.expand,
+            children: [
+              Transform.translate(
+                offset: Offset(0, y),
+                child: Transform(
+                  transform: Matrix4.diagonal3Values(sx, sy, 1),
+                  alignment: const Alignment(0, .25),
+                  child: _layer('food_${state}_bowl'),
+                ),
+              ),
+              for (var i = 1; i <= 3; i++) _steam(i, state, active),
+            ],
+          ),
+        );
+      case 1:
+        final angle = active
+            ? _key(phase, [
+                    [0, 0],
+                    [.3, 12],
+                    [.6, -5],
+                    [1, 0],
+                  ]) *
+                  .01745329252
+            : 0.0;
+        final x = active
+            ? _key(phase, [
+                [0, 0],
+                [.3, 1.2],
+                [.6, 0],
+                [1, 0],
+              ])
+            : 0.0;
+        final y = active
+            ? _key(phase, [
+                [0, 0],
+                [.3, -1],
+                [.6, 0],
+                [1, 0],
+              ])
+            : 0.0;
+        return SizedBox(
+          width: size,
+          height: size,
+          child: Stack(
+            clipBehavior: Clip.none,
+            fit: StackFit.expand,
+            children: [
+              Transform.translate(
+                offset: Offset(x, y),
+                child: Transform.rotate(
+                  angle: angle,
+                  alignment: const Alignment(-.25, .5),
+                  child: _layer('dining_${state}_fork'),
+                ),
+              ),
+              Transform.translate(
+                offset: Offset(-x, y),
+                child: Transform.rotate(
+                  angle: -angle,
+                  alignment: const Alignment(.4167, .5),
+                  child: _layer('dining_${state}_knife'),
+                ),
+              ),
+            ],
+          ),
+        );
+      case 2:
+        final y = active
+            ? _key(phase, [
+                [0, 0],
+                [.35, -3],
+                [.7, 1],
+                [1, 0],
+              ])
+            : 0.0;
+        final scale = active
+            ? _key(phase, [
+                [0, 1],
+                [.35, 1.06],
+                [.7, .97],
+                [1, 1],
+              ])
+            : 1.0;
+        return Transform.translate(
+          offset: Offset(0, y),
+          child: Transform.scale(
+            scale: scale,
+            alignment: const Alignment(0, .1667),
+            child: SizedBox(
+              width: size,
+              height: size,
+              child: Stack(
+                fit: StackFit.expand,
+                children: [
+                  _layer('orders_${state}_bag'),
+                  CustomPaint(
+                    painter: _CheckPainter(
+                      on,
+                      active ? Curves.easeOut.transform(_check.value) : 1,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+      case 3:
+        final angle = active
+            ? _key(phase, [
+                    [0, 0],
+                    [.25, -10],
+                    [.55, 8],
+                    [.8, -4],
+                    [1, 0],
+                  ]) *
+                  .01745329252
+            : 0.0;
+        return Transform.rotate(
+          angle: angle,
+          alignment: const Alignment(-.4167, -.4167),
+          child: _layer('offers_${state}_tag'),
+        );
+      default:
+        final scale = !on
+            ? 1.0
+            : !active
+            ? 1.08
+            : bursting
+            ? _key(burst, [
+                [0, .88],
+                [.5, 1.18],
+                [1, 1.06],
+              ])
+            : _key(loop, [
+                [0, 1.06],
+                [.5, 1.12],
+                [1, 1.06],
+              ]);
+        final angle = bursting
+            ? _key(burst, [
+                    [0, -8],
+                    [.5, 6],
+                    [1, 0],
+                  ]) *
+                  .01745329252
+            : 0.0;
+        final y = active && !bursting
+            ? _key(loop, [
+                [0, 0],
+                [.5, -2.5],
+                [1, 0],
+              ])
+            : 0.0;
+        return Transform.translate(
+          offset: Offset(0, y),
+          child: Transform.rotate(
+            angle: angle,
+            child: Transform.scale(
+              scale: scale,
+              child: Container(
+                width: 26,
+                height: 26,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  boxShadow: on
+                      ? const [
+                          BoxShadow(
+                            color: Color(0x8C38BDF8),
+                            blurRadius: 8,
+                            offset: Offset(0, 2),
+                          ),
+                        ]
+                      : const [],
+                ),
+                child: Image(
+                  image: widget.aiIcon ?? const AssetImage(_defaultAiIcon),
+                  width: 26,
+                  height: 26,
+                  fit: BoxFit.contain,
+                  errorBuilder: (_, _, _) => const Icon(
+                    Icons.smart_toy_outlined,
+                    size: 26,
+                    color: Colors.white,
+                  ),
+                ),
+              ),
+            ),
+          ),
+        );
+    }
+  }
+
+  Widget _steam(int i, String state, bool active) {
+    if (!active) return _layer('food_${state}_steam$i');
+    final raw = (_loop.value - (i - 1) * .35 / 1.5) % 1.0;
+    final t = Curves.easeInOut.transform(raw);
+    final y = _key(t, [
+      [0, 2],
+      [.45, -2.5],
+      [1, -6],
+    ]);
+    final sy = _key(t, [
+      [0, .85],
+      [.45, 1.1],
+      [1, .95],
+    ]);
+    final opacity = _key(t, [
+      [0, .2],
+      [.45, 1],
+      [1, 0],
+    ]);
+    return Opacity(
+      opacity: opacity.clamp(0.0, 1.0),
+      child: Transform.translate(
+        offset: Offset(0, y),
+        child: Transform(
+          transform: Matrix4.diagonal3Values(1, sy, 1),
+          alignment: const Alignment(0, -.4),
+          child: _layer('food_${state}_steam$i'),
+        ),
+      ),
+    );
+  }
+
+  Widget _offerDot() {
+    final t = _reduce ? 0.0 : Curves.easeInOut.transform(_dot.value);
+    final k = _key(t, [
+      [0, 0],
+      [.5, 1],
+      [1, 0],
+    ]);
+    return Transform.scale(
+      scale: 1 + .22 * k,
+      child: Container(
+        key: const ValueKey('nav_offers_badge'),
+        width: 7,
+        height: 7,
+        decoration: BoxDecoration(
+          color: const Color(0xFF34D399),
+          shape: BoxShape.circle,
+          border: Border.all(color: _navy, width: 1.5),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF34D399).withValues(alpha: .6 * (1 - k)),
+              spreadRadius: 4 * k,
+            ),
+          ],
+        ),
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
-    final selected = widget.selected;
-    final color = selected ? _navy : _inactive;
-    final index = widget.index;
+    final selected = widget.selected, i = widget.index, accent = _accents[i];
+    final borderAlpha = [.42, .4, .4, .4, .42][i];
+    final shadowAlpha = [.5, .45, .45, .45, .48][i];
     return Semantics(
       button: true,
       selected: selected,
-      label: _labels[index],
+      label: _labels[i],
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
-        onTap: widget.onTap,
+        onTap: _tap,
         onTapDown: (_) => setState(() => _pressed = true),
         onTapUp: (_) => setState(() => _pressed = false),
         onTapCancel: () => setState(() => _pressed = false),
@@ -247,10 +677,10 @@ class _DockTabState extends State<_DockTab> {
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
               colors: [
-                selected ? _navy.withValues(alpha: .06) : Colors.transparent,
-                _navy.withValues(alpha: 0),
+                selected ? _washes[i] : Colors.transparent,
+                Colors.transparent,
               ],
-              stops: const [0, .72],
+              stops: const [0, .78],
             ),
           ),
           child: Stack(
@@ -264,18 +694,18 @@ class _DockTabState extends State<_DockTab> {
                   duration: const Duration(milliseconds: 250),
                   curve: Curves.easeOutBack,
                   child: Container(
-                    width: 24,
+                    width: 26,
                     height: 3,
-                    decoration: const BoxDecoration(
-                      color: _navy,
-                      borderRadius: BorderRadius.vertical(
+                    decoration: BoxDecoration(
+                      color: accent,
+                      borderRadius: const BorderRadius.vertical(
                         bottom: Radius.circular(4),
                       ),
                       boxShadow: [
                         BoxShadow(
-                          color: Color(0x4D0A2472),
-                          blurRadius: 8,
-                          offset: Offset(0, 2),
+                          color: accent.withValues(alpha: shadowAlpha),
+                          blurRadius: 10,
+                          offset: const Offset(0, 2),
                         ),
                       ],
                     ),
@@ -283,17 +713,16 @@ class _DockTabState extends State<_DockTab> {
                 ),
               ),
               Padding(
-                padding: const EdgeInsets.fromLTRB(2, 10, 2, 2),
+                padding: const EdgeInsets.fromLTRB(2, 10, 2, 3),
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     AnimatedScale(
-                      scale: _pressed ? .9 : 1,
-                      curve: Curves.easeOutBack,
+                      scale: _pressed ? .90 : 1,
                       duration: const Duration(milliseconds: 220),
+                      curve: Curves.easeOutBack,
                       child: AnimatedContainer(
-                        duration: const Duration(milliseconds: 220),
-                        curve: Curves.easeOutCubic,
+                        duration: const Duration(milliseconds: 240),
                         width: 44,
                         height: 30,
                         transform: Matrix4.translationValues(
@@ -302,71 +731,48 @@ class _DockTabState extends State<_DockTab> {
                           0,
                         ),
                         decoration: BoxDecoration(
-                          color: selected
-                              ? const Color(0xFFEDF1FB)
-                              : Colors.transparent,
+                          color: selected ? _pills[i] : Colors.transparent,
                           borderRadius: BorderRadius.circular(12),
                           border: Border.all(
                             color: selected
-                                ? _navy.withValues(alpha: .14)
+                                ? accent.withValues(alpha: borderAlpha)
                                 : Colors.transparent,
                           ),
-                        ),
-                        child: Stack(
-                          alignment: Alignment.center,
-                          children: [
-                            AnimatedScale(
-                              duration: const Duration(milliseconds: 220),
-                              curve: Curves.easeOutBack,
-                              scale: selected ? 1.06 : 1,
-                              child: index == 4
-                                  ? Image(
-                                      image:
-                                          widget.aiIcon ??
-                                          const AssetImage(_defaultAiIcon),
-                                      width: 26,
-                                      height: 26,
-                                      fit: BoxFit.contain,
-                                      errorBuilder: (_, _, _) => const Icon(
-                                        Icons.smart_toy_outlined,
-                                        size: 26,
-                                        color: _navy,
-                                      ),
-                                    )
-                                  : _svg(
-                                      _tabSvgs[index][selected ? 1 : 0],
-                                      color,
-                                      21,
-                                    ),
-                            ),
-                            if (index == 3 && widget.showOfferDot)
-                              Positioned(
-                                top: 3,
-                                right: 8,
-                                child: Container(
-                                  key: const ValueKey('nav_offers_badge'),
-                                  width: 7,
-                                  height: 7,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: const Color(0xFF10B981),
-                                    border: Border.all(
-                                      width: 1.5,
-                                      color: selected
-                                          ? const Color(0xFFEFF6FF)
-                                          : Colors.white,
-                                    ),
-                                    boxShadow: const [
-                                      BoxShadow(
-                                        color: Color(0x7310B981),
-                                        blurRadius: 4,
-                                        offset: Offset(0, 1),
-                                      ),
-                                    ],
+                          boxShadow: selected
+                              ? const [
+                                  BoxShadow(
+                                    color: Color(0x2E000000),
+                                    blurRadius: 12,
+                                    offset: Offset(0, 4),
                                   ),
-                                ),
+                                ]
+                              : const [],
+                        ),
+                        child: AnimatedBuilder(
+                          animation: Listenable.merge([
+                            _loop,
+                            _burst,
+                            _dot,
+                            _check,
+                          ]),
+                          builder: (context, _) => Stack(
+                            clipBehavior: Clip.none,
+                            alignment: Alignment.center,
+                            children: [
+                              AnimatedScale(
+                                scale: selected && i != 4 ? 1.06 : 1,
+                                duration: const Duration(milliseconds: 220),
+                                curve: Curves.easeOutBack,
+                                child: _icon(),
                               ),
-                          ],
+                              if (i == 3 && widget.showOfferDot)
+                                Positioned(
+                                  top: 2,
+                                  right: 7,
+                                  child: _offerDot(),
+                                ),
+                            ],
+                          ),
                         ),
                       ),
                     ),
@@ -383,10 +789,12 @@ class _DockTabState extends State<_DockTab> {
                                 fontWeight: selected
                                     ? FontWeight.w700
                                     : FontWeight.w500,
-                                color: color,
+                                color: selected
+                                    ? Colors.white
+                                    : const Color(0xFFCBD5E1),
                               ),
                       child: Text(
-                        _labels[index],
+                        _labels[i],
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                       ),
@@ -400,6 +808,49 @@ class _DockTabState extends State<_DockTab> {
       ),
     );
   }
+}
+
+// Draw the exact three source SVG vertices, revealing the stroke by path length.
+class _CheckPainter extends CustomPainter {
+  const _CheckPainter(this.selected, this.progress);
+
+  final bool selected;
+  final double progress;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    canvas.save();
+    canvas.scale(size.width / 24, size.height / 24);
+    final path = selected
+        ? (Path()
+            ..moveTo(9.2, 14.5)
+            ..lineTo(11.1, 16.4)
+            ..lineTo(15, 12.5))
+        : (Path()
+            ..moveTo(9.5, 14.2)
+            ..lineTo(11.3, 16)
+            ..lineTo(14.7, 12.4));
+    final metric = path.computeMetrics().first;
+    final fraction = (progress * 2).clamp(0.0, 1.0);
+    if (fraction > 0) {
+      canvas.drawPath(
+        metric.extractPath(0, metric.length * fraction),
+        Paint()
+          ..color =
+              (selected ? const Color(0xFF071952) : const Color(0xFF34D399))
+                  .withValues(alpha: .4 + .6 * fraction)
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = selected ? 2.2 : 2.1
+          ..strokeCap = StrokeCap.round
+          ..strokeJoin = StrokeJoin.round,
+      );
+    }
+    canvas.restore();
+  }
+
+  @override
+  bool shouldRepaint(covariant _CheckPainter old) =>
+      selected != old.selected || progress != old.progress;
 }
 
 class _CartPill extends StatefulWidget {
@@ -426,13 +877,16 @@ class _CartPillState extends State<_CartPill> {
   @override
   Widget build(BuildContext context) {
     final base = Theme.of(context).textTheme.bodySmall ?? const TextStyle();
-    final amount = widget.total % 1 == 0
-        ? widget.total.toStringAsFixed(0)
-        : widget.total.toStringAsFixed(2);
+    final total = widget.total,
+        count = widget.count,
+        onDismiss = widget.onDismiss;
+    final amount = total % 1 == 0
+        ? total.toStringAsFixed(0)
+        : total.toStringAsFixed(2);
     return AnimatedScale(
+      scale: _pressed ? .96 : 1,
       duration: const Duration(milliseconds: 200),
       curve: Curves.easeOutBack,
-      scale: _pressed ? .96 : 1,
       child: GestureDetector(
         onTap: widget.onTap,
         onTapDown: (_) => setState(() => _pressed = true),
@@ -443,30 +897,43 @@ class _CartPillState extends State<_CartPill> {
           alignment: Alignment.bottomCenter,
           children: [
             Positioned(
-              bottom: -4,
+              bottom: -1.65,
               child: Transform.rotate(
                 angle: .7853981634,
-                child: Container(width: 8, height: 8, color: _charcoal),
+                child: Container(
+                  width: 8,
+                  height: 8,
+                  decoration: const BoxDecoration(
+                    color: _ink,
+                    border: Border(
+                      bottom: BorderSide(color: Color(0x14FFFFFF)),
+                      right: BorderSide(color: Color(0x14FFFFFF)),
+                    ),
+                  ),
+                ),
               ),
             ),
             Container(
-              padding: const EdgeInsets.fromLTRB(6, 5, 8, 5),
+              padding: const EdgeInsets.fromLTRB(7, 6, 9, 6),
               decoration: BoxDecoration(
-                color: _charcoal,
+                color: _ink,
                 borderRadius: BorderRadius.circular(999),
-                border: Border.all(color: Colors.white.withValues(alpha: .1)),
                 boxShadow: const [
                   BoxShadow(
-                    color: Color(0x2E181411),
+                    color: Color(0x38181411),
                     blurRadius: 20,
                     offset: Offset(0, 8),
                   ),
                   BoxShadow(
-                    color: Color(0x1A181411),
+                    color: Color(0x1F181411),
                     blurRadius: 5,
                     offset: Offset(0, 2),
                   ),
                 ],
+              ),
+              foregroundDecoration: BoxDecoration(
+                borderRadius: BorderRadius.circular(999),
+                border: Border.all(color: const Color(0x1FFFFFFF)),
               ),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
@@ -490,7 +957,7 @@ class _CartPillState extends State<_CartPill> {
                             ),
                           ],
                         ),
-                        child: _svg(_cartSvg, Colors.white, 15),
+                        child: _svg('cart', 15),
                       ),
                       Positioned(
                         top: -3,
@@ -504,10 +971,10 @@ class _CartPillState extends State<_CartPill> {
                           decoration: BoxDecoration(
                             color: Colors.white,
                             borderRadius: BorderRadius.circular(999),
-                            border: Border.all(color: _charcoal, width: 1.5),
+                            border: Border.all(color: _ink),
                           ),
                           child: Text(
-                            '${widget.count}',
+                            '$count',
                             key: const ValueKey('bag_badge_count'),
                             style: base.copyWith(
                               fontSize: 9.5,
@@ -532,24 +999,24 @@ class _CartPillState extends State<_CartPill> {
                     ),
                   ),
                   const SizedBox(width: 7),
-                  _svg(_chevronSvg, const Color(0xFFFF8A5B), 12),
-                  if (widget.onDismiss != null) ...[
+                  _svg('chevron', 12),
+                  if (onDismiss != null) ...[
                     const SizedBox(width: 8),
                     Semantics(
                       button: true,
                       label: 'Dismiss cart preview',
                       child: GestureDetector(
                         behavior: HitTestBehavior.opaque,
-                        onTap: widget.onDismiss,
+                        onTap: onDismiss,
                         child: Container(
                           width: 18,
                           height: 18,
                           alignment: Alignment.center,
-                          decoration: BoxDecoration(
-                            color: Colors.white.withValues(alpha: .12),
+                          decoration: const BoxDecoration(
+                            color: Color(0x1FFFFFFF),
                             shape: BoxShape.circle,
                           ),
-                          child: _svg(_dismissSvg, const Color(0xFFD4D4D8), 10),
+                          child: _svg('dismiss', 10),
                         ),
                       ),
                     ),

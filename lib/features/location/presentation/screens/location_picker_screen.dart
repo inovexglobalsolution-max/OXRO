@@ -560,7 +560,7 @@ class _MapSurface extends StatelessWidget {
         ),
       ),
       trackCameraPosition: true,
-      attributionEnabled: true,
+      attributionEnabled: false,
       onMapCreated: (created) {
         controller = created;
         onMapCreated(created);

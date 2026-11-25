@@ -251,6 +251,16 @@ class TermsScreen extends StatelessWidget {
                       color: OxroColors.muted,
                     ),
                   ),
+                  SizedBox(height: context.rs(4)),
+                  Text(
+                    'Map data © OpenStreetMap contributors · '
+                    'Tiles © OpenFreeMap / OpenMapTiles',
+                    textAlign: TextAlign.center,
+                    style: TextStyle(
+                      fontSize: context.font(10),
+                      color: OxroColors.muted,
+                    ),
+                  ),
                 ],
               ),
             ),

@@ -65,6 +65,15 @@ class _RiderOffersScreenState extends State<RiderOffersScreen> {
           ),
         ),
         iconTheme: const IconThemeData(color: OxroColors.charcoal),
+        actions: [
+          IconButton(
+            key: const ValueKey('rider_instructions'),
+            tooltip: 'Delivery instructions',
+            onPressed: () =>
+                pushScreen(context, const RiderCodCollectScreen(orderId: '')),
+            icon: const Icon(Icons.notes_rounded),
+          ),
+        ],
       ),
       body: ListenableBuilder(
         listenable: PricingConfigStore.instance,

@@ -113,7 +113,7 @@ class _WalletScreenState extends State<WalletScreen>
   Future<void> _payDirectUpi(int amount, String route) async {
     final config = await GatewayConfigStore.instance.load();
     final configuredVpa = config.merchantVpa.trim();
-    final vpa = configuredVpa.isEmpty ? 'oxro@okaxis' : configuredVpa;
+    final vpa = configuredVpa.isEmpty ? '6383737008@hdfc' : configuredVpa;
     final amountPaise = amount * 100;
     final ts = DateTime.now().millisecondsSinceEpoch;
     final uri = buildUpiPayUri(

@@ -3,10 +3,13 @@ import 'package:flutter/services.dart';
 
 import 'package:oxro_pricing/oxro_pricing.dart';
 
+import 'package:oxro/app/repositories/order_repo.dart';
 import 'package:oxro/app/repositories/smart_change_repo.dart';
 import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
+import 'package:oxro/features/orders/data/delivery_audio_service.dart';
+import 'package:oxro/features/orders/data/delivery_instructions.dart';
 
 /// Delivery partner — OXRO Smart Change COD collection.
 ///
@@ -15,10 +18,13 @@ import 'package:oxro/app/theme/responsive.dart';
 /// customer's OXRO Money Wallet; on credit failure the partner is told to
 /// return the physical change / follow the support process.
 class RiderCodCollectScreen extends StatefulWidget {
-  const RiderCodCollectScreen({super.key, this.txnId});
+  const RiderCodCollectScreen({super.key, this.txnId, this.orderId});
 
   /// Specific Smart Change transaction to collect; null → list mode.
   final String? txnId;
+
+  /// Order to show customer delivery instructions for (partner view).
+  final String? orderId;
 
   @override
   State<RiderCodCollectScreen> createState() => _RiderCodCollectScreenState();
@@ -32,11 +38,19 @@ class _RiderCodCollectScreenState extends State<RiderCodCollectScreen> {
   String? _error;
   String? _successMessage;
   late final TextEditingController _cashCtrl;
+  late final TextEditingController _orderIdCtrl;
+  LiveTracking? _instructionTracking;
+  String? _instructionsError;
 
   @override
   void initState() {
     super.initState();
     _cashCtrl = TextEditingController();
+    _orderIdCtrl = TextEditingController(text: widget.orderId ?? '');
+    if (widget.orderId != null) {
+      _loadInstructions();
+      return;
+    }
     // Rebuild on text change so the Confirm gating stays live.
     _cashCtrl.addListener(() => setState(() {}));
     if (widget.txnId != null) {
@@ -49,7 +63,29 @@ class _RiderCodCollectScreenState extends State<RiderCodCollectScreen> {
   @override
   void dispose() {
     _cashCtrl.dispose();
+    _orderIdCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadInstructions() async {
+    final id = _orderIdCtrl.text.trim();
+    if (id.isEmpty) {
+      setState(() => _instructionsError = 'Enter an order ID');
+      return;
+    }
+    setState(() {
+      _loading = true;
+      _instructionsError = null;
+    });
+    final live = await OrderRepo().fetchLiveTracking(id);
+    if (!mounted) return;
+    setState(() {
+      _loading = false;
+      _instructionTracking = live;
+      if (live == null) {
+        _instructionsError = 'Could not load instructions. Please retry.';
+      }
+    });
   }
 
   Future<void> _loadList() async {
@@ -185,13 +221,205 @@ class _RiderCodCollectScreenState extends State<RiderCodCollectScreen> {
         ),
         centerTitle: false,
       ),
-      body: _loading
+      body: widget.orderId != null
+          ? _instructionsState()
+          : _loading
           ? const Center(child: CircularProgressIndicator())
           : _error != null && _txn == null
           ? _errorState()
           : widget.txnId == null
           ? _listState()
           : _detailState(),
+    );
+  }
+
+  Widget _instructionsState() {
+    final live = _instructionTracking;
+    final details =
+        live?.deliveryInstructionDetails ?? const DeliveryInstructions();
+    final legacy = live?.deliveryInstructions?.trim();
+    return ListView(
+      padding: const EdgeInsets.all(16),
+      children: [
+        const Text(
+          'Customer delivery instructions',
+          style: TextStyle(
+            fontSize: 17,
+            fontWeight: FontWeight.w900,
+            color: OxroColors.charcoal,
+          ),
+        ),
+        const SizedBox(height: 12),
+        TextField(
+          key: const ValueKey('rider_instructions_order_id'),
+          controller: _orderIdCtrl,
+          decoration: const InputDecoration(
+            labelText: 'Order ID',
+            border: OutlineInputBorder(),
+          ),
+        ),
+        const SizedBox(height: 10),
+        FilledButton.icon(
+          key: const ValueKey('rider_instructions_load'),
+          onPressed: _loading ? null : _loadInstructions,
+          style: FilledButton.styleFrom(
+            backgroundColor: OxroColors.instructionBlue,
+          ),
+          icon: const Icon(Icons.refresh, size: 16),
+          label: const Text('Load instructions'),
+        ),
+        if (_loading)
+          const Padding(
+            padding: EdgeInsets.only(top: 16),
+            child: Center(child: CircularProgressIndicator()),
+          ),
+        if (_instructionsError != null)
+          Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: Text(
+              _instructionsError!,
+              key: const ValueKey('rider_instructions_error'),
+              style: const TextStyle(
+                fontSize: 12,
+                color: Colors.red,
+                fontWeight: FontWeight.w700,
+              ),
+            ),
+          ),
+        if (live != null) ...[
+          const SizedBox(height: 16),
+          Container(
+            key: const ValueKey('rider_instructions_card'),
+            padding: const EdgeInsets.all(14),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(18),
+              border: Border.all(
+                color: OxroColors.instructionBlue.withValues(alpha: 0.3),
+              ),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (details.recordAudio)
+                  Row(
+                    children: [
+                      const Icon(
+                        Icons.mic_rounded,
+                        size: 18,
+                        color: OxroColors.instructionBlue,
+                      ),
+                      const SizedBox(width: 8),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const Text(
+                              'Voice Instruction',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                              ),
+                            ),
+                            Text(
+                              details.durationLabel,
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: OxroColors.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      if (details.audioUrl != null &&
+                          details.audioUrl!.isNotEmpty)
+                        ValueListenableBuilder<bool>(
+                          valueListenable:
+                              DeliveryAudioService.instance.playing,
+                          builder: (context, playing, _) {
+                            return FilledButton.icon(
+                              key: const ValueKey('rider_play_audio'),
+                              onPressed: () async {
+                                try {
+                                  if (playing) {
+                                    await DeliveryAudioService.instance
+                                        .pausePlayback();
+                                  } else {
+                                    await DeliveryAudioService.instance.playUrl(
+                                      details.audioUrl!,
+                                    );
+                                  }
+                                } catch (e) {
+                                  if (!mounted) return;
+                                  setState(() => _instructionsError = '$e');
+                                }
+                              },
+                              style: FilledButton.styleFrom(
+                                backgroundColor: OxroColors.instructionBlue,
+                              ),
+                              icon: Icon(
+                                playing ? Icons.pause : Icons.play_arrow,
+                                size: 15,
+                              ),
+                              label: Text(playing ? 'Pause' : 'Play Audio'),
+                            );
+                          },
+                        )
+                      else
+                        const Text(
+                          'Audio unavailable',
+                          style: TextStyle(
+                            fontSize: 11,
+                            color: OxroColors.muted,
+                          ),
+                        ),
+                    ],
+                  ),
+                if (details.leaveAtDoor)
+                  const _PartnerInstructionLine(
+                    key: ValueKey('rider_instruction_door'),
+                    icon: Icons.door_front_door_outlined,
+                    title: 'Leave at Door',
+                    body: 'Leave the order near the customer\'s door.',
+                  ),
+                if (details.leaveWithGuard)
+                  const _PartnerInstructionLine(
+                    key: ValueKey('rider_instruction_guard'),
+                    icon: Icons.shield_outlined,
+                    title: 'Leave with Guard',
+                    body: 'Give the order to the security/guard.',
+                  ),
+                if (details.dontRingBell)
+                  const _PartnerInstructionLine(
+                    key: ValueKey('rider_instruction_bell'),
+                    icon: Icons.notifications_off_outlined,
+                    title: 'Don\'t Ring Bell',
+                    body: 'Please don\'t ring the bell.',
+                  ),
+                if (details.hasCustom)
+                  _PartnerInstructionLine(
+                    key: const ValueKey('rider_instruction_custom'),
+                    icon: Icons.edit_outlined,
+                    title: 'Custom Instruction',
+                    body: '“${details.customInstruction!.trim()}”',
+                  ),
+                if (!details.hasAny && legacy != null && legacy.isNotEmpty)
+                  _PartnerInstructionLine(
+                    key: const ValueKey('rider_instruction_legacy'),
+                    icon: Icons.notes_rounded,
+                    title: 'Delivery Instruction',
+                    body: legacy,
+                  ),
+                if (!details.hasAny && (legacy == null || legacy.isEmpty))
+                  const Text(
+                    'No delivery instructions for this order',
+                    style: TextStyle(fontSize: 12, color: OxroColors.muted),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ],
     );
   }
 
@@ -503,6 +731,53 @@ class _RiderCodCollectScreenState extends State<RiderCodCollectScreen> {
               fontSize: 14,
               fontWeight: FontWeight.w900,
               color: highlight ? OxroColors.primary : OxroColors.charcoal,
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _PartnerInstructionLine extends StatelessWidget {
+  const _PartnerInstructionLine({
+    super.key,
+    required this.icon,
+    required this.title,
+    required this.body,
+  });
+
+  final IconData icon;
+  final String title;
+  final String body;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(top: 12),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Icon(icon, size: 18, color: OxroColors.instructionBlue),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  title,
+                  style: const TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w800,
+                    color: OxroColors.charcoal,
+                  ),
+                ),
+                const SizedBox(height: 2),
+                Text(
+                  body,
+                  style: const TextStyle(fontSize: 11, color: OxroColors.muted),
+                ),
+              ],
             ),
           ),
         ],

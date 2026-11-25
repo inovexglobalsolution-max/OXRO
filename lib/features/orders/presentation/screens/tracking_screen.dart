@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:math' as math;
+import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
@@ -21,6 +22,9 @@ import 'package:oxro/features/address/data/address_store.dart';
 import 'package:oxro/features/categories/presentation/screens/sub_category_screen.dart';
 import 'package:oxro/features/help/presentation/screens/help_screen.dart';
 import 'package:oxro/features/home/data/home_data.dart';
+import 'package:oxro/features/orders/data/delivery_audio_service.dart';
+import 'package:oxro/features/orders/data/delivery_instructions.dart';
+import 'package:oxro/features/orders/data/delivery_instructions_store.dart';
 import 'package:oxro/features/orders/data/order_pricing.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/orders/presentation/screens/order_chat_screen.dart';
@@ -74,6 +78,11 @@ class _TrackingScreenState extends State<TrackingScreen>
   int _lastRouteLngE6 = 0;
 
   final _customInstructionController = TextEditingController();
+  final _audio = DeliveryAudioService.instance;
+  DeliveryInstructions _draft = const DeliveryInstructions();
+  bool _customTile = false;
+  bool _savingInstructions = false;
+  String? _instructionError;
   final ValueNotifier<double> _collapse = ValueNotifier(0);
   late final AnimationController _entry;
 
@@ -85,6 +94,7 @@ class _TrackingScreenState extends State<TrackingScreen>
       duration: const Duration(milliseconds: 900),
     )..forward();
     _scroll.addListener(_onScroll);
+    unawaited(DeliveryInstructionsStore.instance.load());
     _watchConnectivity();
     _poll = Timer.periodic(const Duration(seconds: 15), (_) => _refreshLive());
     WidgetsBinding.instance.addPostFrameCallback(
@@ -154,6 +164,12 @@ class _TrackingScreenState extends State<TrackingScreen>
           _live = override;
           _loading = false;
         });
+        final remote = override.deliveryInstructionDetails;
+        if (remote != null && remote.hasAny) {
+          unawaited(
+            DeliveryInstructionsStore.instance.apply(widget.orderId, remote),
+          );
+        }
       }
       return;
     }
@@ -179,6 +195,12 @@ class _TrackingScreenState extends State<TrackingScreen>
       _loading = false;
       _trackingError = null;
     });
+    final remote = live.deliveryInstructionDetails;
+    if (remote != null && remote.hasAny) {
+      unawaited(
+        DeliveryInstructionsStore.instance.apply(widget.orderId, remote),
+      );
+    }
     final messages = await _repo.fetchMessages(widget.orderId);
     if (mounted) setState(() => _messages = messages);
     final newPartner = live.partnerLat != null && live.partnerLng != null
@@ -343,10 +365,6 @@ class _TrackingScreenState extends State<TrackingScreen>
     }
     if (!mounted) return;
     showOxroSnack(context, 'Could not place the call');
-  }
-
-  void _toggleInstructions() {
-    setState(() => _instructionsOpen = !_instructionsOpen);
   }
 
   bool _instructionsOpen = false;
@@ -869,31 +887,19 @@ class _TrackingScreenState extends State<TrackingScreen>
               ? ml.LatLng(partnerLat, partnerLng)
               : null);
 
-    return Stack(
-      children: [
-        ml.MapLibreMap(
-          styleString: 'https://tiles.openfreemap.org/styles/liberty',
-          initialCameraPosition: ml.CameraPosition(target: customer, zoom: 13),
-          minMaxZoomPreference: const ml.MinMaxZoomPreference(4, 19),
-          attributionEnabled: true,
-          compassEnabled: true,
-          onMapCreated: (controller) => _mapController = controller,
-          onStyleLoadedCallback: () {
-            if (!mounted) return;
-            _mapStyleReady = true;
-            _syncMapLayers();
-            _fitCamera(customer, partner);
-          },
-        ),
-        const Positioned(
-          left: 8,
-          bottom: 6,
-          child: Text(
-            '© OpenStreetMap contributors',
-            style: TextStyle(fontSize: 9, color: Color(0xFF8A94A6)),
-          ),
-        ),
-      ],
+    return ml.MapLibreMap(
+      styleString: 'https://tiles.openfreemap.org/styles/liberty',
+      initialCameraPosition: ml.CameraPosition(target: customer, zoom: 13),
+      minMaxZoomPreference: const ml.MinMaxZoomPreference(4, 19),
+      attributionEnabled: false,
+      compassEnabled: true,
+      onMapCreated: (controller) => _mapController = controller,
+      onStyleLoadedCallback: () {
+        if (!mounted) return;
+        _mapStyleReady = true;
+        _syncMapLayers();
+        _fitCamera(customer, partner);
+      },
     );
   }
 
@@ -1086,19 +1092,27 @@ class _TrackingScreenState extends State<TrackingScreen>
                             size: 14,
                             color: OxroColors.gold,
                           ),
-                          Text(
-                            ' ${live?.partnerRating?.toStringAsFixed(1) ?? '4.8'} • ',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              fontWeight: FontWeight.w700,
-                              color: OxroColors.charcoal,
+                          Flexible(
+                            child: Text(
+                              ' ${live?.partnerRating?.toStringAsFixed(1) ?? '4.8'} • ',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                fontWeight: FontWeight.w700,
+                                color: OxroColors.charcoal,
+                              ),
                             ),
                           ),
-                          Text(
-                            '${live?.partnerCompletedDeliveries ?? 0} deliveries',
-                            style: const TextStyle(
-                              fontSize: 11.5,
-                              color: OxroColors.muted,
+                          Flexible(
+                            child: Text(
+                              '${live?.partnerCompletedDeliveries ?? 0} deliveries',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 11.5,
+                                color: OxroColors.muted,
+                              ),
                             ),
                           ),
                         ],
@@ -1231,205 +1245,698 @@ class _TrackingScreenState extends State<TrackingScreen>
 
   // ─── delivery instructions ─────────────────────────────────
 
-  static const _instructionChips = [
-    'Leave at door',
-    'Hand it to me',
-    'Leave with security',
-    'Call before delivery',
-    "Don't ring the bell",
-  ];
+  void _toggleInstructions() {
+    final open = !_instructionsOpen;
+    setState(() {
+      _instructionsOpen = open;
+      _instructionError = null;
+      if (open) {
+        final saved =
+            _live?.deliveryInstructionDetails ??
+            DeliveryInstructionsStore.instance.get(widget.orderId);
+        _draft = saved;
+        _customTile = saved.hasCustom;
+        _customInstructionController.text = saved.customInstruction ?? '';
+      }
+    });
+    if (!open && (_audio.recording.value || _audio.localPath != null)) {
+      unawaited(_audio.discardRecording());
+    }
+  }
 
-  Widget _deliveryInstructionsCard(BuildContext context, OrderStatus status) {
-    final locked =
-        status == OrderStatus.delivered || status == OrderStatus.cancelled;
-    final live = _live;
-    final saved = live?.deliveryInstructions?.trim();
+  void _showAudioError(String message) {
+    if (!mounted) return;
+    setState(() => _instructionError = message);
+    showOxroSnack(context, message);
+  }
 
-    return Container(
-      key: const ValueKey('track_instructions_card'),
-      padding: EdgeInsets.fromLTRB(
-        context.rs(14),
-        context.rs(12),
-        context.rs(14),
-        context.rs(10),
+  void _toggleInstruction(String key) {
+    setState(() {
+      _instructionError = null;
+      switch (key) {
+        case 'door':
+          _draft = _draft.copyWith(
+            leaveAtDoor: !_draft.leaveAtDoor,
+            leaveWithGuard: false,
+          );
+        case 'guard':
+          _draft = _draft.copyWith(
+            leaveWithGuard: !_draft.leaveWithGuard,
+            leaveAtDoor: false,
+          );
+        case 'bell':
+          _draft = _draft.copyWith(dontRingBell: !_draft.dontRingBell);
+        case 'custom':
+          _customTile = !_customTile;
+          if (!_customTile) _customInstructionController.clear();
+      }
+    });
+  }
+
+  Future<void> _toggleRecording() async {
+    if (_audio.recording.value) {
+      await _stopRecording();
+      return;
+    }
+    if (_audio.localPath != null || _draft.audioUrl != null) {
+      final replace = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          title: const Text('Replace voice instruction?'),
+          content: const Text('Your current recording will be deleted.'),
+          actions: [
+            TextButton(
+              key: const ValueKey('di_replace_keep'),
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Keep'),
+            ),
+            FilledButton(
+              key: const ValueKey('di_replace_go'),
+              style: FilledButton.styleFrom(
+                backgroundColor: OxroColors.instructionBlue,
+              ),
+              onPressed: () => Navigator.of(ctx).pop(true),
+              child: const Text('Re-record'),
+            ),
+          ],
+        ),
+      );
+      if (replace != true || !mounted) return;
+      await _audio.discardRecording();
+      if (!mounted) return;
+      setState(
+        () => _draft = _draft.copyWith(
+          recordAudio: false,
+          audioUrl: null,
+          audioDurationMs: null,
+        ),
+      );
+    }
+    try {
+      await _audio.startRecording();
+      if (mounted) {
+        setState(() => _draft = _draft.copyWith(recordAudio: true));
+      }
+    } on DeliveryAudioException catch (e) {
+      _showAudioError(e.message);
+    }
+  }
+
+  Future<void> _stopRecording() async {
+    try {
+      final seconds = await _audio.stopRecording();
+      if (!mounted) return;
+      setState(
+        () => _draft = _draft.copyWith(
+          recordAudio: true,
+          audioDurationMs: seconds * 1000,
+        ),
+      );
+    } on DeliveryAudioException catch (e) {
+      _showAudioError(e.message);
+    }
+  }
+
+  Future<void> _deleteRecording() async {
+    await _audio.discardRecording();
+    if (!mounted) return;
+    setState(
+      () => _draft = _draft.copyWith(
+        recordAudio: false,
+        audioUrl: null,
+        audioDurationMs: null,
       ),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: OxroColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Row(
+    );
+  }
+
+  Future<void> _playRecording() async {
+    try {
+      if (_audio.localPath != null) {
+        await _audio.playLocal();
+      } else if (_draft.audioUrl != null) {
+        await _audio.playUrl(_draft.audioUrl!);
+      } else {
+        throw const DeliveryAudioException('Recording is no longer available.');
+      }
+    } on DeliveryAudioException catch (e) {
+      _showAudioError(e.message);
+    }
+  }
+
+  Widget _diTile({
+    required String key,
+    required IconData icon,
+    required String title,
+    required String subtitle,
+    required bool selected,
+    VoidCallback? onTap,
+  }) {
+    return Semantics(
+      button: true,
+      selected: selected,
+      label: title,
+      child: InkWell(
+        key: ValueKey(key),
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(14),
+        child: Container(
+          padding: EdgeInsets.all(context.rs(10)),
+          decoration: BoxDecoration(
+            color: selected ? OxroColors.instructionBluePale : Colors.white,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: selected ? OxroColors.instructionBlue : OxroColors.border,
+              width: selected ? 1.6 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            mainAxisSize: MainAxisSize.min,
             children: [
-              const Icon(
-                Icons.assignment_outlined,
-                size: 18,
-                color: OxroColors.royalBlue,
-              ),
-              const SizedBox(width: 8),
-              const Expanded(
-                child: Text(
-                  'Delivery instructions',
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w900,
-                    color: OxroColors.charcoal,
+              Row(
+                mainAxisAlignment: MainAxisAlignment.spaceBetween,
+                children: [
+                  Icon(
+                    icon,
+                    size: 22,
+                    color: selected
+                        ? OxroColors.instructionBlue
+                        : OxroColors.charcoal,
                   ),
-                ),
-              ),
-              if (locked && saved != null && saved.isNotEmpty)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 8,
-                    vertical: 3,
-                  ),
-                  decoration: BoxDecoration(
-                    color: OxroColors.pageBg,
-                    borderRadius: BorderRadius.circular(999),
-                  ),
-                  child: const Text(
-                    'Locked after pickup',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      color: OxroColors.muted,
+                  Container(
+                    width: 18,
+                    height: 18,
+                    decoration: BoxDecoration(
+                      color: selected
+                          ? OxroColors.instructionBlue
+                          : Colors.transparent,
+                      borderRadius: BorderRadius.circular(5),
+                      border: Border.all(
+                        color: selected
+                            ? OxroColors.instructionBlue
+                            : OxroColors.border,
+                      ),
                     ),
+                    child: selected
+                        ? const Icon(Icons.check, size: 13, color: Colors.white)
+                        : null,
                   ),
+                ],
+              ),
+              SizedBox(height: context.rs(8)),
+              Text(
+                title,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: context.font(12),
+                  fontWeight: FontWeight.w800,
+                  color: OxroColors.charcoal,
                 ),
-              IconButton(
-                key: const ValueKey('track_instructions_toggle'),
-                onPressed: _toggleInstructions,
-                icon: Icon(
-                  _instructionsOpen
-                      ? Icons.keyboard_arrow_up_rounded
-                      : Icons.keyboard_arrow_down_rounded,
+              ),
+              const SizedBox(height: 2),
+              Text(
+                subtitle,
+                maxLines: 2,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: context.font(10),
                   color: OxroColors.muted,
                 ),
               ),
             ],
           ),
-          if (!_instructionsOpen)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 2),
-              child: Text(
-                saved == null || saved.isEmpty
-                    ? 'Add instructions for the delivery partner'
-                    : saved,
-                key: const ValueKey('track_instructions_preview'),
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: const TextStyle(fontSize: 11.5, color: OxroColors.muted),
-              ),
-            ),
-          AnimatedCrossFade(
-            crossFadeState: _instructionsOpen
-                ? CrossFadeState.showSecond
-                : CrossFadeState.showFirst,
-            duration: const Duration(milliseconds: 240),
-            firstChild: const SizedBox(height: 4),
-            secondChild: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Wrap(
-                  spacing: 6,
-                  runSpacing: 6,
-                  children: _instructionChips
-                      .map(
-                        (chip) => _InstructionChip(
-                          label: chip,
-                          onTap: locked ? null : () => _saveInstruction(chip),
-                        ),
-                      )
-                      .toList(),
-                ),
-                const SizedBox(height: 8),
-                TextField(
-                  key: const ValueKey('track_custom_instruction'),
-                  controller: _customInstructionController,
-                  enabled: !locked,
-                  maxLines: 2,
-                  minLines: 1,
-                  textInputAction: TextInputAction.done,
-                  onSubmitted: locked
-                      ? null
-                      : (_) =>
-                            _saveInstruction(_customInstructionController.text),
-                  decoration: InputDecoration(
-                    hintText: 'Custom instruction (e.g. gate code 1234)',
-                    contentPadding: const EdgeInsets.symmetric(
-                      horizontal: 10,
-                      vertical: 8,
-                    ),
-                    filled: true,
-                    fillColor: Colors.white,
-                    border: OutlineInputBorder(
-                      borderRadius: BorderRadius.circular(12),
-                      borderSide: const BorderSide(color: OxroColors.border),
-                    ),
-                  ),
-                ),
-                const SizedBox(height: 6),
-                Row(
-                  mainAxisAlignment: MainAxisAlignment.end,
-                  children: [
-                    TextButton.icon(
-                      key: const ValueKey('track_save_instruction'),
-                      onPressed: locked
-                          ? null
-                          : () => _saveInstruction(
-                              _customInstructionController.text,
-                            ),
-                      icon: const Icon(Icons.save_outlined, size: 16),
-                      label: const Text('Save'),
-                    ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-        ],
+        ),
       ),
     );
   }
 
-  Future<void> _saveInstruction(String raw) async {
-    final text = raw.trim();
-    if (text.isEmpty) return;
-    if (!CustomerIdentity.networkEnabled) {
-      // Widget tests run offline — reflect locally without network.
-      setState(() {
-        _live = LiveTracking(
-          status:
-              _live?.status ??
-              OrderStore.instance.statusOf(widget.orderId).name,
-          estimatedArrivalMinutes: _live?.estimatedArrivalMinutes ?? 0,
-          partnerName: _live?.partnerName,
-          deliveryInstructions: text,
+  Widget _audioControls() {
+    return ListenableBuilder(
+      listenable: Listenable.merge([
+        _audio.elapsedSeconds,
+        _audio.recording,
+        _audio.playing,
+      ]),
+      builder: (context, _) {
+        final recording = _audio.recording.value;
+        final label = recording
+            ? 'Recording... ${formatAudioDuration(_audio.elapsedSeconds.value)}'
+            : 'Voice instruction · ${formatAudioDuration(_audio.elapsedSeconds.value)}';
+        return Container(
+          padding: EdgeInsets.all(context.rs(10)),
+          decoration: BoxDecoration(
+            color: OxroColors.instructionBluePale,
+            borderRadius: BorderRadius.circular(14),
+            border: Border.all(
+              color: OxroColors.instructionBlue.withValues(alpha: 0.35),
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Row(
+                children: [
+                  Icon(
+                    Icons.mic_rounded,
+                    size: 16,
+                    color: recording ? Colors.red : OxroColors.instructionBlue,
+                  ),
+                  const SizedBox(width: 8),
+                  Expanded(
+                    child: Text(
+                      label,
+                      key: const ValueKey('di_recording_label'),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: context.font(12),
+                        fontWeight: FontWeight.w800,
+                        color: OxroColors.charcoal,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Wrap(
+                spacing: 8,
+                runSpacing: 8,
+                children: [
+                  if (recording)
+                    FilledButton.icon(
+                      key: const ValueKey('di_stop'),
+                      onPressed: _stopRecording,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: OxroColors.instructionBlue,
+                      ),
+                      icon: const Icon(Icons.stop, size: 16),
+                      label: const Text('Stop'),
+                    )
+                  else ...[
+                    FilledButton.icon(
+                      key: const ValueKey('di_play'),
+                      onPressed: _audio.playing.value ? null : _playRecording,
+                      style: FilledButton.styleFrom(
+                        backgroundColor: OxroColors.instructionBlue,
+                      ),
+                      icon: const Icon(Icons.play_arrow, size: 16),
+                      label: const Text('Play'),
+                    ),
+                    if (_audio.playing.value)
+                      OutlinedButton.icon(
+                        key: const ValueKey('di_pause'),
+                        onPressed: _audio.pausePlayback,
+                        icon: const Icon(Icons.pause, size: 16),
+                        label: const Text('Pause'),
+                      ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('di_delete'),
+                      onPressed: _deleteRecording,
+                      icon: const Icon(Icons.delete_outline, size: 16),
+                      label: const Text('Delete'),
+                    ),
+                    OutlinedButton.icon(
+                      key: const ValueKey('di_rerecord'),
+                      onPressed: _toggleRecording,
+                      icon: const Icon(Icons.replay, size: 16),
+                      label: const Text('Re-record'),
+                    ),
+                  ],
+                ],
+              ),
+            ],
+          ),
         );
-      });
-      if (mounted) showOxroSnack(context, 'Instructions saved');
+      },
+    );
+  }
+
+  Widget _deliveryInstructionsCard(BuildContext context, OrderStatus status) {
+    final locked =
+        status == OrderStatus.delivered || status == OrderStatus.cancelled;
+    final legacy = _live?.deliveryInstructions?.trim();
+    final saved =
+        _live?.deliveryInstructionDetails ??
+        DeliveryInstructionsStore.instance.get(widget.orderId);
+    final effective = saved.hasAny ? saved : const DeliveryInstructions();
+    final preview = effective.hasAny
+        ? effective.summary
+        : (legacy != null && legacy.isNotEmpty
+              ? legacy
+              : 'Add instructions for the delivery partner');
+
+    return AnimatedSize(
+      duration: const Duration(milliseconds: 240),
+      curve: Curves.easeOutCubic,
+      alignment: Alignment.topCenter,
+      child: Container(
+        key: const ValueKey('track_instructions_card'),
+        padding: EdgeInsets.fromLTRB(
+          context.rs(14),
+          context.rs(12),
+          context.rs(14),
+          context.rs(12),
+        ),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(18),
+          border: Border.all(color: OxroColors.border),
+          boxShadow: [
+            BoxShadow(
+              color: OxroColors.charcoal.withValues(alpha: 0.05),
+              blurRadius: 12,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            InkWell(
+              key: const ValueKey('track_instructions_toggle'),
+              onTap: locked
+                  ? () => showOxroSnack(
+                      context,
+                      'Instructions are locked after pickup',
+                    )
+                  : _toggleInstructions,
+              borderRadius: BorderRadius.circular(12),
+              child: Row(
+                children: [
+                  Container(
+                    width: context.rs(40),
+                    height: context.rs(40),
+                    alignment: Alignment.center,
+                    decoration: const BoxDecoration(
+                      color: OxroColors.instructionBluePale,
+                      shape: BoxShape.circle,
+                    ),
+                    child: const Icon(
+                      Icons.location_on_outlined,
+                      size: 20,
+                      color: OxroColors.instructionBlue,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          'Add delivery instructions',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: context.font(15),
+                            fontWeight: FontWeight.w900,
+                            color: OxroColors.charcoal,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          'Voice instructions and leave at door',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontSize: context.font(11),
+                            color: OxroColors.muted,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  if (locked && effective.hasAny)
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        color: OxroColors.pageBg,
+                        borderRadius: BorderRadius.circular(999),
+                      ),
+                      child: const Text(
+                        'Locked after pickup',
+                        style: TextStyle(
+                          fontSize: 10,
+                          fontWeight: FontWeight.w800,
+                          color: OxroColors.muted,
+                        ),
+                      ),
+                    ),
+                  Icon(
+                    _instructionsOpen
+                        ? Icons.keyboard_arrow_up_rounded
+                        : Icons.keyboard_arrow_down_rounded,
+                    color: OxroColors.muted,
+                  ),
+                ],
+              ),
+            ),
+            if (!_instructionsOpen)
+              Padding(
+                key: const ValueKey('track_instructions_preview'),
+                padding: EdgeInsets.only(top: context.rs(8)),
+                child: Text(
+                  preview,
+                  maxLines: 2,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    fontSize: context.font(11.5),
+                    color: OxroColors.muted,
+                  ),
+                ),
+              ),
+            if (_instructionsOpen)
+              Padding(
+                padding: EdgeInsets.only(top: context.rs(12)),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    LayoutBuilder(
+                      builder: (context, constraints) {
+                        final cols = constraints.maxWidth >= 420 ? 3 : 2;
+                        return GridView.count(
+                          crossAxisCount: cols,
+                          shrinkWrap: true,
+                          physics: const NeverScrollableScrollPhysics(),
+                          mainAxisSpacing: 8,
+                          crossAxisSpacing: 8,
+                          childAspectRatio: cols == 3 ? 0.92 : 1.02,
+                          children: [
+                            _diTile(
+                              key: 'di_audio_tile',
+                              icon: Icons.mic_none_rounded,
+                              title: 'Record Audio',
+                              subtitle: 'Tap to record',
+                              selected: _draft.recordAudio,
+                              onTap: locked ? null : _toggleRecording,
+                            ),
+                            _diTile(
+                              key: 'di_door_tile',
+                              icon: Icons.door_front_door_outlined,
+                              title: 'Leave at Door',
+                              subtitle: 'Leave near the door',
+                              selected: _draft.leaveAtDoor,
+                              onTap: locked
+                                  ? null
+                                  : () => _toggleInstruction('door'),
+                            ),
+                            _diTile(
+                              key: 'di_guard_tile',
+                              icon: Icons.shield_outlined,
+                              title: 'Leave with Guard',
+                              subtitle: 'Give it to security',
+                              selected: _draft.leaveWithGuard,
+                              onTap: locked
+                                  ? null
+                                  : () => _toggleInstruction('guard'),
+                            ),
+                            _diTile(
+                              key: 'di_bell_tile',
+                              icon: Icons.notifications_off_outlined,
+                              title: "Don't Ring Bell",
+                              subtitle: "Please don't ring",
+                              selected: _draft.dontRingBell,
+                              onTap: locked
+                                  ? null
+                                  : () => _toggleInstruction('bell'),
+                            ),
+                            _diTile(
+                              key: 'di_custom_tile',
+                              icon: Icons.edit_outlined,
+                              title: 'Custom Instruction',
+                              subtitle: 'Add your own note',
+                              selected: _customTile,
+                              onTap: locked
+                                  ? null
+                                  : () => _toggleInstruction('custom'),
+                            ),
+                          ],
+                        );
+                      },
+                    ),
+                    if (_audio.recording.value ||
+                        _audio.localPath != null ||
+                        _draft.audioUrl != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: _audioControls(),
+                      ),
+                    if (_customTile)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 10),
+                        child: KeyedSubtree(
+                          key: const ValueKey('track_custom_instruction'),
+                          child: TextField(
+                            key: const ValueKey('di_custom_field'),
+                            controller: _customInstructionController,
+                            enabled: !locked,
+                            maxLines: 2,
+                            minLines: 1,
+                            textInputAction: TextInputAction.done,
+                            decoration: InputDecoration(
+                              hintText: 'e.g. Leave near the main gate',
+                              contentPadding: const EdgeInsets.symmetric(
+                                horizontal: 12,
+                                vertical: 10,
+                              ),
+                              filled: true,
+                              fillColor: Colors.white,
+                              border: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(12),
+                                borderSide: const BorderSide(
+                                  color: OxroColors.border,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                    if (_instructionError != null)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 8),
+                        child: Text(
+                          _instructionError!,
+                          key: const ValueKey('di_error'),
+                          style: const TextStyle(
+                            fontSize: 11,
+                            color: Colors.red,
+                            fontWeight: FontWeight.w700,
+                          ),
+                        ),
+                      ),
+                    const SizedBox(height: 12),
+                    KeyedSubtree(
+                      key: const ValueKey('track_save_instruction'),
+                      child: FilledButton(
+                        key: const ValueKey('di_save'),
+                        onPressed: locked || _savingInstructions
+                            ? null
+                            : _saveInstructions,
+                        style: FilledButton.styleFrom(
+                          backgroundColor: OxroColors.instructionBlue,
+                          foregroundColor: Colors.white,
+                          minimumSize: Size(double.infinity, context.rs(44)),
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(14),
+                          ),
+                        ),
+                        child: _savingInstructions
+                            ? const SizedBox(
+                                width: 18,
+                                height: 18,
+                                child: CircularProgressIndicator(
+                                  strokeWidth: 2,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : const Text('Save'),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Future<void> _saveInstructions() async {
+    setState(() => _instructionError = null);
+    if (_audio.recording.value) {
+      setState(() => _instructionError = 'Stop the recording before saving');
       return;
     }
-    final ok = await _repo.saveDeliveryInstructions(widget.orderId, text);
-    if (!mounted) return;
-    if (ok) {
-      setState(() {
-        _live = LiveTracking(
-          status:
-              _live?.status ??
-              OrderStore.instance.statusOf(widget.orderId).name,
-          estimatedArrivalMinutes: _live?.estimatedArrivalMinutes ?? 0,
-          partnerName: _live?.partnerName,
-          deliveryInstructions: text,
-        );
-      });
-      showOxroSnack(context, 'Instructions saved');
-    } else {
-      showOxroSnack(context, 'Could not save instructions');
+    final text = _customInstructionController.text.trim();
+    if (_customTile && text.isEmpty) {
+      setState(
+        () => _instructionError =
+            'Enter a custom instruction or deselect Custom Instruction',
+      );
+      return;
     }
+    final hasAudio = _audio.localPath != null || _draft.audioUrl != null;
+    final details = _draft.copyWith(
+      customInstruction: _customTile ? text : null,
+      recordAudio: hasAudio,
+      audioDurationMs: hasAudio ? _audio.elapsedSeconds.value * 1000 : null,
+      updatedAt: DateTime.now().toUtc().toIso8601String(),
+    );
+    if (!details.hasAny) {
+      setState(() => _instructionError = 'Select at least one instruction');
+      return;
+    }
+    setState(() => _savingInstructions = true);
+    Uint8List? bytes;
+    if (_audio.localPath != null) {
+      try {
+        bytes = await _audio.readRecording();
+      } on DeliveryAudioException catch (e) {
+        if (!mounted) return;
+        setState(() {
+          _savingInstructions = false;
+          _instructionError = e.message;
+        });
+        showOxroSnack(context, e.message);
+        return;
+      }
+    }
+    final ok = CustomerIdentity.networkEnabled
+        ? await _repo.saveDeliveryInstructions(
+            widget.orderId,
+            details,
+            audioBytes: bytes,
+            audioDurationMs: details.audioDurationMs,
+          )
+        : (OrderRepo.debugSaveInstructionsResult ?? true);
+    if (!mounted) return;
+    setState(() => _savingInstructions = false);
+    if (!ok) {
+      setState(
+        () => _instructionError = 'Could not save instructions. Please retry.',
+      );
+      showOxroSnack(context, 'Could not save instructions');
+      return;
+    }
+    await DeliveryInstructionsStore.instance.apply(widget.orderId, details);
+    if (_audio.localPath != null) await _audio.discardRecording();
+    if (!mounted) return;
+    setState(() {
+      _live = LiveTracking(
+        status:
+            _live?.status ?? OrderStore.instance.statusOf(widget.orderId).name,
+        estimatedArrivalMinutes: _live?.estimatedArrivalMinutes ?? 0,
+        partnerName: _live?.partnerName,
+        deliveryInstructions: details.summary,
+        deliveryInstructionDetails: details,
+      );
+      _instructionsOpen = false;
+    });
+    showOxroSnack(context, 'Delivery instructions saved');
   }
 
   // ─── optional guarantee ────────────────────────────────────
@@ -1995,39 +2502,6 @@ class _TrackingScreenState extends State<TrackingScreen>
               ),
             ),
           ],
-        ),
-      ),
-    );
-  }
-}
-
-class _InstructionChip extends StatelessWidget {
-  const _InstructionChip({required this.label, this.onTap});
-
-  final String label;
-  final VoidCallback? onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return GestureDetector(
-      onTap: onTap,
-      behavior: HitTestBehavior.opaque,
-      child: Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-        decoration: BoxDecoration(
-          color: onTap == null ? OxroColors.pageBg : const Color(0xFFF0F7FF),
-          borderRadius: BorderRadius.circular(999),
-          border: Border.all(
-            color: onTap == null ? OxroColors.border : const Color(0xFFBFD8F5),
-          ),
-        ),
-        child: Text(
-          label,
-          style: const TextStyle(
-            fontSize: 11,
-            fontWeight: FontWeight.w700,
-            color: OxroColors.charcoal,
-          ),
         ),
       ),
     );

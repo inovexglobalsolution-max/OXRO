@@ -361,6 +361,13 @@ alter table orders add column if not exists delivery_fee_paise integer;
 alter table orders add column if not exists discount_paise integer;
 alter table orders add column if not exists total_paise integer;
 alter table orders add column if not exists delivery_address_snapshot jsonb;
+alter table orders add column if not exists delivery_instructions jsonb;
+
+-- Private bucket for customer voice instructions. The backend (service role)
+-- uploads objects and issues short-lived signed URLs for the delivery partner.
+insert into storage.buckets (id, name, public)
+values ('delivery-instructions', 'delivery-instructions', false)
+on conflict (id) do nothing;
 
 -- carts
 alter table carts add column if not exists status text not null default 'active';

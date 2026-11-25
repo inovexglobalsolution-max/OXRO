@@ -56,6 +56,9 @@ dependencies:
   connectivity_plus: ^7.3.2
   android_intent_plus: ^6.1.0
   maplibre_gl: ^0.28.0
+  record: ^7.2.0
+  audioplayers: ^6.8.1
+  path_provider: ^2.1.6
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -80,7 +83,7 @@ flutter:
 
   assets:
     - assets/logo/oxro_logo.jpeg
-    - assets/icons/oxro_ai.png
+    - assets/icons/
     - assets/food/
     - assets/images/
     - assets/images/payment_methods/google_pay.svg

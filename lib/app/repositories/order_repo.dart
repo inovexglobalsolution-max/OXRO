@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:oxro/app/api/api_client.dart';
 import 'package:oxro/app/api/customer_identity.dart';
+import 'package:oxro/features/orders/data/delivery_instructions.dart';
 
 /// Live delivery-partner tracking — coordinates, assignment, ETA,
 /// instructions, and the OXRO arrival guarantee. All fields optional:
@@ -29,6 +30,7 @@ class LiveTracking {
     this.pickedUpAt,
     this.deliveredAt,
     this.deliveryInstructions,
+    this.deliveryInstructionDetails,
     this.customerLat,
     this.customerLng,
     this.restaurantId,
@@ -60,6 +62,7 @@ class LiveTracking {
   final String? deliveredAt;
 
   final String? deliveryInstructions;
+  final DeliveryInstructions? deliveryInstructionDetails;
 
   final double? customerLat;
   final double? customerLng;
@@ -120,6 +123,9 @@ class LiveTracking {
       pickedUpAt: m['pickedUpAt'] as String?,
       deliveredAt: m['deliveredAt'] as String?,
       deliveryInstructions: m['deliveryInstructions'] as String?,
+      deliveryInstructionDetails: m['deliveryInstructionDetails'] == null
+          ? null
+          : DeliveryInstructions.fromJson(m['deliveryInstructionDetails']),
       customerLat: coords is Map ? toDouble(coords['latitude']) : null,
       customerLng: coords is Map ? toDouble(coords['longitude']) : null,
       restaurantId:
@@ -137,6 +143,9 @@ class LiveTracking {
 
 class OrderRepo {
   final ApiClient _client = ApiClient();
+
+  /// Test seam for partner-facing instruction panels.
+  static LiveTracking? debugTrackingOverride;
 
   static String get _cid =>
       'customerId=${Uri.encodeComponent(CustomerIdentity.customerId)}';
@@ -184,6 +193,8 @@ class OrderRepo {
   /// Live tracking payload — partner, location, ETA, coordinates,
   /// instructions, guarantee. Returns null on network failure.
   Future<LiveTracking?> fetchLiveTracking(String id) async {
+    final forced = debugTrackingOverride;
+    if (forced != null) return forced;
     try {
       final res = await _client.get(
         '/orders/${Uri.encodeComponent(id)}/live-tracking',
@@ -250,16 +261,35 @@ class OrderRepo {
     }
   }
 
-  Future<bool> saveDeliveryInstructions(String id, String instructions) async {
+  /// Test seam: return a predetermined result without touching the network.
+  static bool? debugSaveInstructionsResult;
+
+  Future<bool> saveDeliveryInstructions(
+    String id,
+    DeliveryInstructions details, {
+    Uint8List? audioBytes,
+    int? audioDurationMs,
+  }) async {
+    final forced = debugSaveInstructionsResult;
+    if (forced != null) return forced;
     try {
+      final body = <String, dynamic>{
+        'instructions': details.summary,
+        'deliveryInstructions': details.toJson(),
+        'customerId': CustomerIdentity.customerId,
+        if (audioBytes != null)
+          'audio': {
+            'base64': base64Encode(audioBytes),
+            'durationMs': audioDurationMs ?? details.audioDurationMs ?? 0,
+            'mime': 'audio/mp4',
+          },
+      };
       final res = await _client.post(
         '/orders/${Uri.encodeComponent(id)}/delivery-instructions',
-        body: {
-          'instructions': instructions,
-          'customerId': CustomerIdentity.customerId,
-        },
+        body: body,
+        timeout: const Duration(seconds: 60),
       );
-      return res.statusCode == 200;
+      return res.statusCode == 200 || res.statusCode == 201;
     } catch (e) {
       debugPrint('OrderRepo.saveDeliveryInstructions: $e');
       return false;

@@ -41,6 +41,7 @@ function fromRow(r) {
     paymentStatus: r.payment_status,
     smartChangeTxnId: r.smart_change_txn_id,
     deliveryAddressSnapshot: r.delivery_address_snapshot ?? null,
+    deliveryInstructions: r.delivery_instructions ?? null,
   };
 }
 
@@ -61,6 +62,7 @@ function toRow(o) {
     payment_status: o.paymentStatus || null,
     smart_change_txn_id: o.smartChangeTxnId || null,
     delivery_address_snapshot: o.deliveryAddressSnapshot || null,
+    delivery_instructions: o.deliveryInstructions || null,
     created_at: o.createdAt || nowIso(),
     updated_at: o.updatedAt || nowIso(),
   };
@@ -88,14 +90,18 @@ async function create(order) {
     .insert(toRow(order))
     .select('*')
     .single();
-  // Live DB missing the jsonb snapshot column — retry without it so checkout
-  // never breaks; snapshot is additive.
-  if (error && /delivery_address_snapshot/.test(error.message || '')) {
-    const rowNoSnapshot = toRow(order);
-    delete rowNoSnapshot.delivery_address_snapshot;
+  // Live DB missing an additive jsonb column — retry without both so checkout
+  // never breaks; snapshot and delivery instructions are additive.
+  if (
+    error &&
+    /delivery_address_snapshot|delivery_instructions/.test(error.message || '')
+  ) {
+    const rowNoAdditive = toRow(order);
+    delete rowNoAdditive.delivery_address_snapshot;
+    delete rowNoAdditive.delivery_instructions;
     ({ data, error } = await sb
       .from('orders')
-      .insert(rowNoSnapshot)
+      .insert(rowNoAdditive)
       .select('*')
       .single());
   }
@@ -205,7 +211,11 @@ async function cancel(id) {
 }
 
 /** Whitelist a field update — only known-safe keys are accepted. */
-const PATCHABLE = new Set(['instructions', 'restaurantName']);
+const PATCHABLE = new Set([
+  'instructions',
+  'restaurantName',
+  'deliveryInstructions',
+]);
 
 async function update(id, patch = {}) {
   const safe = {};
@@ -226,6 +236,9 @@ async function update(id, patch = {}) {
   const row = {};
   if (safe.instructions !== undefined) row.instructions = safe.instructions;
   if (safe.restaurantName !== undefined) row.restaurant_name = safe.restaurantName;
+  if (safe.deliveryInstructions !== undefined) {
+    row.delivery_instructions = safe.deliveryInstructions;
+  }
   row.updated_at = now;
   const { data, error } = await sb
     .from('orders')

@@ -519,6 +519,53 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('Bag cancels the chosen schedule only after confirmation', (
+    tester,
+  ) async {
+    await _pumpBag(tester);
+    CartStore.instance.add(_belowMin);
+    CartStore.instance.add(_p1);
+    await _settle(tester);
+
+    final card = find.byKey(const ValueKey('bag_schedule_card'));
+    await _scrollTo(tester, card);
+    await tester.tap(card);
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('schedule_confirm')));
+    await _settle(tester);
+
+    final picked = CartStore.instance.bagSchedule;
+    expect(picked, isNotNull);
+    expect(find.byKey(const ValueKey('bag_schedule_clear')), findsOneWidget);
+
+    final clear = find.byKey(const ValueKey('bag_schedule_clear'));
+    await _scrollTo(tester, clear);
+    await tester.tap(clear);
+    await _settle(tester);
+    expect(find.text('Cancel scheduled time?'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('bag_schedule_clear_keep')));
+    await _settle(tester);
+    expect(CartStore.instance.bagSchedule, picked);
+
+    await _scrollTo(tester, clear);
+    await tester.tap(clear);
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('bag_schedule_clear_go')));
+    await _settle(tester);
+
+    expect(CartStore.instance.bagSchedule, isNull);
+    expect(find.byKey(const ValueKey('bag_schedule_clear')), findsNothing);
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('bag_schedule_card')),
+        matching: find.text('Schedule time'),
+      ),
+      findsWidgets,
+    );
+    expect(tester.takeException(), isNull);
+    await _dispose(tester);
+  });
+
   testWidgets('Savings banner shows math + ticks', (tester) async {
     await _pumpBag(tester);
     CartStore.instance.add(_p1);

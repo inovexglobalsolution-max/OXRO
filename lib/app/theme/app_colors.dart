@@ -24,6 +24,8 @@ class OxroColors {
   static const authBlue = Color(0xFF0B5CAB);
   static const skyBlue = Color(0xFF27A9E1);
   static const skyAlt = Color(0xFF38BDF8);
+  static const instructionBlue = Color(0xFF1769FF);
+  static const instructionBluePale = Color(0x141769FF);
   static const lightGrey = Color(0xFFF4F7FB);
   static const pageBg = Color(0xFFF4F7FB);
   static const charcoal = Color(0xFF102A43);

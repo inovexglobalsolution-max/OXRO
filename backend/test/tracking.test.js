@@ -11,6 +11,7 @@ const http = require('node:http');
 const orderStore = require('../services/orderStore');
 const dpStore = require('../services/deliveryPartnerStore');
 const messages = require('../services/orderMessages');
+const deliveryAudioStore = require('../services/deliveryAudioStore');
 
 let server;
 let base;
@@ -28,6 +29,7 @@ beforeEach(() => {
   orderStore.resetForTests();
   dpStore.resetForTests();
   messages.resetForTests();
+  deliveryAudioStore.resetForTests();
   dpStore.seedPartnerForTests({ id: 'DP001', name: 'Rahul Kumar' });
 });
 
@@ -144,6 +146,66 @@ test('delivery instructions round-trip through the tracking payload', async () =
   const t = await get('/orders/OXROTRACK001/live-tracking');
   assert.equal(t.data.deliveryInstructions, 'Leave at the door, please');
 });
+
+test('structured instructions persist flags, custom note and audio URL', async () => {
+  await createOrder();
+  const saved = await post('/orders/OXROTRACK001/delivery-instructions', {
+    customerId: 'cust-track',
+    deliveryInstructions: {
+      record_audio: true,
+      audio_duration_ms: 3000,
+      leave_at_door: true,
+      leave_with_guard: false,
+      dont_ring_bell: true,
+      custom_instruction: 'Leave near the main gate',
+    },
+    audio: {
+      base64: Buffer.from('fake-audio-bytes').toString('base64'),
+      mime: 'audio/mp4',
+      durationMs: 3000,
+    },
+  });
+  assert.equal(saved.status, 200);
+
+  const t = await get('/orders/OXROTRACK001/live-tracking');
+  const d = t.data.deliveryInstructionDetails;
+  assert.equal(t.data.deliveryInstructions,
+    "Voice instruction, Leave at Door, Don't Ring Bell, Leave near the main gate");
+  assert.equal(d.record_audio, true);
+  assert.equal(d.leave_at_door, true);
+  assert.equal(d.dont_ring_bell, true);
+  assert.equal(d.custom_instruction, 'Leave near the main gate');
+  assert.equal(d.audio_duration_ms, 3000);
+  assert.ok(d.audio_url.startsWith('memory://'));
+});
+
+test('structured instructions reject contradictory flags and wrong customers', async () => {
+  await createOrder();
+  const bad = await post('/orders/OXROTRACK001/delivery-instructions', {
+    deliveryInstructions: { leave_at_door: true, leave_with_guard: true },
+  });
+  assert.equal(bad.status, 400);
+
+  const forbidden = await post('/orders/OXROTRACK001/delivery-instructions', {
+    customerId: 'cust-someone-else',
+    deliveryInstructions: { leave_at_door: true },
+  });
+  assert.equal(forbidden.status, 403);
+
+  const t = await get('/orders/OXROTRACK001/live-tracking');
+  assert.equal(t.data.deliveryInstructionDetails, null);
+});
+
+test('voice without uploaded audio exposes no playable URL', async () => {
+  await createOrder();
+  const saved = await post('/orders/OXROTRACK001/delivery-instructions', {
+    deliveryInstructions: { record_audio: true, leave_at_door: true },
+  });
+  assert.equal(saved.status, 200);
+  const t = await get('/orders/OXROTRACK001/live-tracking');
+  assert.equal(t.data.deliveryInstructionDetails.audio_url, null);
+});
+
 
 test('order messages list/send round-trip', async () => {
   await createOrder();

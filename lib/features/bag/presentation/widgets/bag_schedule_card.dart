@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
+import 'package:oxro/app/widgets/oxro_snack.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/home/presentation/widgets/schedule_sheet.dart';
 
@@ -52,6 +53,36 @@ class _BagScheduleCardState extends State<BagScheduleCard>
       _entrance.forward();
       _pulse.repeat(reverse: true);
     }
+  }
+
+  Future<void> _clearSchedule() async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      barrierDismissible: false,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Cancel scheduled time?'),
+        content: const Text('Your meal will be delivered as soon as possible.'),
+        actions: [
+          TextButton(
+            key: const ValueKey('bag_schedule_clear_keep'),
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Keep schedule'),
+          ),
+          FilledButton(
+            key: const ValueKey('bag_schedule_clear_go'),
+            style: FilledButton.styleFrom(
+              backgroundColor: OxroColors.red,
+              foregroundColor: Colors.white,
+            ),
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Cancel schedule'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    CartStore.instance.setBagSchedule(null);
+    showOxroSnack(context, 'Delivery time cancelled');
   }
 
   @override
@@ -196,6 +227,36 @@ class _BagScheduleCardState extends State<BagScheduleCard>
                       ],
                     ),
                   ),
+                  if (s != null)
+                    Padding(
+                      padding: const EdgeInsets.only(left: 6),
+                      child: Semantics(
+                        button: true,
+                        label: 'Cancel scheduled time',
+                        child: GestureDetector(
+                          key: const ValueKey('bag_schedule_clear'),
+                          behavior: HitTestBehavior.opaque,
+                          onTap: _clearSchedule,
+                          child: Container(
+                            width: 24,
+                            height: 24,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: OxroColors.red.withValues(alpha: 0.10),
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: OxroColors.red.withValues(alpha: 0.35),
+                              ),
+                            ),
+                            child: Icon(
+                              Icons.close_rounded,
+                              size: 13,
+                              color: OxroColors.red,
+                            ),
+                          ),
+                        ),
+                      ),
+                    ),
                 ],
               ),
             ),
