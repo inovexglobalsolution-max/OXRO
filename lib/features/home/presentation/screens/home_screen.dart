@@ -664,6 +664,7 @@ class _HomeScreenState extends State<HomeScreen>
       ),
       bottomNavigationBar: HideableOxroBottomNav(
         visible: navVisible && _tab != 4,
+        showCartPreview: _tab != 2,
         currentIndex: _navIndex,
         onTap: _onNavTap,
         onCartTap: () => _switchTab(2),

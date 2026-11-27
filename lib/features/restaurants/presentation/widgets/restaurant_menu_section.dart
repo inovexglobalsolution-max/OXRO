@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:oxro/app/theme/app_colors.dart';
+import 'package:oxro/app/widgets/adjusted_rating.dart';
 import 'package:oxro/app/widgets/food_image.dart';
 import 'package:oxro/app/widgets/rating_chip.dart';
 import 'package:oxro/app/widgets/veg_mark.dart';
@@ -62,7 +63,13 @@ class RestaurantMenuSection extends StatelessWidget {
                 ),
               ),
               const SizedBox(width: 8),
-              RatingBadge(rating: restaurant.rating),
+              AdjustedRestaurantRating(
+                restaurantId: restaurant.id,
+                restaurantName: restaurant.name,
+                base: restaurant.rating,
+                baseCount: restaurant.ratingCount,
+                builder: (rating) => RatingBadge(rating: rating),
+              ),
             ],
           ),
           const SizedBox(height: 7),

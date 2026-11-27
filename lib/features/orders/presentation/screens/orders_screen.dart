@@ -6,10 +6,15 @@ import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
+import 'package:oxro/app/widgets/press_scale.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
+import 'package:oxro/features/orders/data/order_rating_store.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/orders/presentation/screens/order_details_screen.dart';
+import 'package:oxro/features/orders/presentation/screens/rate_delivery_partner_screen.dart';
+import 'package:oxro/features/orders/presentation/screens/rate_restaurant_screen.dart';
 import 'package:oxro/features/orders/presentation/screens/tracking_screen.dart';
+import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 
 /// 19 My Orders — Active (left) + Past Orders (right).
 /// Mobile: stacked sections. Tablet (≥600): side-by-side Row.
@@ -32,6 +37,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   static const _filters = ['All', 'Active', 'Past'];
 
+  void _handleBack(BuildContext context) {
+    final nav = Navigator.of(context);
+    if (nav.canPop()) {
+      nav.maybePop();
+    } else {
+      widget.onShopNow();
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -42,9 +56,35 @@ class _OrdersScreenState extends State<OrdersScreen> {
           children: [
             Padding(
               padding: EdgeInsets.fromLTRB(context.padX, 12, context.padX, 8),
-              child: const Row(
+              child: Row(
                 children: [
-                  Expanded(
+                  PressScale(
+                    key: const ValueKey('orders_back'),
+                    onTap: () => _handleBack(context),
+                    child: Container(
+                      width: 36,
+                      height: 36,
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: OxroColors.border),
+                        boxShadow: [
+                          BoxShadow(
+                            color: Colors.black.withValues(alpha: 0.04),
+                            blurRadius: 8,
+                            offset: const Offset(0, 3),
+                          ),
+                        ],
+                      ),
+                      child: const Icon(
+                        Icons.arrow_back_rounded,
+                        size: 19,
+                        color: OxroColors.charcoal,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  const Expanded(
                     child: Text(
                       'My Orders',
                       maxLines: 1,
@@ -404,11 +444,85 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   ),
               ],
             ),
+            if (past && o.status == OrderStatus.delivered)
+              ListenableBuilder(
+                listenable: OrderRatingStore.instance,
+                builder: (context, _) {
+                  final ratedPartner = OrderRatingStore.instance
+                      .hasPartnerRated(o.id);
+                  final ratedRestaurant = OrderRatingStore.instance
+                      .hasRestaurantRated(o.id);
+                  return Padding(
+                    padding: const EdgeInsets.only(top: 8),
+                    child: Wrap(
+                      spacing: 8,
+                      runSpacing: 6,
+                      children: [
+                        GestureDetector(
+                          key: ValueKey('rate_partner_${o.id}'),
+                          onTap: () => pushScreen(
+                            context,
+                            RateDeliveryPartnerScreen(
+                              orderId: o.id,
+                              restaurantId: o.restaurantId,
+                              restaurantName: o.kitchenName,
+                            ),
+                          ),
+                          behavior: HitTestBehavior.opaque,
+                          child: _rateChip(
+                            ratedPartner ? 'Partner rated ★' : 'Rate partner',
+                            ratedPartner,
+                          ),
+                        ),
+                        GestureDetector(
+                          key: ValueKey('rate_restaurant_${o.id}'),
+                          onTap: () => pushScreen(
+                            context,
+                            RateRestaurantScreen(
+                              orderId: o.id,
+                              restaurantId: o.restaurantId,
+                              restaurantName: o.kitchenName,
+                              imageUrl: RestaurantRepo.byId(
+                                o.restaurantId ?? '',
+                              )?.imageUrl,
+                              products: o.products,
+                            ),
+                          ),
+                          behavior: HitTestBehavior.opaque,
+                          child: _rateChip(
+                            ratedRestaurant
+                                ? 'Restaurant rated ★'
+                                : 'Rate restaurant',
+                            ratedRestaurant,
+                          ),
+                        ),
+                      ],
+                    ),
+                  );
+                },
+              ),
           ],
         ),
       ),
     );
   }
+
+  Widget _rateChip(String label, bool done) => Container(
+    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+    decoration: BoxDecoration(
+      color: done ? OxroColors.green.withValues(alpha: 0.08) : Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: done ? OxroColors.green : OxroColors.border),
+    ),
+    child: Text(
+      label,
+      style: TextStyle(
+        fontSize: 11,
+        fontWeight: FontWeight.w800,
+        color: done ? OxroColors.green : OxroColors.charcoal,
+      ),
+    ),
+  );
 
   Future<void> _reorder(MockOrder o) async {
     if (o.products.isEmpty) return;

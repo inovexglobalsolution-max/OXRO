@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
+import 'package:oxro/app/widgets/adjusted_rating.dart';
 import 'package:oxro/app/widgets/rating_chip.dart';
 import 'package:oxro/features/restaurants/data/restaurant.dart';
 
@@ -45,7 +46,13 @@ class RestaurantDetailScreen extends StatelessWidget {
                 const SizedBox(height: 8),
                 Row(
                   children: [
-                    RatingChip(rating: restaurant.rating),
+                    AdjustedRestaurantRating(
+                      restaurantId: restaurant.id,
+                      restaurantName: restaurant.name,
+                      base: restaurant.rating,
+                      baseCount: restaurant.ratingCount,
+                      builder: (rating) => RatingChip(rating: rating),
+                    ),
                     const SizedBox(width: 12),
                     Text(
                       '${restaurant.distanceLabel} · ${restaurant.etaLabel}',

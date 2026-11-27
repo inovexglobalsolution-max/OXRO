@@ -194,6 +194,12 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('home_offer_selector')),
+      find.byKey(const ValueKey('home_scroll')),
+      const Offset(0, -300),
+    );
+    await _settle(tester);
     expect(find.byKey(const ValueKey('home_offer_selector')), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('home_offer_selector')));

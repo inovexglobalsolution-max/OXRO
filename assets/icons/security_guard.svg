@@ -1,0 +1,10 @@
+<svg viewBox="0 0 24 24" fill="none" stroke="#0A2472" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" xmlns="http://www.w3.org/2000/svg" width="24" height="24">
+              <!-- Guard peaked cap -->
+              <path d="M7.5 7.5L12 5l4.5 2.5-1 2.2H8.5l-1-2.2z" fill="#0A2472" fill-opacity="0.18"></path>
+              <path d="M7 9.7h10"></path>
+              <!-- Human face -->
+              <circle cx="12" cy="12.2" r="2.6"></circle>
+              <!-- Uniform shoulders & badge -->
+              <path d="M6.5 20.5c.4-3.1 2.7-4.8 5.5-4.8s5.1 1.7 5.5 4.8"></path>
+              <path d="M14.5 18.2h1.5"></path>
+            </svg>

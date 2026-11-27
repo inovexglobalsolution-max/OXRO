@@ -15,6 +15,7 @@ class LiveTracking {
     required this.status,
     required this.estimatedArrivalMinutes,
     this.etaLabel,
+    this.partnerId,
     this.partnerName,
     this.partnerPhone,
     this.partnerPhotoUrl,
@@ -44,6 +45,7 @@ class LiveTracking {
   final int estimatedArrivalMinutes;
   final String? etaLabel;
 
+  final String? partnerId;
   final String? partnerName;
   final String? partnerPhone;
   final String? partnerPhotoUrl;
@@ -100,6 +102,7 @@ class LiveTracking {
       status: (m['status'] as String?) ?? 'unknown',
       estimatedArrivalMinutes: toInt(m['estimatedArrivalMinutes']) ?? 0,
       etaLabel: m['etaLabel'] as String?,
+      partnerId: partner is Map ? partner['id'] as String? : null,
       partnerName: partner is Map ? partner['name'] as String? : null,
       partnerPhone: partner is Map ? partner['phone'] as String? : null,
       partnerPhotoUrl: partner is Map ? partner['photoUrl'] as String? : null,

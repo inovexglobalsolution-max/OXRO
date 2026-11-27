@@ -4,6 +4,7 @@ import 'package:flutter/rendering.dart';
 import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
+import 'package:oxro/app/widgets/adjusted_rating.dart';
 import 'package:oxro/app/widgets/dashed_divider.dart';
 import 'package:oxro/app/widgets/dish_row.dart';
 import 'package:oxro/app/widgets/food_image.dart';
@@ -819,22 +820,28 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                         ),
                       ),
                       const SizedBox(width: 10),
-                      Column(
-                        crossAxisAlignment: CrossAxisAlignment.end,
-                        children: [
-                          RatingBadge(rating: r.rating),
-                          const SizedBox(height: 4),
-                          Text(
-                            '${r.ratingCount ~/ 100 / 10}K ratings',
-                            style: const TextStyle(
-                              fontSize: 10.5,
-                              fontWeight: FontWeight.w600,
-                              color: OxroColors.muted,
-                              decoration: TextDecoration.underline,
-                              decorationColor: OxroColors.muted,
+                      AdjustedRestaurantRating(
+                        restaurantId: r.id,
+                        restaurantName: r.name,
+                        base: r.rating,
+                        baseCount: r.ratingCount,
+                        builder: (rating) => Column(
+                          crossAxisAlignment: CrossAxisAlignment.end,
+                          children: [
+                            RatingBadge(rating: rating),
+                            const SizedBox(height: 4),
+                            Text(
+                              '${r.ratingCount ~/ 100 / 10}K ratings',
+                              style: const TextStyle(
+                                fontSize: 10.5,
+                                fontWeight: FontWeight.w600,
+                                color: OxroColors.muted,
+                                decoration: TextDecoration.underline,
+                                decorationColor: OxroColors.muted,
+                              ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ],
                   ),

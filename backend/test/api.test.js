@@ -18,6 +18,7 @@ const orderStore = require('../services/orderStore');
 const smartChangeStore = require('../services/smartChangeStore');
 const wishlistStore = require('../services/wishlistStore');
 const reviewStore = require('../services/reviewStore');
+const orderReviewStore = require('../services/orderReviewStore');
 const supportStore = require('../services/supportStore');
 const notificationStore = require('../services/notificationStore');
 const searchHistoryStore = require('../services/searchHistoryStore');
@@ -45,6 +46,7 @@ beforeEach(() => {
   smartChangeStore.resetForTests();
   wishlistStore.resetForTests();
   reviewStore.resetForTests();
+  orderReviewStore.resetForTests();
   supportStore.resetForTests();
   notificationStore.resetForTests();
   searchHistoryStore.resetForTests();
@@ -443,6 +445,70 @@ test('reviews: upsert one per product + list', async () => {
     rating: 9,
   });
   assert.equal(bad.status, 400);
+});
+
+test('order ratings: partner + restaurant merge, validation and photos', async () => {
+  const empty = await get('/order-ratings?customerId=cust-1');
+  assert.deepEqual(empty.data.ratings, []);
+
+  const partner = await post('/order-ratings', {
+    customerId: 'cust-1',
+    orderId: 'O1',
+    partnerId: 'DP1',
+    partnerName: 'Rathan',
+    partnerStars: 4,
+    partnerTags: ['Polite & friendly'],
+    partnerNote: 'On time',
+  });
+  assert.equal(partner.status, 201);
+  assert.equal(partner.data.rating.partnerStars, 4);
+
+  const restaurant = await post('/order-ratings', {
+    customerId: 'cust-1',
+    orderId: 'O1',
+    restaurantId: 'r_paradise',
+    restaurantStars: 5,
+    restaurantTags: ['Tasty food'],
+    dishStars: [{ dishId: 77001, stars: 4 }],
+  });
+  assert.equal(restaurant.status, 201);
+  assert.equal(restaurant.data.rating.partnerStars, 4);
+  assert.equal(restaurant.data.rating.restaurantStars, 5);
+  assert.equal(restaurant.data.rating.dishStars[0].dishId, 77001);
+
+  const list = await get('/order-ratings?customerId=cust-1');
+  assert.equal(list.data.ratings.length, 1);
+  assert.equal(list.data.ratings[0].restaurantStars, 5);
+
+  const bad = await post('/order-ratings', {
+    customerId: 'cust-1',
+    orderId: 'O1',
+    restaurantStars: 9,
+  });
+  assert.equal(bad.status, 400);
+
+  const nothing = await post('/order-ratings', {
+    customerId: 'cust-1',
+    orderId: 'O2',
+  });
+  assert.equal(nothing.status, 400);
+
+  const photo = await post('/order-ratings/photos', {
+    customerId: 'cust-1',
+    orderId: 'O1',
+    base64: Buffer.from('fake-jpeg').toString('base64'),
+    mime: 'image/jpeg',
+    index: 0,
+  });
+  assert.equal(photo.status, 201);
+  assert.ok(photo.data.path.startsWith('ratings/cust-1/O1/'));
+
+  const badPhoto = await post('/order-ratings/photos', {
+    customerId: 'cust-1',
+    orderId: 'O1',
+    base64: 'not-base64***',
+  });
+  assert.equal(badPhoto.status, 400);
 });
 
 test('support: create ticket + list', async () => {

@@ -30,7 +30,7 @@ function providerConfig() {
     return {
       provider: 'gemini',
       key: String(process.env.GEMINI_API_KEY || '').trim(),
-      model: String(process.env.AI_MODEL || 'gemini-2.0-flash').trim(),
+      model: String(process.env.AI_MODEL || 'gemini-2.5-flash').trim(),
     };
   }
   return { provider: explicit || '', key: '', model: '' };

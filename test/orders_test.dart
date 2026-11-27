@@ -478,7 +478,7 @@ void main() {
     }
   });
 
-  testWidgets('20 details renders hero + items + bill', (tester) async {
+  testWidgets('20 details renders full invoice', (tester) async {
     OrderStore.resetForTests();
     await tester.pumpWidget(
       const MaterialApp(home: OrderDetailsScreen(orderId: 'OXRO123457')),
@@ -486,12 +486,13 @@ void main() {
     await _settle(tester);
 
     expect(find.byKey(const ValueKey('details_screen')), findsOneWidget);
-    expect(find.byKey(const ValueKey('details_id')), findsOneWidget);
+    expect(find.text('OXRO'), findsOneWidget);
+    expect(find.text('DELIVERED TO'), findsOneWidget);
     expect(find.text('ITEMS'), findsOneWidget);
-    expect(find.text('Delivery Address'), findsOneWidget);
-    expect(find.text('Total Amount'), findsOneWidget);
-    expect(find.byKey(const ValueKey('details_track')), findsOneWidget);
-    expect(find.byKey(const ValueKey('details_return')), findsOneWidget);
+    expect(find.text('PAYMENT SUMMARY'), findsOneWidget);
+    expect(find.text('Grand Total'), findsOneWidget);
+    expect(find.byKey(const ValueKey('invoice_download')), findsOneWidget);
+    expect(find.byKey(const ValueKey('invoice_share')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
@@ -508,47 +509,6 @@ void main() {
     await _settle(tester);
     expect(find.byKey(const ValueKey('details_screen')), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('details_track')));
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('track_screen')), findsOneWidget);
-    expect(tester.takeException(), isNull);
-    await _dispose(tester);
-  });
-
-  testWidgets('20 details PREMIUM ad dismisses', (tester) async {
-    OrderStore.resetForTests();
-    await tester.pumpWidget(
-      const MaterialApp(home: OrderDetailsScreen(orderId: 'OXRO123457')),
-    );
-    await _settle(tester);
-
-    final banner = find.byKey(const ValueKey('details_ad_banner'));
-    await tester.ensureVisible(banner);
-    await _settle(tester);
-    expect(banner, findsOneWidget);
-    expect(find.text('FREE DELIVERY'), findsOneWidget);
-    expect(find.text('On every order above ₹199.'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('details_ad_dismiss')));
-    await _settle(tester);
-    expect(banner, findsNothing);
-    expect(tester.takeException(), isNull);
-    await _dispose(tester);
-  });
-
-  testWidgets('20 details PREMIUM ad opens membership', (tester) async {
-    OrderStore.resetForTests();
-    await tester.pumpWidget(
-      const MaterialApp(home: OrderDetailsScreen(orderId: 'OXRO123457')),
-    );
-    await _settle(tester);
-
-    final cta = find.byKey(const ValueKey('details_ad_cta'));
-    await tester.ensureVisible(cta);
-    await _settle(tester);
-    await tester.tap(cta);
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('premium_screen')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
@@ -569,8 +529,8 @@ void main() {
       const Offset(0, -1200),
     );
     await _settle(tester);
-    expect(find.byKey(const ValueKey('details_ad_banner')), findsOneWidget);
-    expect(find.text('Total Amount'), findsOneWidget);
+    expect(find.text('Grand Total'), findsOneWidget);
+    expect(find.byKey(const ValueKey('invoice_share')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });

@@ -136,6 +136,12 @@ void main() {
     await tester.tap(find.text('Verify'));
     await _pumpFrames(tester, 8);
     expect(find.textContaining('Welcome to OXRO, Priya!'), findsNothing);
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('home_quick_cats')),
+      find.byKey(const ValueKey('home_scroll')),
+      const Offset(0, -300),
+    );
+    await _pumpFrames(tester);
     expect(find.byKey(const ValueKey('home_quick_cats')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
@@ -167,6 +173,12 @@ void main() {
     expect(find.byKey(const ValueKey('otp_success_tick')), findsOneWidget);
     await _pumpFrames(tester, 6);
     expect(find.text('OXRO Home'), findsNothing);
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('home_quick_cats')),
+      find.byKey(const ValueKey('home_scroll')),
+      const Offset(0, -300),
+    );
+    await _pumpFrames(tester);
     expect(find.byKey(const ValueKey('home_quick_cats')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
@@ -183,6 +195,12 @@ void main() {
     await tester.tap(find.text('Verify'));
     await _pumpFrames(tester, 8);
     expect(find.text('OXRO Home'), findsNothing);
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('home_quick_cats')),
+      find.byKey(const ValueKey('home_scroll')),
+      const Offset(0, -300),
+    );
+    await _pumpFrames(tester);
     expect(find.byKey(const ValueKey('home_quick_cats')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);

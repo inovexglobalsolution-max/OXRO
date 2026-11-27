@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -16,12 +17,14 @@ import 'package:oxro/app/routing/directions_client.dart';
 import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
+import 'package:oxro/app/widgets/adjusted_rating.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
 import 'package:oxro/app/widgets/press_scale.dart';
 import 'package:oxro/features/address/data/address_store.dart';
 import 'package:oxro/features/categories/presentation/screens/sub_category_screen.dart';
 import 'package:oxro/features/help/presentation/screens/help_screen.dart';
 import 'package:oxro/features/home/data/home_data.dart';
+import 'package:oxro/features/offers/presentation/screens/offers_screen.dart';
 import 'package:oxro/features/orders/data/delivery_audio_service.dart';
 import 'package:oxro/features/orders/data/delivery_instructions.dart';
 import 'package:oxro/features/orders/data/delivery_instructions_store.dart';
@@ -29,7 +32,8 @@ import 'package:oxro/features/orders/data/order_pricing.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/orders/presentation/screens/order_chat_screen.dart';
 import 'package:oxro/features/orders/presentation/screens/order_details_screen.dart';
-import 'package:oxro/features/premium/data/premium_store.dart';
+import 'package:oxro/features/orders/presentation/screens/rate_delivery_partner_screen.dart';
+import 'package:oxro/features/orders/presentation/screens/rate_restaurant_screen.dart';
 import 'package:oxro/features/premium/presentation/screens/premium_screen.dart';
 import 'package:oxro/features/restaurants/data/restaurant.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
@@ -37,6 +41,16 @@ import 'package:oxro/features/restaurants/presentation/screens/restaurant_screen
 
 const _blue = Color(0xFF1769FF);
 const _blueDeep = Color(0xFF0D47C9);
+
+const _diNavy = Color(0xFF0A2472);
+const _diTint = Color(0xFFEDF1FB);
+const _diOrange = Color(0xFFFF5A1F);
+const _diRed = Color(0xFFDC2626);
+const _diGreen = Color(0xFF10B981);
+const _diInk = Color(0xFF1B1B20);
+const _diMuted = Color(0xFF5C5E69);
+const _diOutline = Color(0xFFE5E2DC);
+const _diSuggestions = ['2nd floor', 'Near main gate', 'Leave at reception'];
 
 class TrackingScreen extends StatefulWidget {
   const TrackingScreen({super.key, required this.orderId});
@@ -47,6 +61,10 @@ class TrackingScreen extends StatefulWidget {
   /// so widget tests stay deterministic offline.
   @visibleForTesting
   static LiveTracking? debugTrackingOverride;
+
+  /// Temporary QA seam: renders this screen as delivered so the rating
+  /// entry points can be reviewed before the real delivery flow exists.
+  static bool debugForceDeliveredStatus = false;
 
   @override
   State<TrackingScreen> createState() => _TrackingScreenState();
@@ -82,6 +100,7 @@ class _TrackingScreenState extends State<TrackingScreen>
   DeliveryInstructions _draft = const DeliveryInstructions();
   bool _customTile = false;
   bool _savingInstructions = false;
+  bool _instructionsSaved = false;
   String? _instructionError;
   final ValueNotifier<double> _collapse = ValueNotifier(0);
   late final AnimationController _entry;
@@ -339,8 +358,132 @@ class _TrackingScreenState extends State<TrackingScreen>
     pushScreen(context, RestaurantScreen(restaurantId: id));
   }
 
+  void _openRestaurantChat(String? kitchenName, Restaurant? restaurant) {
+    final name = kitchenName ?? restaurant?.name;
+    pushScreen(
+      context,
+      OrderChatScreen(orderId: widget.orderId, partnerName: name),
+    );
+  }
+
+  Future<void> _callRestaurant(String phone) async {
+    final p = phone.trim().isEmpty ? '+919876543210' : phone.trim();
+    final normalized = p.startsWith('+') ? p : '+91$p';
+    final uri = Uri.parse('tel:$normalized');
+    if (await canLaunchUrl(uri)) {
+      await launchUrl(uri);
+      return;
+    }
+    if (!mounted) return;
+    showOxroSnack(context, 'Could not place the call');
+  }
+
   void _openOrderDetails() {
     pushScreen(context, OrderDetailsScreen(orderId: widget.orderId));
+  }
+
+  Widget _rateBanner(
+    BuildContext context, {
+    required String? kitchenId,
+    required String? kitchenName,
+    required Restaurant? restaurant,
+  }) {
+    return Container(
+      key: const ValueKey('track_rate_banner'),
+      padding: EdgeInsets.all(context.rs(12)),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(18),
+        border: Border.all(color: OxroColors.border),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Rate your order',
+            style: TextStyle(
+              fontSize: context.font(14),
+              fontWeight: FontWeight.w900,
+              color: OxroColors.charcoal,
+            ),
+          ),
+          const SizedBox(height: 4),
+          const Text(
+            'Your feedback helps the partner and the kitchen.',
+            style: TextStyle(fontSize: 12, color: OxroColors.muted),
+          ),
+          const SizedBox(height: 10),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              OutlinedButton.icon(
+                key: const ValueKey('track_rate_banner_partner'),
+                onPressed: () => _ratePartner(_live),
+                icon: const Icon(Icons.two_wheeler_rounded, size: 16),
+                label: const Text('Rate delivery'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: OxroColors.primary,
+                  side: const BorderSide(color: OxroColors.primary),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+              OutlinedButton.icon(
+                key: const ValueKey('track_rate_banner_restaurant'),
+                onPressed: () =>
+                    _rateRestaurant(kitchenId, kitchenName, restaurant),
+                icon: const Icon(Icons.restaurant_rounded, size: 16),
+                label: const Text('Rate restaurant'),
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: OxroColors.primary,
+                  side: const BorderSide(color: OxroColors.primary),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(12),
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  void _ratePartner(LiveTracking? live) {
+    final order = OrderStore.instance.byId(widget.orderId);
+    pushScreen(
+      context,
+      RateDeliveryPartnerScreen(
+        orderId: widget.orderId,
+        partnerId: live?.partnerId,
+        partnerName: live?.partnerName,
+        partnerPhotoUrl: live?.partnerPhotoUrl,
+        partnerRating: live?.partnerRating,
+        restaurantId: order?.restaurantId,
+        restaurantName: order?.kitchenName,
+      ),
+    );
+  }
+
+  void _rateRestaurant(
+    String? kitchenId,
+    String? kitchenName,
+    Restaurant? restaurant,
+  ) {
+    final order = OrderStore.instance.byId(widget.orderId);
+    pushScreen(
+      context,
+      RateRestaurantScreen(
+        orderId: widget.orderId,
+        restaurantId: kitchenId ?? order?.restaurantId,
+        restaurantName: kitchenName ?? restaurant?.name ?? order?.kitchenName,
+        cuisines: restaurant?.cuisineLabel,
+        imageUrl: restaurant?.imageUrl,
+        products: order?.products ?? const [],
+      ),
+    );
   }
 
   void _openChat() {
@@ -393,7 +536,9 @@ class _TrackingScreenState extends State<TrackingScreen>
   Widget build(BuildContext context) {
     final store = OrderStore.instance;
     final order = store.byId(widget.orderId);
-    final status = store.statusOf(widget.orderId);
+    final status = TrackingScreen.debugForceDeliveredStatus
+        ? OrderStatus.delivered
+        : store.statusOf(widget.orderId);
     final kitchenId = order?.restaurantId;
     final kitchenName = order?.kitchenName;
     final restaurant = kitchenId == null
@@ -434,6 +579,18 @@ class _TrackingScreenState extends State<TrackingScreen>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _in(0.02, _messageCard(context)),
+                      if (status == OrderStatus.delivered) ...[
+                        SizedBox(height: context.rs(12)),
+                        _in(
+                          0.02,
+                          _rateBanner(
+                            context,
+                            kitchenId: kitchenId,
+                            kitchenName: kitchenName,
+                            restaurant: restaurant,
+                          ),
+                        ),
+                      ],
                       SizedBox(height: context.rs(12)),
                       _in(
                         0,
@@ -1093,14 +1250,20 @@ class _TrackingScreenState extends State<TrackingScreen>
                             color: OxroColors.gold,
                           ),
                           Flexible(
-                            child: Text(
-                              ' ${live?.partnerRating?.toStringAsFixed(1) ?? '4.8'} • ',
-                              maxLines: 1,
-                              overflow: TextOverflow.ellipsis,
-                              style: const TextStyle(
-                                fontSize: 11.5,
-                                fontWeight: FontWeight.w700,
-                                color: OxroColors.charcoal,
+                            child: AdjustedPartnerRating(
+                              partnerId: live?.partnerId,
+                              partnerName: partnerName,
+                              base: live?.partnerRating ?? 4.8,
+                              baseCount: live?.partnerCompletedDeliveries ?? 0,
+                              builder: (rating) => Text(
+                                ' ${rating.toStringAsFixed(1)} • ',
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 11.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: OxroColors.charcoal,
+                                ),
                               ),
                             ),
                           ),
@@ -1175,6 +1338,52 @@ class _TrackingScreenState extends State<TrackingScreen>
               const Icon(Icons.chevron_right_rounded, color: OxroColors.muted),
             ],
           ),
+          if (status == OrderStatus.delivered) ...[
+            const SizedBox(height: 10),
+            GestureDetector(
+              key: const ValueKey('track_rate_btn'),
+              onTap: () => _ratePartner(live),
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 8,
+                ),
+                decoration: BoxDecoration(
+                  color: OxroColors.primary.withValues(alpha: 0.08),
+                  borderRadius: BorderRadius.circular(10),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.star_border_rounded,
+                      size: 17,
+                      color: OxroColors.primary,
+                    ),
+                    SizedBox(width: context.rs(8)),
+                    const Expanded(
+                      child: Text(
+                        'Rate this delivery',
+                        style: TextStyle(
+                          fontSize: 12.5,
+                          fontWeight: FontWeight.w800,
+                          color: OxroColors.primary,
+                        ),
+                      ),
+                    ),
+                    const Text(
+                      '›',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w900,
+                        color: OxroColors.primary,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          ],
         ],
       ),
     );
@@ -1251,6 +1460,7 @@ class _TrackingScreenState extends State<TrackingScreen>
       _instructionsOpen = open;
       _instructionError = null;
       if (open) {
+        _instructionsSaved = false;
         final saved =
             _live?.deliveryInstructionDetails ??
             DeliveryInstructionsStore.instance.get(widget.orderId);
@@ -1273,6 +1483,7 @@ class _TrackingScreenState extends State<TrackingScreen>
   void _toggleInstruction(String key) {
     setState(() {
       _instructionError = null;
+      _instructionsSaved = false;
       switch (key) {
         case 'door':
           _draft = _draft.copyWith(
@@ -1286,11 +1497,27 @@ class _TrackingScreenState extends State<TrackingScreen>
           );
         case 'bell':
           _draft = _draft.copyWith(dontRingBell: !_draft.dontRingBell);
+        case 'dog':
+          _draft = _draft.copyWith(bewareOfDog: !_draft.bewareOfDog);
+        case 'call':
+          _draft = _draft.copyWith(avoidCalling: !_draft.avoidCalling);
+        case 'arrival':
+          _draft = _draft.copyWith(callOnArrival: !_draft.callOnArrival);
         case 'custom':
           _customTile = !_customTile;
           if (!_customTile) _customInstructionController.clear();
       }
     });
+  }
+
+  void _addNoteSuggestion(String value) {
+    final current = _customInstructionController.text.trim();
+    final next = current.isEmpty ? value : '$current, $value';
+    _customInstructionController.value = TextEditingValue(
+      text: next,
+      selection: TextSelection.collapsed(offset: next.length),
+    );
+    setState(() => _instructionsSaved = false);
   }
 
   Future<void> _toggleRecording() async {
@@ -1385,89 +1612,120 @@ class _TrackingScreenState extends State<TrackingScreen>
 
   Widget _diTile({
     required String key,
-    required IconData icon,
     required String title,
-    required String subtitle,
     required bool selected,
     VoidCallback? onTap,
+    IconData? icon,
+    String? svgAsset,
+    bool recording = false,
   }) {
+    final color = recording
+        ? _diRed
+        : selected
+        ? _diOrange
+        : _diNavy;
     return Semantics(
       button: true,
       selected: selected,
       label: title,
-      child: InkWell(
+      child: PressScale(
         key: ValueKey(key),
         onTap: onTap,
-        borderRadius: BorderRadius.circular(14),
-        child: Container(
+        scale: 0.97,
+        child: AnimatedContainer(
+          duration: const Duration(milliseconds: 200),
           padding: EdgeInsets.all(context.rs(10)),
           decoration: BoxDecoration(
-            color: selected ? OxroColors.instructionBluePale : Colors.white,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: selected ? OxroColors.instructionBlue : OxroColors.border,
-              width: selected ? 1.6 : 1,
+              width: 1.5,
+              color: recording
+                  ? _diRed
+                  : selected
+                  ? _diOrange
+                  : _diNavy.withValues(alpha: 0.22),
             ),
+            gradient: LinearGradient(
+              begin: const Alignment(-.47, -1),
+              end: const Alignment(.47, 1),
+              colors: recording
+                  ? const [Color(0xFFFFF5F5), Color(0xFFFFE4E6)]
+                  : selected
+                  ? const [Color(0xFFFFFDFB), Color(0xFFFFF2EC)]
+                  : const [Color(0xFFF8FAFF), _diTint],
+            ),
+            boxShadow: recording
+                ? const [
+                    BoxShadow(
+                      color: Color(0x29DC2626),
+                      blurRadius: 12,
+                      offset: Offset(0, 4),
+                    ),
+                  ]
+                : selected
+                ? const [
+                    BoxShadow(
+                      color: Color(0x24FF5A1F),
+                      blurRadius: 12,
+                      offset: Offset(0, 4),
+                    ),
+                  ]
+                : const [],
           ),
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
-            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Icon(
-                    icon,
-                    size: 22,
-                    color: selected
-                        ? OxroColors.instructionBlue
-                        : OxroColors.charcoal,
-                  ),
-                  Container(
-                    width: 18,
-                    height: 18,
-                    decoration: BoxDecoration(
-                      color: selected
-                          ? OxroColors.instructionBlue
-                          : Colors.transparent,
-                      borderRadius: BorderRadius.circular(5),
-                      border: Border.all(
-                        color: selected
-                            ? OxroColors.instructionBlue
-                            : OxroColors.border,
-                      ),
-                    ),
-                    child: selected
-                        ? const Icon(Icons.check, size: 13, color: Colors.white)
-                        : null,
-                  ),
+                  if (svgAsset != null)
+                    SvgPicture.asset(
+                      svgAsset,
+                      width: 22,
+                      height: 22,
+                      colorFilter: ColorFilter.mode(color, BlendMode.srcIn),
+                    )
+                  else
+                    Icon(icon, size: 22, color: color),
+                  _diCheck(selected),
                 ],
               ),
-              SizedBox(height: context.rs(8)),
               Text(
                 title,
                 maxLines: 2,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
                   fontSize: context.font(12),
-                  fontWeight: FontWeight.w800,
-                  color: OxroColors.charcoal,
-                ),
-              ),
-              const SizedBox(height: 2),
-              Text(
-                subtitle,
-                maxLines: 2,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: context.font(10),
-                  color: OxroColors.muted,
+                  height: 16 / 12,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -.1,
+                  color: _diInk,
                 ),
               ),
             ],
           ),
         ),
       ),
+    );
+  }
+
+  Widget _diCheck(bool checked) {
+    return AnimatedContainer(
+      duration: const Duration(milliseconds: 180),
+      width: 18,
+      height: 18,
+      decoration: BoxDecoration(
+        color: checked ? _diOrange : Colors.white,
+        borderRadius: BorderRadius.circular(5),
+        border: Border.all(
+          color: checked ? _diOrange : _diNavy.withValues(alpha: 0.35),
+          width: 1.5,
+        ),
+      ),
+      child: checked
+          ? const Icon(Icons.check, size: 13, color: Colors.white)
+          : null,
     );
   }
 
@@ -1483,13 +1741,16 @@ class _TrackingScreenState extends State<TrackingScreen>
         final label = recording
             ? 'Recording... ${formatAudioDuration(_audio.elapsedSeconds.value)}'
             : 'Voice instruction · ${formatAudioDuration(_audio.elapsedSeconds.value)}';
-        return Container(
+        return AnimatedContainer(
+          duration: const Duration(milliseconds: 180),
           padding: EdgeInsets.all(context.rs(10)),
           decoration: BoxDecoration(
-            color: OxroColors.instructionBluePale,
+            color: recording ? const Color(0xFFFFF5F5) : _diTint,
             borderRadius: BorderRadius.circular(14),
             border: Border.all(
-              color: OxroColors.instructionBlue.withValues(alpha: 0.35),
+              color: recording
+                  ? _diRed.withValues(alpha: 0.45)
+                  : _diNavy.withValues(alpha: 0.18),
             ),
           ),
           child: Column(
@@ -1500,7 +1761,7 @@ class _TrackingScreenState extends State<TrackingScreen>
                   Icon(
                     Icons.mic_rounded,
                     size: 16,
-                    color: recording ? Colors.red : OxroColors.instructionBlue,
+                    color: recording ? _diRed : _diNavy,
                   ),
                   const SizedBox(width: 8),
                   Expanded(
@@ -1512,7 +1773,7 @@ class _TrackingScreenState extends State<TrackingScreen>
                       style: TextStyle(
                         fontSize: context.font(12),
                         fontWeight: FontWeight.w800,
-                        color: OxroColors.charcoal,
+                        color: recording ? _diRed : _diInk,
                       ),
                     ),
                   ),
@@ -1528,7 +1789,8 @@ class _TrackingScreenState extends State<TrackingScreen>
                       key: const ValueKey('di_stop'),
                       onPressed: _stopRecording,
                       style: FilledButton.styleFrom(
-                        backgroundColor: OxroColors.instructionBlue,
+                        backgroundColor: _diRed,
+                        foregroundColor: Colors.white,
                       ),
                       icon: const Icon(Icons.stop, size: 16),
                       label: const Text('Stop'),
@@ -1538,7 +1800,8 @@ class _TrackingScreenState extends State<TrackingScreen>
                       key: const ValueKey('di_play'),
                       onPressed: _audio.playing.value ? null : _playRecording,
                       style: FilledButton.styleFrom(
-                        backgroundColor: OxroColors.instructionBlue,
+                        backgroundColor: _diNavy,
+                        foregroundColor: Colors.white,
                       ),
                       icon: const Icon(Icons.play_arrow, size: 16),
                       label: const Text('Play'),
@@ -1600,13 +1863,13 @@ class _TrackingScreenState extends State<TrackingScreen>
         ),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: OxroColors.border),
-          boxShadow: [
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(color: _diOutline),
+          boxShadow: const [
             BoxShadow(
-              color: OxroColors.charcoal.withValues(alpha: 0.05),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
+              color: Color(0x1A0A2472),
+              blurRadius: 28,
+              offset: Offset(0, 10),
             ),
           ],
         ),
@@ -1622,49 +1885,39 @@ class _TrackingScreenState extends State<TrackingScreen>
                       'Instructions are locked after pickup',
                     )
                   : _toggleInstructions,
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(16),
               child: Row(
                 children: [
                   Container(
                     width: context.rs(40),
                     height: context.rs(40),
                     alignment: Alignment.center,
-                    decoration: const BoxDecoration(
-                      color: OxroColors.instructionBluePale,
+                    decoration: BoxDecoration(
+                      color: _diTint,
                       shape: BoxShape.circle,
+                      border: Border.all(
+                        color: _diNavy.withValues(alpha: 0.15),
+                      ),
                     ),
                     child: const Icon(
                       Icons.location_on_outlined,
                       size: 20,
-                      color: OxroColors.instructionBlue,
+                      color: _diNavy,
                     ),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          'Add delivery instructions',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: context.font(15),
-                            fontWeight: FontWeight.w900,
-                            color: OxroColors.charcoal,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          'Voice instructions and leave at door',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: context.font(11),
-                            color: OxroColors.muted,
-                          ),
-                        ),
-                      ],
+                    child: Text(
+                      'Add delivery instructions',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: context.font(15),
+                        height: 20 / 15,
+                        fontWeight: FontWeight.w700,
+                        letterSpacing: -.15,
+                        color: _diInk,
+                      ),
                     ),
                   ),
                   if (locked && effective.hasAny)
@@ -1686,11 +1939,15 @@ class _TrackingScreenState extends State<TrackingScreen>
                         ),
                       ),
                     ),
-                  Icon(
-                    _instructionsOpen
-                        ? Icons.keyboard_arrow_up_rounded
-                        : Icons.keyboard_arrow_down_rounded,
-                    color: OxroColors.muted,
+                  const SizedBox(width: 6),
+                  AnimatedRotation(
+                    turns: _instructionsOpen ? 0 : 0.5,
+                    duration: const Duration(milliseconds: 200),
+                    child: const Icon(
+                      Icons.keyboard_arrow_up,
+                      size: 20,
+                      color: _diMuted,
+                    ),
                   ),
                 ],
               ),
@@ -1699,14 +1956,42 @@ class _TrackingScreenState extends State<TrackingScreen>
               Padding(
                 key: const ValueKey('track_instructions_preview'),
                 padding: EdgeInsets.only(top: context.rs(8)),
-                child: Text(
-                  preview,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: TextStyle(
-                    fontSize: context.font(11.5),
-                    color: OxroColors.muted,
-                  ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (_instructionsSaved) ...[
+                      Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 2,
+                        ),
+                        decoration: BoxDecoration(
+                          color: _diGreen.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(999),
+                        ),
+                        child: Text(
+                          'Instructions saved ✓',
+                          style: TextStyle(
+                            fontSize: context.font(10),
+                            fontWeight: FontWeight.w700,
+                            color: _diGreen,
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                    ],
+                    Expanded(
+                      child: Text(
+                        preview,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: context.font(11.5),
+                          color: OxroColors.muted,
+                        ),
+                      ),
+                    ),
+                  ],
                 ),
               ),
             if (_instructionsOpen)
@@ -1715,66 +2000,105 @@ class _TrackingScreenState extends State<TrackingScreen>
                 child: Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    LayoutBuilder(
-                      builder: (context, constraints) {
-                        final cols = constraints.maxWidth >= 420 ? 3 : 2;
-                        return GridView.count(
-                          crossAxisCount: cols,
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          mainAxisSpacing: 8,
-                          crossAxisSpacing: 8,
-                          childAspectRatio: cols == 3 ? 0.92 : 1.02,
-                          children: [
-                            _diTile(
-                              key: 'di_audio_tile',
-                              icon: Icons.mic_none_rounded,
-                              title: 'Record Audio',
-                              subtitle: 'Tap to record',
-                              selected: _draft.recordAudio,
-                              onTap: locked ? null : _toggleRecording,
+                    ListenableBuilder(
+                      listenable: _audio.recording,
+                      builder: (context, _) {
+                        final tiles = <Widget>[
+                          _diTile(
+                            key: 'di_audio_tile',
+                            icon: Icons.mic_none_rounded,
+                            title: 'Record Audio',
+                            selected: _draft.recordAudio,
+                            recording: _audio.recording.value,
+                            onTap: locked ? null : _toggleRecording,
+                          ),
+                          _diTile(
+                            key: 'di_door_tile',
+                            icon: Icons.door_front_door_outlined,
+                            title: 'Leave at Door',
+                            selected: _draft.leaveAtDoor,
+                            onTap: locked
+                                ? null
+                                : () => _toggleInstruction('door'),
+                          ),
+                          _diTile(
+                            key: 'di_guard_tile',
+                            svgAsset: 'assets/icons/security_guard.svg',
+                            title: 'Leave with Guard',
+                            selected: _draft.leaveWithGuard,
+                            onTap: locked
+                                ? null
+                                : () => _toggleInstruction('guard'),
+                          ),
+                          _diTile(
+                            key: 'di_bell_tile',
+                            icon: Icons.notifications_off_outlined,
+                            title: "Don't Ring Bell",
+                            selected: _draft.dontRingBell,
+                            onTap: locked
+                                ? null
+                                : () => _toggleInstruction('bell'),
+                          ),
+                          _diTile(
+                            key: 'di_dog_tile',
+                            icon: Icons.pets_outlined,
+                            title: 'Beware of Dog',
+                            selected: _draft.bewareOfDog,
+                            onTap: locked
+                                ? null
+                                : () => _toggleInstruction('dog'),
+                          ),
+                          _diTile(
+                            key: 'di_call_tile',
+                            icon: Icons.phone_disabled_outlined,
+                            title: 'Avoid Calling',
+                            selected: _draft.avoidCalling,
+                            onTap: locked
+                                ? null
+                                : () => _toggleInstruction('call'),
+                          ),
+                          _diTile(
+                            key: 'di_arrival_tile',
+                            icon: Icons.phone_in_talk_outlined,
+                            title: 'Call on Arrival',
+                            selected: _draft.callOnArrival,
+                            onTap: locked
+                                ? null
+                                : () => _toggleInstruction('arrival'),
+                          ),
+                          _diTile(
+                            key: 'di_custom_tile',
+                            icon: Icons.edit_outlined,
+                            title: 'Custom Instruction',
+                            selected: _customTile,
+                            onTap: locked
+                                ? null
+                                : () => _toggleInstruction('custom'),
+                          ),
+                        ];
+                        return SizedBox(
+                          height: context.rs(112),
+                          child: ScrollConfiguration(
+                            behavior: ScrollConfiguration.of(
+                              context,
+                            ).copyWith(scrollbars: false),
+                            child: SingleChildScrollView(
+                              scrollDirection: Axis.horizontal,
+                              padding: const EdgeInsets.fromLTRB(2, 2, 2, 6),
+                              child: Row(
+                                children: [
+                                  for (var i = 0; i < tiles.length; i++) ...[
+                                    if (i > 0) const SizedBox(width: 10),
+                                    SizedBox(
+                                      width: context.rs(112),
+                                      height: context.rs(104),
+                                      child: tiles[i],
+                                    ),
+                                  ],
+                                ],
+                              ),
                             ),
-                            _diTile(
-                              key: 'di_door_tile',
-                              icon: Icons.door_front_door_outlined,
-                              title: 'Leave at Door',
-                              subtitle: 'Leave near the door',
-                              selected: _draft.leaveAtDoor,
-                              onTap: locked
-                                  ? null
-                                  : () => _toggleInstruction('door'),
-                            ),
-                            _diTile(
-                              key: 'di_guard_tile',
-                              icon: Icons.shield_outlined,
-                              title: 'Leave with Guard',
-                              subtitle: 'Give it to security',
-                              selected: _draft.leaveWithGuard,
-                              onTap: locked
-                                  ? null
-                                  : () => _toggleInstruction('guard'),
-                            ),
-                            _diTile(
-                              key: 'di_bell_tile',
-                              icon: Icons.notifications_off_outlined,
-                              title: "Don't Ring Bell",
-                              subtitle: "Please don't ring",
-                              selected: _draft.dontRingBell,
-                              onTap: locked
-                                  ? null
-                                  : () => _toggleInstruction('bell'),
-                            ),
-                            _diTile(
-                              key: 'di_custom_tile',
-                              icon: Icons.edit_outlined,
-                              title: 'Custom Instruction',
-                              subtitle: 'Add your own note',
-                              selected: _customTile,
-                              onTap: locked
-                                  ? null
-                                  : () => _toggleInstruction('custom'),
-                            ),
-                          ],
+                          ),
                         );
                       },
                     ),
@@ -1790,28 +2114,94 @@ class _TrackingScreenState extends State<TrackingScreen>
                         padding: const EdgeInsets.only(top: 10),
                         child: KeyedSubtree(
                           key: const ValueKey('track_custom_instruction'),
-                          child: TextField(
-                            key: const ValueKey('di_custom_field'),
-                            controller: _customInstructionController,
-                            enabled: !locked,
-                            maxLines: 2,
-                            minLines: 1,
-                            textInputAction: TextInputAction.done,
-                            decoration: InputDecoration(
-                              hintText: 'e.g. Leave near the main gate',
-                              contentPadding: const EdgeInsets.symmetric(
-                                horizontal: 12,
-                                vertical: 10,
-                              ),
-                              filled: true,
-                              fillColor: Colors.white,
-                              border: OutlineInputBorder(
-                                borderRadius: BorderRadius.circular(12),
-                                borderSide: const BorderSide(
-                                  color: OxroColors.border,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Container(
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 12,
+                                  vertical: 8,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: const Color(0xFFF5F3EF),
+                                  borderRadius: BorderRadius.circular(12),
+                                  border: Border.all(color: _diOutline),
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.edit_note,
+                                      color: _diNavy,
+                                      size: 18,
+                                    ),
+                                    const SizedBox(width: 8),
+                                    Expanded(
+                                      child: TextField(
+                                        key: const ValueKey('di_custom_field'),
+                                        controller:
+                                            _customInstructionController,
+                                        enabled: !locked,
+                                        maxLines: 2,
+                                        minLines: 1,
+                                        textInputAction: TextInputAction.done,
+                                        style: TextStyle(
+                                          fontSize: context.font(12),
+                                          fontWeight: FontWeight.w500,
+                                          color: _diInk,
+                                        ),
+                                        decoration: InputDecoration(
+                                          isDense: true,
+                                          border: InputBorder.none,
+                                          contentPadding: EdgeInsets.zero,
+                                          hintText:
+                                              'Add landmark, gate code, or floor note...',
+                                          hintStyle: TextStyle(
+                                            fontSize: context.font(12),
+                                            fontWeight: FontWeight.w500,
+                                            color: const Color(0xFF757682),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ],
                                 ),
                               ),
-                            ),
+                              const SizedBox(height: 8),
+                              Wrap(
+                                spacing: 6,
+                                runSpacing: 6,
+                                children: [
+                                  for (final s in _diSuggestions)
+                                    PressScale(
+                                      onTap: locked
+                                          ? null
+                                          : () => _addNoteSuggestion(s),
+                                      scale: 0.97,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                          horizontal: 10,
+                                          vertical: 4,
+                                        ),
+                                        decoration: BoxDecoration(
+                                          color: _diTint,
+                                          borderRadius: BorderRadius.circular(
+                                            999,
+                                          ),
+                                        ),
+                                        child: Text(
+                                          '+ $s',
+                                          style: TextStyle(
+                                            fontSize: context.font(11),
+                                            fontWeight: FontWeight.w600,
+                                            letterSpacing: -.1,
+                                            color: _diNavy,
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                ],
+                              ),
+                            ],
                           ),
                         ),
                       ),
@@ -1831,29 +2221,53 @@ class _TrackingScreenState extends State<TrackingScreen>
                     const SizedBox(height: 12),
                     KeyedSubtree(
                       key: const ValueKey('track_save_instruction'),
-                      child: FilledButton(
+                      child: PressScale(
                         key: const ValueKey('di_save'),
-                        onPressed: locked || _savingInstructions
+                        scale: 0.98,
+                        onTap: locked || _savingInstructions
                             ? null
                             : _saveInstructions,
-                        style: FilledButton.styleFrom(
-                          backgroundColor: OxroColors.instructionBlue,
-                          foregroundColor: Colors.white,
-                          minimumSize: Size(double.infinity, context.rs(44)),
-                          shape: RoundedRectangleBorder(
-                            borderRadius: BorderRadius.circular(14),
+                        child: AnimatedContainer(
+                          duration: const Duration(milliseconds: 200),
+                          height: context.rs(44),
+                          alignment: Alignment.center,
+                          decoration: BoxDecoration(
+                            color: _instructionsSaved
+                                ? _diGreen
+                                : locked
+                                ? _diNavy.withValues(alpha: 0.45)
+                                : _diNavy,
+                            borderRadius: BorderRadius.circular(12),
+                            boxShadow: const [
+                              BoxShadow(
+                                color: Color(0x380A2472),
+                                blurRadius: 16,
+                                offset: Offset(0, 6),
+                              ),
+                            ],
                           ),
-                        ),
-                        child: _savingInstructions
-                            ? const SizedBox(
-                                width: 18,
-                                height: 18,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                  color: Colors.white,
+                          child: _savingInstructions
+                              ? const SizedBox(
+                                  width: 18,
+                                  height: 18,
+                                  child: CircularProgressIndicator(
+                                    strokeWidth: 2,
+                                    color: Colors.white,
+                                  ),
+                                )
+                              : Text(
+                                  _instructionsSaved
+                                      ? 'Instructions Saved ✓'
+                                      : 'Save Instructions',
+                                  style: TextStyle(
+                                    fontSize: context.font(14),
+                                    height: 20 / 14,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: -.15,
+                                    color: Colors.white,
+                                  ),
                                 ),
-                              )
-                            : const Text('Save'),
+                        ),
                       ),
                     ),
                   ],
@@ -1935,6 +2349,7 @@ class _TrackingScreenState extends State<TrackingScreen>
         deliveryInstructionDetails: details,
       );
       _instructionsOpen = false;
+      _instructionsSaved = true;
     });
     showOxroSnack(context, 'Delivery instructions saved');
   }
@@ -2172,6 +2587,45 @@ class _TrackingScreenState extends State<TrackingScreen>
                 ],
               ),
             ),
+            if (status == OrderStatus.delivered)
+              GestureDetector(
+                key: const ValueKey('track_rate_restaurant'),
+                onTap: () =>
+                    _rateRestaurant(kitchenId, kitchenName, restaurant),
+                behavior: HitTestBehavior.opaque,
+                child: const Padding(
+                  padding: EdgeInsets.all(4),
+                  child: Icon(
+                    Icons.star_border_rounded,
+                    size: 20,
+                    color: OxroColors.primary,
+                  ),
+                ),
+              ),
+            IconButton(
+              key: const ValueKey('track_restaurant_call'),
+              tooltip: 'Call restaurant',
+              onPressed: () => _callRestaurant(restaurant?.phone ?? ''),
+              icon: const Icon(
+                Icons.call_rounded,
+                color: OxroColors.green,
+                size: 20,
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            ),
+            IconButton(
+              key: const ValueKey('track_restaurant_chat'),
+              tooltip: 'Chat with restaurant',
+              onPressed: () => _openRestaurantChat(kitchenName, restaurant),
+              icon: const Icon(
+                Icons.chat_bubble_outline_rounded,
+                color: OxroColors.authBlue,
+                size: 20,
+              ),
+              padding: EdgeInsets.zero,
+              constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+            ),
             const Icon(Icons.chevron_right_rounded, color: OxroColors.muted),
           ],
         ),
@@ -2261,33 +2715,82 @@ class _TrackingScreenState extends State<TrackingScreen>
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'OXRO Spotlight',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: context.font(18),
+                  fontWeight: FontWeight.w900,
+                  color: const Color(0xFF131720),
+                  letterSpacing: -0.4,
+                ),
+              ),
+            ),
+            SizedBox(width: context.rs(6)),
+            Container(
+              width: 8,
+              height: 8,
+              decoration: const BoxDecoration(
+                color: Color(0xFFFF4B6E),
+                shape: BoxShape.circle,
+              ),
+            ),
+            SizedBox(width: context.rs(8)),
+            Flexible(
+              child: Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: context.rs(10),
+                  vertical: context.rs(5),
+                ),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFFFF7E6),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: const Color(0xFFFFDF99)),
+                ),
+                child: Text(
+                  'SPECIAL ADS',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: const Color(0xFFD48207),
+                    fontSize: context.font(11),
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.6,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
+        SizedBox(height: context.rs(14)),
+        _PromoGrid(onOpen: _openPromo),
+        SizedBox(height: context.rs(16)),
+        _blitzBanner(context),
+        SizedBox(height: context.rs(14)),
+        _chefCard(context),
+        SizedBox(height: context.rs(18)),
         Text(
-          'OXRO Spotlight',
+          'It happens',
           style: TextStyle(
-            fontSize: context.font(18),
-            fontWeight: FontWeight.w900,
-            color: OxroColors.charcoal,
-            letterSpacing: -0.2,
+            fontSize: context.font(22),
+            height: 1.05,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.4,
+            color: const Color(0xFFCBD5E1).withValues(alpha: 1),
           ),
         ),
-        SizedBox(height: context.rs(12)),
-        _PromoGrid(onOpen: _openPromo),
-        SizedBox(height: context.rs(14)),
-        _premiumCard(context),
-        SizedBox(height: context.rs(14)),
-        _adCard(context),
-        SizedBox(height: context.rs(18)),
-        Center(
-          child: Text(
-            'It happens\nonly with OXRO',
-            textAlign: TextAlign.center,
-            style: TextStyle(
-              fontSize: context.font(30),
-              height: 1.02,
-              fontWeight: FontWeight.w900,
-              letterSpacing: -1.1,
-              color: OxroColors.muted.withValues(alpha: 0.28),
-            ),
+        Text(
+          'only with OXRO',
+          style: TextStyle(
+            fontSize: context.font(26),
+            height: 1.05,
+            fontWeight: FontWeight.w800,
+            letterSpacing: -0.8,
+            color: const Color(0xFFCBD5E1).withValues(alpha: 1),
           ),
         ),
       ],
@@ -2308,6 +2811,278 @@ class _TrackingScreenState extends State<TrackingScreen>
       default:
         pushScreen(context, const PremiumScreen());
     }
+  }
+
+  Widget _adChip(BuildContext context, String label, {required bool gold}) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+      decoration: BoxDecoration(
+        color: gold
+            ? Colors.black.withValues(alpha: 0.25)
+            : Colors.white.withValues(alpha: 0.18),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(
+        label,
+        style: TextStyle(
+          color: gold ? const Color(0xFFFFD166) : Colors.white,
+          fontSize: context.font(9),
+          fontWeight: FontWeight.w800,
+        ),
+      ),
+    );
+  }
+
+  Widget _blitzBanner(BuildContext context) {
+    return PressScale(
+      key: const ValueKey('track_blitz_banner'),
+      onTap: () => pushScreen(context, const OffersScreen()),
+      child: Container(
+        padding: EdgeInsets.all(context.rs(16)),
+        decoration: BoxDecoration(
+          gradient: const LinearGradient(
+            colors: [Color(0xFFD64535), Color(0xFF4A101E)],
+            begin: Alignment.centerLeft,
+            end: Alignment.centerRight,
+          ),
+          borderRadius: BorderRadius.circular(20),
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFFD64535).withValues(alpha: 0.25),
+              blurRadius: 14,
+              offset: const Offset(0, 6),
+            ),
+          ],
+        ),
+        child: Row(
+          children: [
+            Container(
+              width: context.rs(44),
+              height: context.rs(44),
+              decoration: const BoxDecoration(
+                gradient: LinearGradient(
+                  colors: [Color(0xFFFFDF00), Color(0xFFFF9E00)],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                ),
+                shape: BoxShape.circle,
+              ),
+              child: const Icon(
+                Icons.bolt_rounded,
+                color: Colors.white,
+                size: 26,
+              ),
+            ),
+            SizedBox(width: context.rs(12)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: context.rs(6),
+                    runSpacing: context.rs(4),
+                    children: [
+                      _adChip(context, 'WEEKEND BLITZ', gold: true),
+                      _adChip(context, 'CODE: FEAST50', gold: false),
+                    ],
+                  ),
+                  SizedBox(height: context.rs(6)),
+                  Text(
+                    'Flat 50% OFF on Top Gourmet',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontSize: context.font(14.5),
+                      fontWeight: FontWeight.w800,
+                    ),
+                  ),
+                  Text(
+                    '+ Free Dessert above ₹299',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: Colors.white.withValues(alpha: 0.85),
+                      fontSize: context.font(11),
+                      fontWeight: FontWeight.w500,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: context.rs(8)),
+            Container(
+              key: const ValueKey('track_blitz_claim'),
+              padding: EdgeInsets.symmetric(
+                horizontal: context.rs(14),
+                vertical: context.rs(9),
+              ),
+              decoration: BoxDecoration(
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(22),
+              ),
+              child: Text(
+                'Claim',
+                style: TextStyle(
+                  color: const Color(0xFF380B15),
+                  fontSize: context.font(13.5),
+                  fontWeight: FontWeight.w800,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _chefCard(BuildContext context) {
+    return PressScale(
+      key: const ValueKey('track_chef_card'),
+      onTap: () => _openRestaurant('r_burger_king'),
+      child: Container(
+        padding: EdgeInsets.all(context.rs(14)),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(22),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.04),
+              blurRadius: 16,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            ClipRRect(
+              borderRadius: BorderRadius.circular(16),
+              child: Stack(
+                children: [
+                  Image.asset(
+                    FoodMedia.burgerFries,
+                    width: context.rs(104),
+                    height: context.rs(104),
+                    fit: BoxFit.cover,
+                    errorBuilder: (_, _, _) => Container(
+                      width: context.rs(104),
+                      height: context.rs(104),
+                      color: const Color(0xFF20232A),
+                      child: const Icon(Icons.fastfood, color: Colors.orange),
+                    ),
+                  ),
+                  Positioned(
+                    bottom: context.rs(6),
+                    left: context.rs(6),
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        maxWidth: context.rs(104) - context.rs(14),
+                      ),
+                      child: Container(
+                        padding: EdgeInsets.symmetric(
+                          horizontal: context.rs(4),
+                          vertical: context.rs(2),
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.black.withValues(alpha: 0.75),
+                          borderRadius: BorderRadius.circular(6),
+                        ),
+                        child: Text(
+                          'FLAT 40% OFF',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            color: const Color(0xFFFFD166),
+                            fontSize: context.font(7.5),
+                            fontWeight: FontWeight.w800,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            SizedBox(width: context.rs(14)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    "★ CHEF'S SPOTLIGHT",
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: const Color(0xFFD97706),
+                      fontSize: context.font(10.5),
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.5,
+                    ),
+                  ),
+                  SizedBox(height: context.rs(4)),
+                  Text(
+                    'Gourmet Burger Carnival',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: context.font(15),
+                      fontWeight: FontWeight.w800,
+                      color: const Color(0xFF191D23),
+                    ),
+                  ),
+                  SizedBox(height: context.rs(3)),
+                  Text(
+                    'Craft brioche burgers, loaded fries & secret dip',
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontSize: context.font(12),
+                      color: OxroColors.muted,
+                      height: 1.25,
+                    ),
+                  ),
+                  SizedBox(height: context.rs(10)),
+                  Text(
+                    'Free delivery included',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      color: const Color(0xFF16A34A),
+                      fontSize: context.font(11.5),
+                      fontWeight: FontWeight.w700,
+                    ),
+                  ),
+                  SizedBox(height: context.rs(8)),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      key: const ValueKey('track_chef_order'),
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.rs(10),
+                        vertical: context.rs(5),
+                      ),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFFEFF5FF),
+                        borderRadius: BorderRadius.circular(16),
+                      ),
+                      child: Text(
+                        'Order ›',
+                        style: TextStyle(
+                          color: const Color(0xFF1E5BEE),
+                          fontSize: context.font(12),
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   int _unseenMsgCount(BuildContext context) {
@@ -2373,74 +3148,6 @@ class _TrackingScreenState extends State<TrackingScreen>
           ],
         ),
       ),
-    );
-  }
-
-  Widget _premiumCard(BuildContext context) {
-    return ListenableBuilder(
-      listenable: PremiumStore.instance,
-      builder: (context, _) {
-        final member = PremiumStore.instance.isMember;
-        return Container(
-          key: const ValueKey('track_premium_card'),
-          padding: EdgeInsets.all(context.rs(16)),
-          decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [OxroColors.premiumDeep, OxroColors.premiumWine],
-            ),
-            borderRadius: BorderRadius.circular(18),
-            border: Border.all(
-              color: OxroColors.premiumChampagne.withValues(alpha: 0.38),
-            ),
-          ),
-          child: Row(
-            children: [
-              const Icon(
-                Icons.workspace_premium_rounded,
-                size: 22,
-                color: OxroColors.premiumChampagne,
-              ),
-              const SizedBox(width: 10),
-              Expanded(
-                child: Text(
-                  member
-                      ? 'OXRO PREMIUM member'
-                      : 'Unlock FREE delivery with OXRO PREMIUM',
-                  style: TextStyle(
-                    fontSize: context.font(13),
-                    fontWeight: FontWeight.w800,
-                    color: OxroColors.premiumCream,
-                  ),
-                ),
-              ),
-              PressScale(
-                key: const ValueKey('track_premium_cta'),
-                onTap: () => pushScreen(context, const PremiumScreen()),
-                child: Container(
-                  padding: EdgeInsets.symmetric(
-                    horizontal: context.rs(12),
-                    vertical: context.rs(8),
-                  ),
-                  decoration: BoxDecoration(
-                    color: OxroColors.premiumCream,
-                    borderRadius: BorderRadius.circular(11),
-                  ),
-                  child: Text(
-                    member ? 'Manage' : 'Join',
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w900,
-                      color: OxroColors.premiumInk,
-                    ),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        );
-      },
     );
   }
 
@@ -2513,40 +3220,37 @@ class _PromoGrid extends StatelessWidget {
 
   final void Function(int action) onOpen;
 
+  static const _tags = ['VIP PERK', 'FESTIVAL', 'WEEKLY'];
+  static const _titles = ['FREE\nDELIVERY', 'BIRYANI\nFEST', 'PIZZA\nCLUB'];
+  static const _subtitles = ['with OXRO PREMIUM', null, null];
+  static const _pills = [null, 'Flat 30% off', 'Buy 1 get 1'];
+  static const _gradients = [
+    [Color(0xFF243B55), Color(0xFF141E30)],
+    [Color(0xFFC04848), Color(0xFF9E3838)],
+    [Color(0xFF1E88E5), Color(0xFF1565C0)],
+  ];
+
   @override
   Widget build(BuildContext context) {
-    return Row(
-      children: [
-        Expanded(
-          child: _PromoTile(
-            key: const ValueKey('track_promo_0'),
-            label: 'FREE DELIVERY',
-            sub: 'with OXRO PREMIUM',
-            accent: OxroColors.royalBlue,
-            onTap: () => onOpen(0),
-          ),
+    return SizedBox(
+      height: context.rs(144),
+      child: ListView.separated(
+        scrollDirection: Axis.horizontal,
+        physics: const BouncingScrollPhysics(),
+        padding: EdgeInsets.symmetric(horizontal: context.padX),
+        itemCount: _tags.length,
+        separatorBuilder: (_, _) => SizedBox(width: context.rs(12)),
+        itemBuilder: (context, i) => _PromoTile(
+          key: ValueKey('track_promo_$i'),
+          tag: _tags[i],
+          trailingTagIcon: i == 1 ? '🔥' : null,
+          title: _titles[i],
+          subtitle: _subtitles[i],
+          pillText: _pills[i],
+          gradient: LinearGradient(colors: _gradients[i]),
+          onTap: () => onOpen(i),
         ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _PromoTile(
-            key: const ValueKey('track_promo_1'),
-            label: 'BIRYANI FEST',
-            sub: 'Flat 30% off',
-            accent: const Color(0xFFB3261E),
-            onTap: () => onOpen(1),
-          ),
-        ),
-        const SizedBox(width: 10),
-        Expanded(
-          child: _PromoTile(
-            key: const ValueKey('track_promo_2'),
-            label: 'PIZZA CLUB',
-            sub: 'Buy 1 get 1',
-            accent: const Color(0xFF0A8CFF),
-            onTap: () => onOpen(2),
-          ),
-        ),
-      ],
+      ),
     );
   }
 }
@@ -2554,47 +3258,117 @@ class _PromoGrid extends StatelessWidget {
 class _PromoTile extends StatelessWidget {
   const _PromoTile({
     super.key,
-    required this.label,
-    required this.sub,
-    required this.accent,
+    required this.tag,
+    required this.title,
+    required this.gradient,
     required this.onTap,
+    this.trailingTagIcon,
+    this.subtitle,
+    this.pillText,
   });
 
-  final String label;
-  final String sub;
-  final Color accent;
+  final String tag;
+  final String title;
+  final Gradient gradient;
   final VoidCallback onTap;
+  final String? trailingTagIcon;
+  final String? subtitle;
+  final String? pillText;
 
   @override
   Widget build(BuildContext context) {
     return PressScale(
       onTap: onTap,
       child: Container(
-        padding: const EdgeInsets.all(10),
+        width: context.rs(130),
+        padding: EdgeInsets.all(context.rs(13)),
         decoration: BoxDecoration(
-          gradient: LinearGradient(
-            colors: [accent, accent.withValues(alpha: 0.75)],
-          ),
-          borderRadius: BorderRadius.circular(14),
+          gradient: gradient,
+          borderRadius: BorderRadius.circular(18),
+          boxShadow: [
+            BoxShadow(
+              color: Colors.black.withValues(alpha: 0.12),
+              blurRadius: 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          mainAxisSize: MainAxisSize.min,
+          mainAxisAlignment: MainAxisAlignment.spaceBetween,
           children: [
+            Row(
+              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+              children: [
+                Flexible(
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                      horizontal: context.rs(7),
+                      vertical: context.rs(3),
+                    ),
+                    decoration: BoxDecoration(
+                      color: Colors.black.withValues(alpha: 0.24),
+                      borderRadius: BorderRadius.circular(6),
+                    ),
+                    child: Text(
+                      tag,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        color: const Color(0xFFFFD166),
+                        fontSize: context.font(9.5),
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.4,
+                      ),
+                    ),
+                  ),
+                ),
+                if (trailingTagIcon != null)
+                  Text(
+                    trailingTagIcon!,
+                    style: TextStyle(fontSize: context.font(12)),
+                  ),
+              ],
+            ),
             Text(
-              label,
-              style: const TextStyle(
-                fontSize: 11,
-                fontWeight: FontWeight.w900,
+              title,
+              style: TextStyle(
                 color: Colors.white,
-                letterSpacing: 0.4,
+                fontSize: context.font(14.5),
+                fontWeight: FontWeight.w900,
+                height: 1.15,
               ),
             ),
-            const SizedBox(height: 2),
-            Text(
-              sub,
-              style: const TextStyle(fontSize: 10, color: Colors.white70),
-            ),
+            if (subtitle != null)
+              Text(
+                subtitle!,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  color: Colors.white.withValues(alpha: 0.85),
+                  fontSize: context.font(9.5),
+                  fontWeight: FontWeight.w500,
+                ),
+              ),
+            if (pillText != null)
+              Container(
+                padding: EdgeInsets.symmetric(
+                  horizontal: context.rs(7),
+                  vertical: context.rs(3),
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.2),
+                  borderRadius: BorderRadius.circular(6),
+                ),
+                child: Text(
+                  pillText!,
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontSize: context.font(10),
+                    fontWeight: FontWeight.w700,
+                  ),
+                ),
+              ),
           ],
         ),
       ),

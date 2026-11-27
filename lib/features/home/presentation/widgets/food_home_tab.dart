@@ -7,6 +7,7 @@ import 'package:oxro/app/data/food_media.dart';
 import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
+import 'package:oxro/app/widgets/adjusted_rating.dart';
 import 'package:oxro/app/widgets/animated_search_hint.dart';
 import 'package:oxro/app/widgets/filter_chip_row.dart';
 import 'package:oxro/app/widgets/food_image.dart';
@@ -24,6 +25,7 @@ import 'package:oxro/features/home/presentation/widgets/animated_promo_banner.da
 import 'package:oxro/features/home/presentation/widgets/animated_sale_banner.dart';
 import 'package:oxro/features/home/presentation/widgets/dish_spotlight.dart';
 import 'package:oxro/features/home/presentation/widgets/schedule_sheet.dart';
+import 'package:oxro/features/home/presentation/widgets/unrated_order_reminder.dart';
 import 'package:oxro/features/home/presentation/widgets/video_hero_banner.dart';
 import 'package:oxro/features/location/data/geo_store.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
@@ -371,6 +373,7 @@ class FoodHomeTabState extends State<FoodHomeTab>
       controller: _scrollCtrl,
       slivers: [
         _header(context),
+        const SliverToBoxAdapter(child: UnratedOrderReminder()),
         SliverToBoxAdapter(
           child: _Reveal(delayMs: 30, child: _bannerCarousel(context)),
         ),
@@ -2755,7 +2758,16 @@ class _CollectionRail extends StatelessWidget {
                               const SizedBox(height: 4),
                               Row(
                                 children: [
-                                  RatingChip(rating: r.rating, compact: true),
+                                  AdjustedRestaurantRating(
+                                    restaurantId: r.id,
+                                    restaurantName: r.name,
+                                    base: r.rating,
+                                    baseCount: r.ratingCount,
+                                    builder: (rating) => RatingChip(
+                                      rating: rating,
+                                      compact: true,
+                                    ),
+                                  ),
                                   const SizedBox(width: 5),
                                   Flexible(
                                     child: Text(

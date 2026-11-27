@@ -26,6 +26,7 @@ class Restaurant {
     this.isOpen = true,
     this.minOrder = 0,
     this.fssaiLicense = '',
+    this.phone = '',
   });
 
   final String id;
@@ -53,6 +54,7 @@ class Restaurant {
   /// supplied one — the footer then shows a graceful fallback, never a
   /// placeholder number.
   final String fssaiLicense;
+  final String phone;
 
   bool get hasOffer => offerText.isNotEmpty;
 

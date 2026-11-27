@@ -185,6 +185,12 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 2200));
     await _settle(tester);
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('home_quick_cats')),
+      find.byKey(const ValueKey('home_scroll')),
+      const Offset(0, -300),
+    );
+    await _settle(tester);
     expect(find.byKey(const ValueKey('home_quick_cats')), findsOneWidget);
     expect(tester.takeException(), isNull);
     ProfileStore.resetForTests();

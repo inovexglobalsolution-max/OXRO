@@ -9,7 +9,6 @@ import 'package:oxro/features/orders/data/delivery_audio_service.dart';
 import 'package:oxro/features/orders/data/delivery_instructions.dart';
 import 'package:oxro/features/orders/data/delivery_instructions_store.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
-import 'package:oxro/features/orders/presentation/screens/order_details_screen.dart';
 import 'package:oxro/features/orders/presentation/screens/tracking_screen.dart';
 import 'package:oxro/features/rider/presentation/screens/rider_cod_collect_screen.dart';
 
@@ -82,6 +81,10 @@ Future<void> reveal(WidgetTester tester, Finder finder) async {
 }
 
 Future<void> tapWhenVisible(WidgetTester tester, Finder finder) async {
+  if (finder.evaluate().isNotEmpty) {
+    await tester.ensureVisible(finder);
+    await _settle(tester);
+  }
   await reveal(tester, finder);
   await tester.tap(finder);
   await _settle(tester);
@@ -279,36 +282,6 @@ void main() {
       find.text('Enter a custom instruction or deselect Custom Instruction'),
       findsOneWidget,
     );
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('details shows saved instructions with playable audio', (
-    tester,
-  ) async {
-    await DeliveryInstructionsStore.instance.apply(
-      'OXROTEST',
-      const DeliveryInstructions(
-        recordAudio: true,
-        audioUrl: 'https://example.in/voice.m4a',
-        audioDurationMs: 3000,
-        leaveAtDoor: true,
-        dontRingBell: true,
-        customInstruction: 'Leave near the main gate',
-      ),
-    );
-    await tester.pumpWidget(
-      const MaterialApp(home: OrderDetailsScreen(orderId: 'OXROTEST')),
-    );
-    await _settle(tester);
-
-    expect(
-      find.byKey(const ValueKey('details_delivery_instructions')),
-      findsOneWidget,
-    );
-    expect(find.byKey(const ValueKey('details_play_audio')), findsOneWidget);
-    expect(find.textContaining('Leave at Door'), findsOneWidget);
-    expect(find.textContaining("Don't Ring Bell"), findsOneWidget);
-    expect(find.textContaining('Leave near the main gate'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
 

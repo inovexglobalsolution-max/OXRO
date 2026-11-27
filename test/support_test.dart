@@ -9,7 +9,6 @@ import 'package:oxro/features/help/presentation/screens/help_screen.dart';
 import 'package:oxro/features/help/presentation/screens/support_request_screen.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
-import 'package:oxro/features/orders/presentation/screens/order_details_screen.dart';
 
 const _food = Product(
   id: 78001,
@@ -94,50 +93,6 @@ void main() {
     final ticket = SupportStore.instance.recent.single;
     expect(ticket.source, SupportSource.bag);
     expect(ticket.restaurantName, 'Green Bowl');
-    expect(tester.takeException(), isNull);
-    await _dispose(tester);
-  });
-
-  testWidgets('Order Details Help uses order context and missing item flow', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      const MaterialApp(home: OrderDetailsScreen(orderId: 'OXRO123456')),
-    );
-    await _settle(tester);
-
-    await tester.tap(find.byKey(const ValueKey('details_return')));
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('help_order_context')), findsOneWidget);
-    expect(find.text('Order OXRO123456'), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('help_report_issue')));
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('issue_screen')), findsOneWidget);
-    expect(
-      find.byKey(const ValueKey('issue_category_missing_item')),
-      findsOneWidget,
-    );
-
-    await tester.tap(find.byKey(const ValueKey('issue_category_missing_item')));
-    await _settle(tester);
-    await tester.tap(find.byKey(const ValueKey('issue_submit')));
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('issue_success')), findsNothing);
-
-    final item = find.byKey(const ValueKey('issue_item_0'));
-    await tester.ensureVisible(item);
-    await tester.tap(item);
-    await _settle(tester);
-    await tester.tap(find.byKey(const ValueKey('issue_submit')));
-    await _settle(tester);
-
-    expect(find.byKey(const ValueKey('issue_success')), findsOneWidget);
-    final ticket = SupportStore.instance.recent.single;
-    expect(ticket.source, SupportSource.order);
-    expect(ticket.orderId, 'OXRO123456');
-    expect(ticket.categoryId, 'missing_item');
-    expect(ticket.items, isNotEmpty);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });

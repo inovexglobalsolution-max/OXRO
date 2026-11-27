@@ -23,6 +23,7 @@ import 'package:oxro/features/notifications/data/notification_store.dart';
 import 'package:oxro/features/offers/data/offer_store.dart';
 import 'package:oxro/features/pricing/data/pricing_config_store.dart';
 import 'package:oxro/features/onboarding/presentation/screens/onboarding_screen.dart';
+import 'package:oxro/features/orders/data/order_rating_store.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/premium/data/premium_store.dart';
 import 'package:oxro/features/reviews/data/review_store.dart';
@@ -61,6 +62,7 @@ class _SplashScreenState extends State<SplashScreen> {
       await Future.wait([
         cap(ApplockStore.instance.load()),
         cap(ReviewStore.instance.load()),
+        cap(OrderRatingStore.instance.load()),
         cap(CartStore.instance.load()),
         cap(AddressStore.instance.load()),
         cap(OrderStore.instance.load()),

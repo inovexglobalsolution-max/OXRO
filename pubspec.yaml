@@ -59,6 +59,7 @@ dependencies:
   record: ^7.2.0
   audioplayers: ^6.8.1
   path_provider: ^2.1.6
+  pdf: ^3.13.1
 dev_dependencies:
   flutter_test:
     sdk: flutter
@@ -85,6 +86,7 @@ flutter:
     - assets/logo/oxro_logo.jpeg
     - assets/icons/
     - assets/food/
+    - assets/order_status/
     - assets/images/
     - assets/images/payment_methods/google_pay.svg
     - assets/images/payment_methods/whatsapp.svg
@@ -135,3 +137,11 @@ flutter:
   #
   # For details regarding fonts from package dependencies,
   # see https://flutter.dev/to/font-from-package
+
+  fonts:
+    - family: Epilogue
+      fonts:
+        - asset: assets/fonts/Epilogue.ttf
+    - family: PlusJakartaSans
+      fonts:
+        - asset: assets/fonts/PlusJakartaSans.ttf

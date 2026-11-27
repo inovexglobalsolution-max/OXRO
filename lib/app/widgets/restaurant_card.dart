@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import 'package:oxro/app/theme/app_colors.dart';
+import 'package:oxro/app/widgets/adjusted_rating.dart';
 import 'package:oxro/app/widgets/food_image.dart';
 import 'package:oxro/app/widgets/offer_badge.dart';
 import 'package:oxro/app/widgets/rating_chip.dart';
@@ -265,7 +266,14 @@ class _RestaurantCardState extends State<RestaurantCard> {
                         ),
                       ),
                       const SizedBox(width: 8),
-                      RatingChip(rating: restaurant.rating, compact: true),
+                      AdjustedRestaurantRating(
+                        restaurantId: restaurant.id,
+                        restaurantName: restaurant.name,
+                        base: restaurant.rating,
+                        baseCount: restaurant.ratingCount,
+                        builder: (rating) =>
+                            RatingChip(rating: rating, compact: true),
+                      ),
                     ],
                   ),
                   const SizedBox(height: 5),

@@ -383,12 +383,10 @@ void main() {
     await _settle(tester);
     expect(find.byKey(const ValueKey('details_screen')), findsOneWidget);
     expect(find.text('Checkout Shirt'), findsOneWidget);
-    expect(find.byKey(const ValueKey('details_restaurant')), findsOneWidget);
     expect(find.text('Checkout Kitchen'), findsOneWidget);
-    expect(find.textContaining('snapshot unavailable'), findsNothing);
-    expect(find.byKey(const ValueKey('details_food_prefs')), findsOneWidget);
     expect(find.text('Less spicy, please'), findsOneWidget);
-    expect(find.text('Cutlery opted in'), findsOneWidget);
+    expect(find.text('DELIVERED TO'), findsOneWidget);
+    expect(find.text('Grand Total'), findsOneWidget);
     final placed = OrderStore.instance.all.first;
     expect(placed.restaurantId, 'R-CHECKOUT');
     expect(placed.restaurantName, 'Checkout Kitchen');

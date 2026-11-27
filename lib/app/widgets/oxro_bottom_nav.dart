@@ -93,12 +93,14 @@ class HideableOxroBottomNav extends StatefulWidget {
     required this.currentIndex,
     required this.onTap,
     this.onCartTap,
+    this.showCartPreview = true,
   });
 
   final bool visible;
   final int currentIndex;
   final ValueChanged<int> onTap;
   final VoidCallback? onCartTap;
+  final bool showCartPreview;
 
   @override
   State<HideableOxroBottomNav> createState() => _HideableOxroBottomNavState();
@@ -131,10 +133,34 @@ class _HideableOxroBottomNavState extends State<HideableOxroBottomNav> {
                   onTabChanged: widget.onTap,
                   cartCount: count,
                   cartTotal: CartStore.instance.totalPrice,
-                  showCartPreview: hasCart,
+                  showCartPreview: hasCart && widget.showCartPreview,
                   showOfferDot: OfferStore.instance.unreadCount > 0,
                   onCartTap: widget.onCartTap ?? () => _openBag(context),
-                  onCartDismiss: () => setState(() => _cartDismissed = true),
+                  onCartDismiss: () async {
+                    final ok = await showDialog<bool>(
+                      context: context,
+                      builder: (ctx) => AlertDialog(
+                        title: const Text('Clear Cart?'),
+                        content: const Text(
+                          'Are you sure you want to remove all items from your cart?',
+                        ),
+                        actions: [
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(false),
+                            child: const Text('Cancel'),
+                          ),
+                          TextButton(
+                            onPressed: () => Navigator.of(ctx).pop(true),
+                            child: const Text('Yes'),
+                          ),
+                        ],
+                      ),
+                    );
+                    if (ok == true) {
+                      CartStore.instance.clear();
+                      if (mounted) setState(() => _cartDismissed = false);
+                    }
+                  },
                 ),
               ),
             ),

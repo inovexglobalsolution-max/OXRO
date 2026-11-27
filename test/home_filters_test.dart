@@ -17,7 +17,7 @@ Future<void> _dispose(WidgetTester tester) async {
 Future<void> _showFilters(WidgetTester tester) async {
   await tester.drag(
     find.byKey(const ValueKey('home_scroll')),
-    const Offset(0, -320),
+    const Offset(0, -500),
   );
   await _settle(tester);
 }

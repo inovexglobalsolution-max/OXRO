@@ -60,6 +60,12 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('premium_banner_card_0')),
+      find.byKey(const ValueKey('home_scroll')),
+      const Offset(0, -300),
+    );
+    await _settle(tester);
     expect(find.byKey(const ValueKey('premium_banner_card_0')), findsOneWidget);
     expect(find.text('OXRO PREMIUM'), findsNothing);
 

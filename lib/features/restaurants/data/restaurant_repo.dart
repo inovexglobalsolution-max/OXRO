@@ -816,6 +816,7 @@ class RestaurantRepo {
       costForTwo: d.costForTwo,
       offerText: d.offerText,
       pureVeg: d.pureVeg,
+      phone: '+919876543210',
       menu: menu,
     );
   }

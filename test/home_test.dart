@@ -31,13 +31,31 @@ void main() {
     expect(find.byKey(const ValueKey('food_search')), findsOneWidget);
     expect(find.byKey(const ValueKey('food_mic')), findsOneWidget);
     expect(find.byKey(const ValueKey('home_veg_mode')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home_cuisine_strip')), findsOneWidget);
-    expect(find.byKey(const ValueKey('home_quick_cats')), findsOneWidget);
+    final scroll = find.byKey(const ValueKey('home_scroll'));
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('premium_banner_card_0')),
+      scroll,
+      const Offset(0, -300),
+    );
+    await _settle(tester);
     expect(find.byKey(const ValueKey('home_promo_hero')), findsOneWidget);
     expect(find.byKey(const ValueKey('premium_banner_card_0')), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('home_cuisine_strip')),
+      scroll,
+      const Offset(0, -300),
+    );
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('home_cuisine_strip')), findsOneWidget);
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('home_quick_cats')),
+      scroll,
+      const Offset(0, -300),
+    );
+    await _settle(tester);
+    expect(find.byKey(const ValueKey('home_quick_cats')), findsOneWidget);
     expect(find.byKey(const ValueKey('home_dineout_banner')), findsNothing);
     expect(find.byKey(const ValueKey('home_service_strip')), findsNothing);
-    final scroll = find.byKey(const ValueKey('home_scroll'));
     await tester.dragUntilVisible(
       find.byKey(const ValueKey('home_deals_header')),
       scroll,
@@ -268,6 +286,12 @@ void main() {
     );
     expect(find.byKey(const ValueKey('nav_cart')), findsNothing);
     expect(find.byKey(const ValueKey('nav_under250')), findsNothing);
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('home_offer_selector')),
+      find.byKey(const ValueKey('home_scroll')),
+      const Offset(0, -300),
+    );
+    await _settle(tester);
     expect(find.byKey(const ValueKey('home_offer_selector')), findsOneWidget);
     expect(find.byKey(const ValueKey('nav_account')), findsNothing);
 

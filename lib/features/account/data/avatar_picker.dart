@@ -22,4 +22,19 @@ class AvatarPicker {
     if (file == null) return null;
     return file.readAsBytes();
   }
+
+  /// Multiple dish photos in one gallery visit.
+  Future<List<Uint8List>> pickMany({int max = 5}) async {
+    final files = await _picker.pickMultiImage(
+      maxWidth: 512,
+      maxHeight: 512,
+      imageQuality: 80,
+      limit: max,
+    );
+    final out = <Uint8List>[];
+    for (final file in files.take(max)) {
+      out.add(await file.readAsBytes());
+    }
+    return out;
+  }
 }

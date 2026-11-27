@@ -45,6 +45,9 @@ function summaryFrom(details) {
   if (details.leave_at_door) parts.push('Leave at Door');
   if (details.leave_with_guard) parts.push('Leave with Guard');
   if (details.dont_ring_bell) parts.push("Don't Ring Bell");
+  if (details.beware_of_dog) parts.push('Beware of Dog');
+  if (details.avoid_calling) parts.push('Avoid Calling');
+  if (details.call_on_arrival) parts.push('Call on Arrival');
   if (details.custom_instruction) parts.push(details.custom_instruction);
   return parts.join(', ');
 }
@@ -76,6 +79,9 @@ function sanitizeInstructions(raw) {
       leave_at_door: leaveAtDoor,
       leave_with_guard: leaveWithGuard,
       dont_ring_bell: asBool(raw.dont_ring_bell),
+      beware_of_dog: asBool(raw.beware_of_dog),
+      avoid_calling: asBool(raw.avoid_calling),
+      call_on_arrival: asBool(raw.call_on_arrival),
       custom_instruction: custom || null,
       updated_at: nowIso(),
     },

@@ -396,6 +396,27 @@ class _RiderCodCollectScreenState extends State<RiderCodCollectScreen> {
                     title: 'Don\'t Ring Bell',
                     body: 'Please don\'t ring the bell.',
                   ),
+                if (details.bewareOfDog)
+                  const _PartnerInstructionLine(
+                    key: ValueKey('rider_instruction_dog'),
+                    icon: Icons.pets_outlined,
+                    title: 'Beware of Dog',
+                    body: 'There is a dog at this address.',
+                  ),
+                if (details.avoidCalling)
+                  const _PartnerInstructionLine(
+                    key: ValueKey('rider_instruction_call'),
+                    icon: Icons.phone_disabled_outlined,
+                    title: 'Avoid Calling',
+                    body: 'Please avoid calling the customer.',
+                  ),
+                if (details.callOnArrival)
+                  const _PartnerInstructionLine(
+                    key: ValueKey('rider_instruction_arrival'),
+                    icon: Icons.phone_in_talk_outlined,
+                    title: 'Call on Arrival',
+                    body: 'Call the customer when you arrive.',
+                  ),
                 if (details.hasCustom)
                   _PartnerInstructionLine(
                     key: const ValueKey('rider_instruction_custom'),

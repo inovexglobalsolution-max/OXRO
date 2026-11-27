@@ -161,6 +161,34 @@ create table if not exists reviews (
 );
 create index if not exists idx_reviews_product on reviews (product_id);
 
+-- ============================================================ order ratings
+create table if not exists order_reviews (
+  id text primary key,
+  customer_id text not null references customers (customer_id) on delete cascade,
+  order_id text not null,
+  restaurant_id text,
+  restaurant_name text not null default '',
+  partner_id text,
+  partner_name text not null default '',
+  restaurant_stars integer not null default 0 check (restaurant_stars between 0 and 5),
+  partner_stars integer not null default 0 check (partner_stars between 0 and 5),
+  restaurant_tags jsonb not null default '[]'::jsonb,
+  partner_tags jsonb not null default '[]'::jsonb,
+  restaurant_note text not null default '',
+  partner_note text not null default '',
+  dish_stars jsonb not null default '[]'::jsonb,
+  photo_paths jsonb not null default '[]'::jsonb,
+  tip_paise integer not null default 0,
+  tip_utr text not null default '',
+  tip_status text not null default '',
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  unique (customer_id, order_id)
+);
+create index if not exists idx_order_reviews_customer on order_reviews (customer_id, created_at desc);
+create index if not exists idx_order_reviews_restaurant on order_reviews (restaurant_id);
+create index if not exists idx_order_reviews_partner on order_reviews (partner_id);
+
 -- ============================================================ support
 create table if not exists support_tickets (
   id text primary key,
@@ -269,6 +297,7 @@ alter table pricing_config enable row level security;
 alter table pricing_audit enable row level security;
 alter table wishlists enable row level security;
 alter table reviews enable row level security;
+alter table order_reviews enable row level security;
 alter table support_tickets enable row level security;
 alter table notifications enable row level security;
 alter table search_recents enable row level security;
@@ -366,7 +395,8 @@ alter table orders add column if not exists delivery_instructions jsonb;
 -- Private bucket for customer voice instructions. The backend (service role)
 -- uploads objects and issues short-lived signed URLs for the delivery partner.
 insert into storage.buckets (id, name, public)
-values ('delivery-instructions', 'delivery-instructions', false)
+values ('delivery-instructions', 'delivery-instructions', false),
+       ('order-rating-photos', 'order-rating-photos', false)
 on conflict (id) do nothing;
 
 -- carts

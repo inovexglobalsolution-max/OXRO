@@ -44,6 +44,8 @@ class MockOrder {
     this.deliveredAt,
     this.bill,
     this.paymentStatus,
+    this.paymentMethod,
+    this.deliveryAddressSnapshot,
   });
 
   final String id;
@@ -81,6 +83,8 @@ class MockOrder {
 
   /// Payment state from the server ('paid' | 'pending'); null on mocks.
   final String? paymentStatus;
+  final String? paymentMethod;
+  final Map<String, dynamic>? deliveryAddressSnapshot;
 
   int get total => products.fold(0, (s, p) => s + p.price);
 
@@ -137,6 +141,15 @@ MockOrder? _orderFromMap(Map<String, dynamic> m) {
         : null,
     paymentStatus:
         (m['paymentStatus'] as String?) ?? m['payment_status'] as String?,
+    paymentMethod:
+        (m['paymentMethod'] as String?) ?? m['payment_method'] as String?,
+    deliveryAddressSnapshot:
+        (m['deliveryAddressSnapshot'] ?? m['delivery_address_snapshot']) is Map
+        ? Map<String, dynamic>.from(
+            (m['deliveryAddressSnapshot'] ?? m['delivery_address_snapshot'])
+                as Map,
+          )
+        : null,
   );
 }
 
@@ -223,6 +236,9 @@ class OrderStore extends ChangeNotifier {
               'deliveredAt': o.deliveredAt?.toIso8601String(),
               if (o.bill != null) 'bill': o.bill!.toJson(),
               if (o.paymentStatus != null) 'paymentStatus': o.paymentStatus,
+              if (o.paymentMethod != null) 'paymentMethod': o.paymentMethod,
+              if (o.deliveryAddressSnapshot != null)
+                'deliveryAddressSnapshot': o.deliveryAddressSnapshot,
             },
         ]),
       );
@@ -392,6 +408,8 @@ class OrderStore extends ChangeNotifier {
     String date = 'Today',
     DateTime? deliveredAt,
     OrderBill? bill,
+    String? paymentMethod,
+    Map<String, dynamic>? deliveryAddressSnapshot,
   }) {
     _orders.insert(
       0,
@@ -406,6 +424,8 @@ class OrderStore extends ChangeNotifier {
         cutleryOptIn: cutleryOptIn,
         deliveredAt: deliveredAt,
         bill: bill,
+        paymentMethod: paymentMethod,
+        deliveryAddressSnapshot: deliveryAddressSnapshot,
       ),
     );
     _changed();
