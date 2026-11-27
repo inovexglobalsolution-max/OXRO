@@ -105,6 +105,10 @@ void main() {
   });
 
   testWidgets('Payment screen tags UPI tiles with app ids', (tester) async {
+    tester.view.physicalSize = const Size(390, 1600);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
     await tester.pumpWidget(const MaterialApp(home: PaymentMethodScreen()));
     await _settle(tester);
 

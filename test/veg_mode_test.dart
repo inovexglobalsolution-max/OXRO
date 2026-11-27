@@ -213,15 +213,18 @@ void main() {
     await tester.pageBack();
     await _settle(tester);
 
-    // The premium-first slide opens the PREMIUM membership screen.
-    final cta = find.byKey(const ValueKey('food_banner_0'));
+    // The first image slide opens the offers listing.
+    final cta = find.byKey(const ValueKey('banner_cta_0'));
     await tester.ensureVisible(cta);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(cta);
     await _settle(tester);
 
-    expect(find.byKey(const ValueKey('premium_screen')), findsOneWidget);
-    expect(find.text('OXRO PREMIUM'), findsWidgets);
+    expect(find.byKey(const ValueKey('restaurant_list')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('restaurant_filter_offers')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });

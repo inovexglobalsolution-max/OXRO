@@ -1,13 +1,23 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:oxro_pricing/oxro_pricing.dart';
 
 import 'package:oxro/app/theme/responsive.dart';
+import 'package:oxro/app/widgets/payment_brand_icons.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
 import 'package:oxro/features/checkout/presentation/widgets/cod_smart_change_dialog.dart';
+import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/wallet/data/wallet_store.dart';
+
+const _stitchBg = Color(0xFFF7F9FC);
+const _stitchAccent = Color(0xFFFF6D00);
+const _stitchOrange = Color(0xFFFF5722);
+const _stitchInk = Color(0xFF0F172A);
+const _stitchMuted = Color(0xFF64748B);
+const _stitchLine = Color(0xFFE2E8F0);
+const _stitchPink = Color(0xFFFFF9F6);
+const _stitchGreen = Color(0xFF059669);
 
 /// Premium Payment Methods screen — dedicated selection page inspired by
 /// modern food-delivery flows. Keeps selection state in PaymentStore so
@@ -84,25 +94,93 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
     final selectedMethod = pay.method;
     final selectedLabel = pay.paymentLabel;
     return Scaffold(
-      backgroundColor: const Color(0xFFF6F8FB),
+      backgroundColor: _stitchBg,
       appBar: AppBar(
-        backgroundColor: Colors.white,
+        backgroundColor: _stitchBg,
         elevation: 0,
         scrolledUnderElevation: 0,
-        leading: IconButton(
-          icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF102A43)),
-          onPressed: () => Navigator.of(context).pop(),
-        ),
-        title: const Text(
-          'Select Payment Method',
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: TextStyle(
-            fontWeight: FontWeight.w900,
-            fontSize: 17,
-            color: Color(0xFF102A43),
+        leading: Padding(
+          padding: const EdgeInsets.all(8),
+          child: Container(
+            decoration: BoxDecoration(
+              color: Colors.white,
+              shape: BoxShape.circle,
+              border: Border.all(color: _stitchLine),
+              boxShadow: [
+                BoxShadow(
+                  color: const Color(0xFF102A43).withValues(alpha: 0.04),
+                  blurRadius: 6,
+                  offset: const Offset(0, 2),
+                ),
+              ],
+            ),
+            child: IconButton(
+              icon: const Icon(
+                Icons.arrow_back_ios_new_rounded,
+                size: 16,
+                color: _stitchInk,
+              ),
+              onPressed: () => Navigator.of(context).pop(),
+            ),
           ),
         ),
+        title: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            const Text(
+              'Select Payment Method',
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 17,
+                color: _stitchInk,
+              ),
+            ),
+            Text(
+              'Order ID: ${OrderStore.instance.all.isEmpty ? '—' : '#${OrderStore.instance.all.first.id}'}',
+              style: const TextStyle(
+                fontSize: 11,
+                fontWeight: FontWeight.w600,
+                color: _stitchMuted,
+              ),
+            ),
+          ],
+        ),
+        actions: [
+          Padding(
+            padding: const EdgeInsets.only(right: 16),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+              decoration: BoxDecoration(
+                color: const Color(0xFFECFDF5),
+                borderRadius: BorderRadius.circular(20),
+                border: Border.all(color: const Color(0xFFA7F3D0)),
+              ),
+              child: const Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Icon(
+                    Icons.verified_user_rounded,
+                    size: 14,
+                    color: _stitchGreen,
+                  ),
+                  SizedBox(width: 4),
+                  Text(
+                    '100% SECURE',
+                    style: TextStyle(
+                      color: Color(0xFF047857),
+                      fontSize: 10,
+                      fontWeight: FontWeight.w800,
+                      letterSpacing: 0.3,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
         centerTitle: false,
       ),
       body: FadeTransition(
@@ -122,8 +200,13 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                   horizontal: context.padX,
                 ),
                 children: [
+                  _AmountCard(amount: payStore.toPayPaise),
                   // Recommended — top UPI apps + previously selected method.
-                  const _SectionTitle('Recommended'),
+                  const _SectionTitle(
+                    'RECOMMENDED',
+                    showDot: true,
+                    trailing: 'FASTEST CHECKOUT',
+                  ),
                   if (selectedLabel != 'UPI' &&
                       selectedLabel != 'Google Pay' &&
                       selectedLabel != 'PhonePe')
@@ -157,7 +240,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                   ),
 
                   // UPI Payments
-                  const _SectionTitle('UPI Payments'),
+                  const _SectionTitle('UPI PAYMENTS'),
                   _PremiumRow(
                     iconAsset:
                         'assets/images/payment_methods/google_pay_official.svg',
@@ -273,7 +356,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
 
                   // Credit & Debit Cards
                   const SizedBox(height: 8),
-                  const _SectionTitle('Cards'),
+                  const _SectionTitle('CARDS'),
                   _PremiumRow(
                     iconAsset: 'assets/images/payment_methods/visa.svg',
                     label: 'Add Credit Card',
@@ -335,7 +418,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
 
                   // Wallets
                   const SizedBox(height: 8),
-                  const _SectionTitle('Wallets'),
+                  const _SectionTitle('WALLETS'),
                   _PremiumRow(
                     iconAsset: 'assets/images/payment_methods/oxo_money.png',
                     label: 'OXO Money',
@@ -367,7 +450,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
 
                   // Other Payment Options
                   const SizedBox(height: 8),
-                  const _SectionTitle('Other Payment Options'),
+                  const _SectionTitle('OTHER PAYMENT OPTIONS'),
                   _PremiumRow(
                     iconAsset: 'assets/images/payment_methods/bank_all.png',
                     label: 'Select Bank',
@@ -624,24 +707,140 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
 }
 
 class _SectionTitle extends StatelessWidget {
-  const _SectionTitle(this.title);
+  const _SectionTitle(this.title, {this.showDot = false, this.trailing});
+
   final String title;
+  final bool showDot;
+  final String? trailing;
 
   @override
   Widget build(BuildContext context) {
     return Padding(
       padding: const EdgeInsets.fromLTRB(2, 18, 2, 8),
-      child: Text(
-        title,
-        style: const TextStyle(
-          fontWeight: FontWeight.w900,
-          fontSize: 13,
-          letterSpacing: 0.8,
-          color: Color(0xFF62758A),
-        ),
+      child: Row(
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              fontWeight: FontWeight.w800,
+              fontSize: 12,
+              letterSpacing: 0.6,
+              color: _stitchMuted,
+            ),
+          ),
+          if (showDot) ...[
+            const SizedBox(width: 6),
+            Container(
+              width: 6,
+              height: 6,
+              decoration: const BoxDecoration(
+                color: _stitchOrange,
+                shape: BoxShape.circle,
+              ),
+            ),
+          ],
+          const Spacer(),
+          if (trailing != null)
+            Row(
+              children: [
+                const Icon(Icons.bolt_rounded, size: 14, color: _stitchOrange),
+                const SizedBox(width: 4),
+                Text(
+                  trailing!,
+                  style: const TextStyle(
+                    fontSize: 10,
+                    fontWeight: FontWeight.w800,
+                    letterSpacing: 0.5,
+                    color: _stitchOrange,
+                  ),
+                ),
+              ],
+            ),
+        ],
       ),
     );
   }
+}
+
+class _AmountCard extends StatelessWidget {
+  const _AmountCard({required this.amount});
+
+  final int amount;
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: double.infinity,
+    padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+    decoration: BoxDecoration(
+      gradient: const LinearGradient(
+        colors: [Colors.white, Color(0xFFFFFBEB)],
+        begin: Alignment.topLeft,
+        end: Alignment.bottomRight,
+      ),
+      borderRadius: BorderRadius.circular(20),
+      border: Border.all(color: const Color(0xFFFEF3C7)),
+      boxShadow: [
+        BoxShadow(
+          color: const Color(0xFFF59E0B).withValues(alpha: 0.06),
+          blurRadius: 16,
+          offset: const Offset(0, 4),
+        ),
+      ],
+    ),
+    child: Row(
+      mainAxisAlignment: MainAxisAlignment.spaceBetween,
+      children: [
+        Expanded(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Text(
+                'TOTAL PAYABLE',
+                style: TextStyle(
+                  fontSize: 11,
+                  fontWeight: FontWeight.w800,
+                  color: _stitchMuted,
+                  letterSpacing: 0.8,
+                ),
+              ),
+              const SizedBox(height: 4),
+              Text(
+                Money.inr(amount),
+                style: const TextStyle(
+                  fontSize: 23,
+                  fontWeight: FontWeight.w900,
+                  color: _stitchInk,
+                  letterSpacing: -0.5,
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(width: 8),
+        Container(
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
+          decoration: BoxDecoration(
+            color: const Color(0xFFF1F5F9),
+            borderRadius: BorderRadius.circular(12),
+          ),
+          child: const Row(
+            children: [
+              Text(
+                'View Details',
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w700,
+                  color: Color(0xFF334155),
+                ),
+              ),
+              SizedBox(width: 2),
+              Icon(Icons.chevron_right_rounded, size: 16, color: _stitchMuted),
+            ],
+          ),
+        ),
+      ],
+    ),
+  );
 }
 
 class _PremiumRow extends StatelessWidget {
@@ -662,11 +861,10 @@ class _PremiumRow extends StatelessWidget {
   final String? badge;
   final VoidCallback onTap;
 
-  static const _accent = Color(0xFFFF6A00);
-  static const _ink = Color(0xFF102A43);
-  static const _muted = Color(0xFF62758A);
-  static const _line = Color(0xFFE8EDF3);
-  static const _tint = Color(0xFFFFF7F1);
+  static const _accent = _stitchAccent;
+  static const _ink = _stitchInk;
+  static const _muted = _stitchMuted;
+  static const _line = _stitchLine;
 
   @override
   Widget build(BuildContext context) {
@@ -676,19 +874,26 @@ class _PremiumRow extends StatelessWidget {
         duration: const Duration(milliseconds: 220),
         curve: Curves.easeOutCubic,
         decoration: BoxDecoration(
-          color: selected ? _tint : Colors.white,
-          borderRadius: BorderRadius.circular(16),
+          gradient: selected
+              ? const LinearGradient(
+                  colors: [Colors.white, _stitchPink],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+              : null,
+          color: selected ? null : Colors.white,
+          borderRadius: BorderRadius.circular(20),
           border: Border.all(
             color: selected ? _accent : _line,
-            width: selected ? 1.5 : 1,
+            width: selected ? 2 : 1,
           ),
           boxShadow: [
             BoxShadow(
               color: selected
-                  ? _accent.withValues(alpha: 0.16)
-                  : const Color(0xFF102A43).withValues(alpha: 0.04),
-              blurRadius: selected ? 14 : 8,
-              offset: const Offset(0, 2),
+                  ? _accent.withValues(alpha: 0.18)
+                  : const Color(0xFF102A43).withValues(alpha: 0.03),
+              blurRadius: selected ? 18 : 10,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
@@ -705,43 +910,8 @@ class _PremiumRow extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
                   child: Row(
                     children: [
-                      // Authentic brand logo — original colors, never recolored.
-                      Container(
-                        width: 56,
-                        height: 44,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: Colors.white,
-                          borderRadius: BorderRadius.circular(10),
-                          border: Border.all(color: _line),
-                        ),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: 6,
-                          vertical: 4,
-                        ),
-                        child: iconAsset.endsWith('.svg')
-                            ? SvgPicture.asset(
-                                iconAsset,
-                                width: 44,
-                                height: 32,
-                                fit: BoxFit.contain,
-                                placeholderBuilder: (_) => const Icon(
-                                  Icons.account_balance_wallet_rounded,
-                                  size: 20,
-                                  color: _muted,
-                                ),
-                              )
-                            : Image.asset(
-                                iconAsset,
-                                width: 44,
-                                height: 32,
-                                fit: BoxFit.contain,
-                                errorBuilder: (_, _, _) => const Icon(
-                                  Icons.account_balance_wallet_rounded,
-                                  color: _muted,
-                                ),
-                              ),
-                      ),
+                      // Stitch brand tile (multi-colour logo builders).
+                      PaymentBrandIcon.forAsset(iconAsset),
                       const SizedBox(width: 12),
                       Expanded(
                         child: Column(
@@ -803,18 +973,20 @@ class _PremiumRow extends StatelessWidget {
                         vertical: 3,
                       ),
                       decoration: const BoxDecoration(
-                        color: _accent,
+                        gradient: LinearGradient(
+                          colors: [_stitchOrange, Color(0xFFF59E0B)],
+                        ),
                         borderRadius: BorderRadius.only(
-                          bottomLeft: Radius.circular(8),
-                          topRight: Radius.circular(14),
+                          bottomLeft: Radius.circular(10),
+                          topRight: Radius.circular(20),
                         ),
                       ),
                       child: Text(
                         badge!,
                         style: const TextStyle(
-                          fontSize: 7,
+                          fontSize: 8,
                           fontWeight: FontWeight.w900,
-                          letterSpacing: 0.7,
+                          letterSpacing: 0.5,
                           color: Colors.white,
                         ),
                       ),
@@ -838,7 +1010,7 @@ class _SelectedCheck extends StatelessWidget {
       width: 24,
       height: 24,
       decoration: const BoxDecoration(
-        color: Color(0xFFFF6A00),
+        color: _stitchAccent,
         shape: BoxShape.circle,
       ),
       child: const Icon(Icons.check_rounded, size: 16, color: Colors.white),
@@ -856,6 +1028,15 @@ class _StickyConfirm extends StatefulWidget {
 
 class _StickyConfirmState extends State<_StickyConfirm> {
   bool _pressed = false;
+
+  String _categoryFor(String label) => switch (label) {
+    'Google Pay' || 'PhonePe' || 'WhatsApp Pay' || 'Paytm' || 'UPI' => 'UPI',
+    'Credit Card' || 'Debit Card' => 'CARD',
+    'Net Banking' => 'BANK',
+    'Cash on Delivery' => 'COD',
+    'OXO Money' || 'Other Wallet' => 'WALLET',
+    _ => 'PAYMENT',
+  };
 
   @override
   Widget build(BuildContext context) {
@@ -885,24 +1066,32 @@ class _StickyConfirmState extends State<_StickyConfirm> {
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   const Text(
-                    'Selected',
+                    'SELECTED METHOD',
                     style: TextStyle(
                       fontSize: 10,
-                      fontWeight: FontWeight.w900,
+                      fontWeight: FontWeight.w800,
                       letterSpacing: 0.8,
-                      color: Color(0xFF62758A),
+                      color: _stitchMuted,
                     ),
                   ),
                   const SizedBox(height: 2),
+                  Text(
+                    _categoryFor(selectedLabel),
+                    style: const TextStyle(
+                      fontSize: 15,
+                      fontWeight: FontWeight.w800,
+                      color: _stitchInk,
+                    ),
+                  ),
                   Text(
                     canConfirm ? selectedLabel : 'Choose a payment method',
                     key: const ValueKey('payment_selected_label'),
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
-                      fontSize: 14,
-                      fontWeight: FontWeight.w900,
-                      color: Color(0xFF102A43),
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: _stitchAccent,
                     ),
                   ),
                 ],
@@ -918,30 +1107,60 @@ class _StickyConfirmState extends State<_StickyConfirm> {
                 child: AnimatedScale(
                   scale: _pressed ? 0.97 : 1.0,
                   duration: const Duration(milliseconds: 120),
-                  child: FilledButton(
-                    onPressed: canConfirm
-                        ? () => Navigator.of(context).pop()
-                        : null,
-                    style: FilledButton.styleFrom(
-                      backgroundColor: const Color(0xFFFF6A00),
-                      disabledBackgroundColor: const Color(0xFFFFD6BC),
-                      foregroundColor: Colors.white,
-                      disabledForegroundColor: Colors.white,
-                      minimumSize: const Size(0, 50),
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(14),
-                      ),
-                      padding: const EdgeInsets.symmetric(vertical: 14),
-                      elevation: canConfirm ? 3 : 0,
-                      shadowColor: const Color(
-                        0xFFFF6A00,
-                      ).withValues(alpha: 0.4),
-                    ),
-                    child: const Text(
-                      'Confirm',
-                      style: TextStyle(
-                        fontWeight: FontWeight.w900,
-                        fontSize: 15,
+                  child: Material(
+                    color: Colors.transparent,
+                    child: InkWell(
+                      onTap: canConfirm
+                          ? () => Navigator.of(context).pop()
+                          : null,
+                      borderRadius: BorderRadius.circular(16),
+                      child: Container(
+                        width: double.infinity,
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+                        decoration: BoxDecoration(
+                          gradient: canConfirm
+                              ? const LinearGradient(
+                                  colors: [_stitchOrange, Color(0xFFF59E0B)],
+                                )
+                              : const LinearGradient(
+                                  colors: [
+                                    Color(0xFFFED7AA),
+                                    Color(0xFFFDE68A),
+                                  ],
+                                ),
+                          borderRadius: BorderRadius.circular(16),
+                          boxShadow: canConfirm
+                              ? [
+                                  BoxShadow(
+                                    color: _stitchOrange.withValues(
+                                      alpha: 0.35,
+                                    ),
+                                    blurRadius: 14,
+                                    offset: const Offset(0, 6),
+                                  ),
+                                ]
+                              : null,
+                        ),
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+                          children: [
+                            Text(
+                              'Confirm',
+                              style: TextStyle(
+                                color: Colors.white,
+                                fontWeight: FontWeight.w800,
+                                fontSize: 15,
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+                            SizedBox(width: 6),
+                            Icon(
+                              Icons.arrow_forward_rounded,
+                              color: Colors.white,
+                              size: 18,
+                            ),
+                          ],
+                        ),
                       ),
                     ),
                   ),

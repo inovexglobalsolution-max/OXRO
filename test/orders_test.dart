@@ -61,6 +61,7 @@ void main() {
   test('Active vs past buckets + reorder math', () {
     expect(OrderStore.instance.active.length, 2);
     expect(OrderStore.instance.past.length, 3);
+    expect(OrderStore.instance.pastWithin7Days.length, 3);
     expect(OrderStore.instance.all.every((o) => o.products.isNotEmpty), isTrue);
     final n = OrderStore.instance.reorder('OXRO123456');
     expect(n, 2);
@@ -204,32 +205,57 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('Orders tab shows active + past lists', (tester) async {
+  testWidgets('Orders tab shows the unified Stitch feed', (tester) async {
     await tester.pumpWidget(MaterialApp(home: OrdersScreen(onShopNow: () {})));
     await _settle(tester);
 
     expect(find.text('My Orders'), findsOneWidget);
-    expect(find.byKey(const ValueKey('orders_active_list')), findsOneWidget);
-    expect(find.byKey(const ValueKey('orders_past_list')), findsOneWidget);
+    expect(find.byKey(const ValueKey('orders_last7_pill')), findsOneWidget);
+    expect(find.byKey(const ValueKey('orders_active_now')), findsOneWidget);
+    expect(find.byKey(const ValueKey('orders_recent')), findsOneWidget);
     expect(find.byKey(const ValueKey('order_card_OXRO123457')), findsOneWidget);
     expect(find.byKey(const ValueKey('order_card_OXRO123456')), findsOneWidget);
-    await tester.ensureVisible(find.byKey(const ValueKey('past_all_btn')));
-    await tester.pump(const Duration(milliseconds: 300));
-    expect(find.byKey(const ValueKey('past_all_btn')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
 
-  testWidgets('Filter Past shows only past', (tester) async {
-    await tester.pumpWidget(MaterialApp(home: OrdersScreen(onShopNow: () {})));
-    await _settle(tester);
+  test('All three seeded past orders are within the 7-day feed', () {
+    final ids = OrderStore.instance.pastWithin7Days.map((o) => o.id).toList();
+    expect(ids, contains('OXRO123456'));
+    expect(ids, contains('OXRO123455'));
+    expect(ids, contains('OXRO123454'));
+  });
 
-    await tester.tap(find.byKey(const ValueKey('orders_filter_2')));
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('orders_past_list')), findsOneWidget);
-    expect(find.byKey(const ValueKey('orders_active_list')), findsNothing);
-    expect(tester.takeException(), isNull);
-    await _dispose(tester);
+  test('Server merge keeps seeded past history but not active seeds', () {
+    final merged = OrderStore.mergedWithSeedPast([
+      MockOrder(
+        id: 'OXRO179575524963',
+        date: 'Today',
+        status: OrderStatus.shipped,
+        products: const [_food],
+      ),
+    ]);
+    final ids = merged.map((o) => o.id).toList();
+    expect(ids, contains('OXRO179575524963'));
+    expect(ids, contains('OXRO123456'));
+    expect(ids, contains('OXRO123455'));
+    expect(ids, contains('OXRO123454'));
+    expect(ids, isNot(contains('OXRO123457')));
+    expect(ids, isNot(contains('OXRO123458')));
+  });
+
+  test('Server order wins when its id matches a seeded past order', () {
+    final merged = OrderStore.mergedWithSeedPast([
+      MockOrder(
+        id: 'OXRO123456',
+        date: 'Server copy',
+        status: OrderStatus.delivered,
+        products: const [_food],
+      ),
+    ]);
+    final matches = merged.where((o) => o.id == 'OXRO123456').toList();
+    expect(matches, hasLength(1));
+    expect(matches.single.date, 'Server copy');
   });
 
   testWidgets('Reorder adds past items to bag', (tester) async {
@@ -353,7 +379,7 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('profile_orders')));
     await _settle(tester);
     expect(find.text('My Orders'), findsOneWidget);
-    expect(find.text('Past Orders'), findsOneWidget);
+    expect(find.byKey(const ValueKey('orders_last7_pill')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });

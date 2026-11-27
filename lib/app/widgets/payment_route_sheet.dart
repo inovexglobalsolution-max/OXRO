@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
-import 'package:flutter_svg/flutter_svg.dart';
 
-import 'package:oxro/app/theme/app_colors.dart';
+import 'package:oxro/app/widgets/payment_brand_icons.dart';
 import 'package:oxro/app/theme/responsive.dart';
 
 const _routes = <({String id, String label, String sub, String? asset})>[
@@ -54,9 +53,9 @@ Future<String?> showPaymentRouteSheet(
   return showModalBottomSheet<String>(
     context: context,
     isScrollControlled: true,
-    backgroundColor: Colors.white,
+    backgroundColor: const Color(0xFFF7F9FC),
     shape: const RoundedRectangleBorder(
-      borderRadius: BorderRadius.vertical(top: Radius.circular(20)),
+      borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
     ),
     builder: (_) => _PaymentRouteSheet(amountPaise: amountPaise, title: title),
   );
@@ -84,7 +83,7 @@ class _PaymentRouteSheet extends StatelessWidget {
                 width: 38,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: OxroColors.border,
+                  color: const Color(0xFFE2E8F0),
                   borderRadius: BorderRadius.circular(2),
                 ),
               ),
@@ -94,8 +93,8 @@ class _PaymentRouteSheet extends StatelessWidget {
               title,
               style: TextStyle(
                 fontSize: context.font(15),
-                fontWeight: FontWeight.w900,
-                color: OxroColors.charcoal,
+                fontWeight: FontWeight.w800,
+                color: const Color(0xFF0F172A),
               ),
             ),
             SizedBox(height: 2),
@@ -104,7 +103,7 @@ class _PaymentRouteSheet extends StatelessWidget {
               style: TextStyle(
                 fontSize: context.font(12.5),
                 fontWeight: FontWeight.w700,
-                color: OxroColors.muted,
+                color: const Color(0xFF64748B),
               ),
             ),
             SizedBox(height: context.rs(10)),
@@ -113,15 +112,19 @@ class _PaymentRouteSheet extends StatelessWidget {
                 key: ValueKey('payment_route_${route.id}'),
                 padding: const EdgeInsets.only(bottom: 8),
                 child: Material(
-                  color: OxroColors.pageBg,
-                  borderRadius: BorderRadius.circular(14),
+                  color: Colors.white,
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(20),
+                    side: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                  borderRadius: BorderRadius.circular(20),
                   child: InkWell(
-                    borderRadius: BorderRadius.circular(14),
+                    borderRadius: BorderRadius.circular(20),
                     onTap: () => Navigator.of(context).pop(route.id),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
-                        horizontal: 12,
-                        vertical: 8,
+                        horizontal: 14,
+                        vertical: 12,
                       ),
                       child: Row(
                         children: [
@@ -136,7 +139,7 @@ class _PaymentRouteSheet extends StatelessWidget {
                                   style: TextStyle(
                                     fontSize: context.font(13.5),
                                     fontWeight: FontWeight.w800,
-                                    color: OxroColors.charcoal,
+                                    color: const Color(0xFF0F172A),
                                   ),
                                 ),
                                 const SizedBox(height: 1),
@@ -144,7 +147,7 @@ class _PaymentRouteSheet extends StatelessWidget {
                                   route.sub,
                                   style: TextStyle(
                                     fontSize: context.font(11),
-                                    color: OxroColors.muted,
+                                    color: const Color(0xFF64748B),
                                   ),
                                 ),
                               ],
@@ -153,7 +156,7 @@ class _PaymentRouteSheet extends StatelessWidget {
                           const Icon(
                             Icons.chevron_right_rounded,
                             size: 20,
-                            color: OxroColors.muted,
+                            color: Color(0xFFFF6D00),
                           ),
                         ],
                       ),
@@ -174,37 +177,6 @@ class _RouteIcon extends StatelessWidget {
   final String? asset;
 
   @override
-  Widget build(BuildContext context) {
-    const fallback = Icons.account_balance_wallet_outlined;
-    final child = asset == null
-        ? Icon(fallback, color: OxroColors.orangeDark, size: 26)
-        : asset!.endsWith('.svg')
-        ? SvgPicture.asset(
-            asset!,
-            width: 42,
-            height: 28,
-            fit: BoxFit.contain,
-            placeholderBuilder: (_) =>
-                Icon(fallback, color: OxroColors.orangeDark, size: 26),
-          )
-        : Image.asset(
-            asset!,
-            width: 42,
-            height: 28,
-            fit: BoxFit.contain,
-            errorBuilder: (_, _, _) =>
-                Icon(fallback, color: OxroColors.orangeDark, size: 26),
-          );
-    return Container(
-      width: 56,
-      height: 40,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(10),
-        border: Border.all(color: OxroColors.border),
-      ),
-      child: child,
-    );
-  }
+  Widget build(BuildContext context) =>
+      PaymentBrandIcon.forAsset(asset, key: ValueKey('route_icon_$asset'));
 }

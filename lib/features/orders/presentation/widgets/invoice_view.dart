@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:oxro_pricing/oxro_pricing.dart';
 
-import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
@@ -11,9 +10,7 @@ import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/orders/data/order_rating_store.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/orders/data/invoice_pdf_service.dart';
-import 'package:oxro/features/orders/presentation/screens/rate_delivery_partner_screen.dart';
-import 'package:oxro/features/orders/presentation/screens/rate_restaurant_screen.dart';
-import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
+import 'package:oxro/features/orders/presentation/widgets/quick_review_sheet.dart';
 
 /// Full invoice body, reused by both [InvoiceScreen] and [OrderDetailsScreen].
 class InvoiceView extends StatefulWidget {
@@ -433,9 +430,7 @@ class _InvoiceViewState extends State<InvoiceView> {
       ListenableBuilder(
         listenable: OrderRatingStore.instance,
         builder: (context, _) {
-          final store = OrderRatingStore.instance;
-          final ratedPartner = store.hasPartnerRated(order.id);
-          final ratedRestaurant = store.hasRestaurantRated(order.id);
+          final rated = OrderRatingStore.instance.hasPartnerRated(order.id);
           return Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
@@ -455,58 +450,22 @@ class _InvoiceViewState extends State<InvoiceView> {
               const SizedBox(height: 12),
               OutlinedButton.icon(
                 key: ValueKey('order_rate_partner_${order.id}'),
-                onPressed: () => pushScreen(
+                onPressed: () => showQuickReviewSheet(
                   context,
-                  RateDeliveryPartnerScreen(
-                    orderId: order.id,
-                    restaurantId: order.restaurantId,
-                    restaurantName: order.kitchenName,
-                  ),
+                  orderId: order.id,
+                  restaurantId: order.restaurantId,
+                  restaurantName: order.kitchenName ?? '',
+                  imageUrl: order.products.isEmpty
+                      ? null
+                      : order.products.first.imageUrl,
+                  products: order.products,
+                  initialStars: 5,
                 ),
-                icon: const Icon(Icons.two_wheeler_rounded, size: 17),
-                label: Text(
-                  ratedPartner ? 'Partner rated ★' : 'Rate delivery partner',
-                ),
+                icon: const Icon(Icons.star_border_rounded, size: 17),
+                label: Text(rated ? 'Edit your rating ★' : 'Rate this order'),
                 style: OutlinedButton.styleFrom(
-                  foregroundColor: ratedPartner
-                      ? OxroColors.green
-                      : OxroColors.primary,
-                  side: BorderSide(
-                    color: ratedPartner ? OxroColors.green : OxroColors.primary,
-                  ),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 8),
-              OutlinedButton.icon(
-                key: ValueKey('order_rate_restaurant_${order.id}'),
-                onPressed: () => pushScreen(
-                  context,
-                  RateRestaurantScreen(
-                    orderId: order.id,
-                    restaurantId: order.restaurantId,
-                    restaurantName: order.kitchenName,
-                    imageUrl: RestaurantRepo.byId(
-                      order.restaurantId ?? '',
-                    )?.imageUrl,
-                    products: order.products,
-                  ),
-                ),
-                icon: const Icon(Icons.restaurant_rounded, size: 17),
-                label: Text(
-                  ratedRestaurant ? 'Restaurant rated ★' : 'Rate restaurant',
-                ),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: ratedRestaurant
-                      ? OxroColors.green
-                      : OxroColors.primary,
-                  side: BorderSide(
-                    color: ratedRestaurant
-                        ? OxroColors.green
-                        : OxroColors.primary,
-                  ),
+                  foregroundColor: OxroColors.primary,
+                  side: const BorderSide(color: OxroColors.primary),
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(12),
                   ),

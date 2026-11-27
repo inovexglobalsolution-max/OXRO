@@ -32,8 +32,6 @@ import 'package:oxro/features/orders/data/order_pricing.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/orders/presentation/screens/order_chat_screen.dart';
 import 'package:oxro/features/orders/presentation/screens/order_details_screen.dart';
-import 'package:oxro/features/orders/presentation/screens/rate_delivery_partner_screen.dart';
-import 'package:oxro/features/orders/presentation/screens/rate_restaurant_screen.dart';
 import 'package:oxro/features/premium/presentation/screens/premium_screen.dart';
 import 'package:oxro/features/restaurants/data/restaurant.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
@@ -61,10 +59,6 @@ class TrackingScreen extends StatefulWidget {
   /// so widget tests stay deterministic offline.
   @visibleForTesting
   static LiveTracking? debugTrackingOverride;
-
-  /// Temporary QA seam: renders this screen as delivered so the rating
-  /// entry points can be reviewed before the real delivery flow exists.
-  static bool debugForceDeliveredStatus = false;
 
   @override
   State<TrackingScreen> createState() => _TrackingScreenState();
@@ -382,110 +376,6 @@ class _TrackingScreenState extends State<TrackingScreen>
     pushScreen(context, OrderDetailsScreen(orderId: widget.orderId));
   }
 
-  Widget _rateBanner(
-    BuildContext context, {
-    required String? kitchenId,
-    required String? kitchenName,
-    required Restaurant? restaurant,
-  }) {
-    return Container(
-      key: const ValueKey('track_rate_banner'),
-      padding: EdgeInsets.all(context.rs(12)),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: OxroColors.border),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            'Rate your order',
-            style: TextStyle(
-              fontSize: context.font(14),
-              fontWeight: FontWeight.w900,
-              color: OxroColors.charcoal,
-            ),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Your feedback helps the partner and the kitchen.',
-            style: TextStyle(fontSize: 12, color: OxroColors.muted),
-          ),
-          const SizedBox(height: 10),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              OutlinedButton.icon(
-                key: const ValueKey('track_rate_banner_partner'),
-                onPressed: () => _ratePartner(_live),
-                icon: const Icon(Icons.two_wheeler_rounded, size: 16),
-                label: const Text('Rate delivery'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: OxroColors.primary,
-                  side: const BorderSide(color: OxroColors.primary),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-              OutlinedButton.icon(
-                key: const ValueKey('track_rate_banner_restaurant'),
-                onPressed: () =>
-                    _rateRestaurant(kitchenId, kitchenName, restaurant),
-                icon: const Icon(Icons.restaurant_rounded, size: 16),
-                label: const Text('Rate restaurant'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: OxroColors.primary,
-                  side: const BorderSide(color: OxroColors.primary),
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(12),
-                  ),
-                ),
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  void _ratePartner(LiveTracking? live) {
-    final order = OrderStore.instance.byId(widget.orderId);
-    pushScreen(
-      context,
-      RateDeliveryPartnerScreen(
-        orderId: widget.orderId,
-        partnerId: live?.partnerId,
-        partnerName: live?.partnerName,
-        partnerPhotoUrl: live?.partnerPhotoUrl,
-        partnerRating: live?.partnerRating,
-        restaurantId: order?.restaurantId,
-        restaurantName: order?.kitchenName,
-      ),
-    );
-  }
-
-  void _rateRestaurant(
-    String? kitchenId,
-    String? kitchenName,
-    Restaurant? restaurant,
-  ) {
-    final order = OrderStore.instance.byId(widget.orderId);
-    pushScreen(
-      context,
-      RateRestaurantScreen(
-        orderId: widget.orderId,
-        restaurantId: kitchenId ?? order?.restaurantId,
-        restaurantName: kitchenName ?? restaurant?.name ?? order?.kitchenName,
-        cuisines: restaurant?.cuisineLabel,
-        imageUrl: restaurant?.imageUrl,
-        products: order?.products ?? const [],
-      ),
-    );
-  }
-
   void _openChat() {
     final name = _live?.partnerName;
     pushScreen(
@@ -536,9 +426,7 @@ class _TrackingScreenState extends State<TrackingScreen>
   Widget build(BuildContext context) {
     final store = OrderStore.instance;
     final order = store.byId(widget.orderId);
-    final status = TrackingScreen.debugForceDeliveredStatus
-        ? OrderStatus.delivered
-        : store.statusOf(widget.orderId);
+    final status = store.statusOf(widget.orderId);
     final kitchenId = order?.restaurantId;
     final kitchenName = order?.kitchenName;
     final restaurant = kitchenId == null
@@ -579,18 +467,6 @@ class _TrackingScreenState extends State<TrackingScreen>
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _in(0.02, _messageCard(context)),
-                      if (status == OrderStatus.delivered) ...[
-                        SizedBox(height: context.rs(12)),
-                        _in(
-                          0.02,
-                          _rateBanner(
-                            context,
-                            kitchenId: kitchenId,
-                            kitchenName: kitchenName,
-                            restaurant: restaurant,
-                          ),
-                        ),
-                      ],
                       SizedBox(height: context.rs(12)),
                       _in(
                         0,
@@ -1338,52 +1214,6 @@ class _TrackingScreenState extends State<TrackingScreen>
               const Icon(Icons.chevron_right_rounded, color: OxroColors.muted),
             ],
           ),
-          if (status == OrderStatus.delivered) ...[
-            const SizedBox(height: 10),
-            GestureDetector(
-              key: const ValueKey('track_rate_btn'),
-              onTap: () => _ratePartner(live),
-              behavior: HitTestBehavior.opaque,
-              child: Container(
-                padding: const EdgeInsets.symmetric(
-                  horizontal: 12,
-                  vertical: 8,
-                ),
-                decoration: BoxDecoration(
-                  color: OxroColors.primary.withValues(alpha: 0.08),
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Row(
-                  children: [
-                    const Icon(
-                      Icons.star_border_rounded,
-                      size: 17,
-                      color: OxroColors.primary,
-                    ),
-                    SizedBox(width: context.rs(8)),
-                    const Expanded(
-                      child: Text(
-                        'Rate this delivery',
-                        style: TextStyle(
-                          fontSize: 12.5,
-                          fontWeight: FontWeight.w800,
-                          color: OxroColors.primary,
-                        ),
-                      ),
-                    ),
-                    const Text(
-                      '›',
-                      style: TextStyle(
-                        fontSize: 16,
-                        fontWeight: FontWeight.w900,
-                        color: OxroColors.primary,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ],
         ],
       ),
     );
@@ -2587,21 +2417,6 @@ class _TrackingScreenState extends State<TrackingScreen>
                 ],
               ),
             ),
-            if (status == OrderStatus.delivered)
-              GestureDetector(
-                key: const ValueKey('track_rate_restaurant'),
-                onTap: () =>
-                    _rateRestaurant(kitchenId, kitchenName, restaurant),
-                behavior: HitTestBehavior.opaque,
-                child: const Padding(
-                  padding: EdgeInsets.all(4),
-                  child: Icon(
-                    Icons.star_border_rounded,
-                    size: 20,
-                    color: OxroColors.primary,
-                  ),
-                ),
-              ),
             IconButton(
               key: const ValueKey('track_restaurant_call'),
               tooltip: 'Call restaurant',

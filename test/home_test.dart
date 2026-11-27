@@ -33,13 +33,13 @@ void main() {
     expect(find.byKey(const ValueKey('home_veg_mode')), findsOneWidget);
     final scroll = find.byKey(const ValueKey('home_scroll'));
     await tester.dragUntilVisible(
-      find.byKey(const ValueKey('premium_banner_card_0')),
+      find.byKey(const ValueKey('food_banner_0')),
       scroll,
       const Offset(0, -300),
     );
     await _settle(tester);
     expect(find.byKey(const ValueKey('home_promo_hero')), findsOneWidget);
-    expect(find.byKey(const ValueKey('premium_banner_card_0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('food_banner_0')), findsOneWidget);
     await tester.dragUntilVisible(
       find.byKey(const ValueKey('home_cuisine_strip')),
       scroll,
@@ -94,9 +94,10 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
-    await tester.drag(
+    await tester.dragUntilVisible(
+      find.byKey(const ValueKey('food_cuisine_1')),
       find.byKey(const ValueKey('home_scroll')),
-      const Offset(0, -400),
+      const Offset(0, -200),
     );
     await _settle(tester);
     await tester.tap(find.byKey(const ValueKey('food_cuisine_1')));
@@ -166,19 +167,21 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('First banner opens the PREMIUM membership screen', (
-    tester,
-  ) async {
+  testWidgets('First banner opens the offers listing', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
-    final banner = find.byKey(const ValueKey('food_banner_0'));
-    await tester.ensureVisible(banner);
+    final cta = find.byKey(const ValueKey('banner_cta_0'));
+    await tester.ensureVisible(cta);
     await _settle(tester);
-    await tester.tap(banner);
+    await tester.tap(cta);
     await _settle(tester);
 
-    expect(find.byKey(const ValueKey('premium_screen')), findsOneWidget);
+    expect(find.byKey(const ValueKey('restaurant_list')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('restaurant_filter_offers')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
@@ -328,8 +331,8 @@ void main() {
     await tester.tap(find.byKey(const ValueKey('profile_orders')));
     await _settle(tester);
     expect(find.text('My Orders'), findsOneWidget);
-    expect(find.text('Active'), findsWidgets);
-    expect(find.text('Past Orders'), findsOneWidget);
+    expect(find.text('ACTIVE NOW'), findsOneWidget);
+    expect(find.text('Recent Orders (Last 7 Days)'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('nav_home')));
     await _settle(tester);

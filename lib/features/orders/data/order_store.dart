@@ -42,6 +42,7 @@ class MockOrder {
     this.instructions,
     this.cutleryOptIn,
     this.deliveredAt,
+    this.placedAt,
     this.bill,
     this.paymentStatus,
     this.paymentMethod,
@@ -77,6 +78,11 @@ class MockOrder {
   /// Real delivery timestamp; null = not delivered yet.
   /// Drives the 48-hr review window (ReviewRepo.canReview).
   final DateTime? deliveredAt;
+
+  /// Machine-readable placement time used by the 7-day history filter.
+  final DateTime? placedAt;
+
+  DateTime get placedAtOrNow => placedAt ?? deliveredAt ?? DateTime.now();
 
   /// Frozen bill snapshot; null on legacy/seeded orders.
   final OrderBill? bill;
@@ -123,6 +129,11 @@ MockOrder? _orderFromMap(Map<String, dynamic> m) {
   final delivered = m['deliveredAt'] ?? m['delivered_at'];
   if (delivered is String) deliveredAt = DateTime.tryParse(delivered);
 
+  DateTime? placedAt;
+  final placed =
+      m['placedAt'] ?? m['placed_at'] ?? m['createdAt'] ?? m['created_at'];
+  if (placed is String) placedAt = DateTime.tryParse(placed);
+
   final bill = m['bill'];
   return MockOrder(
     id: (m['id'] as String?) ?? '',
@@ -136,6 +147,7 @@ MockOrder? _orderFromMap(Map<String, dynamic> m) {
     instructions: m['instructions'] as String?,
     cutleryOptIn: (m['cutleryOptIn'] as bool?) ?? m['cutlery_opt_in'] as bool?,
     deliveredAt: deliveredAt,
+    placedAt: placedAt,
     bill: bill is Map
         ? OrderBill.fromJson(Map<String, dynamic>.from(bill))
         : null,
@@ -184,9 +196,12 @@ class OrderStore extends ChangeNotifier {
             for (final e in remote)
               if (e is Map) _orderFromMap(Map<String, dynamic>.from(e)),
           ];
+          final merged = mergedWithSeedPast(
+            remoteOrders.whereType<MockOrder>().toList(),
+          );
           _orders
             ..clear()
-            ..addAll(remoteOrders.whereType<MockOrder>());
+            ..addAll(merged);
           await _persist();
           notifyListeners();
           return;
@@ -234,6 +249,7 @@ class OrderStore extends ChangeNotifier {
               if (o.cutleryOptIn != null) 'cutleryOptIn': o.cutleryOptIn,
               'products': [for (final pr in o.products) pr.toJson()],
               'deliveredAt': o.deliveredAt?.toIso8601String(),
+              'placedAt': o.placedAtOrNow.toIso8601String(),
               if (o.bill != null) 'bill': o.bill!.toJson(),
               if (o.paymentStatus != null) 'paymentStatus': o.paymentStatus,
               if (o.paymentMethod != null) 'paymentMethod': o.paymentMethod,
@@ -285,7 +301,7 @@ class OrderStore extends ChangeNotifier {
     );
   }
 
-  void _seed() {
+  List<MockOrder> _seedDemoOrders() {
     final now = DateTime.now();
     final paradise = RestaurantRepo.byId('r_paradise')!;
     final saravana = RestaurantRepo.byId('r_saravana')!;
@@ -298,11 +314,12 @@ class OrderStore extends ChangeNotifier {
     final dominosItems = [_dishAt(dominos, 0), _dishAt(dominos, 1)];
     final bbqItems = [_dishAt(bbq, 0), _dishAt(bbq, 1)];
 
-    _orders.addAll([
+    return [
       MockOrder(
         id: 'OXRO123457',
         date: '12 Aug',
         status: OrderStatus.shipped,
+        placedAt: now.subtract(const Duration(days: 2)),
         products: paradiseItems,
         restaurantId: paradise.id,
         restaurantName: paradise.name,
@@ -312,6 +329,7 @@ class OrderStore extends ChangeNotifier {
         id: 'OXRO123458',
         date: '13 Aug',
         status: OrderStatus.processing,
+        placedAt: now.subtract(const Duration(days: 1)),
         products: [saravanaDosa],
         restaurantId: saravana.id,
         restaurantName: saravana.name,
@@ -321,6 +339,7 @@ class OrderStore extends ChangeNotifier {
         id: 'OXRO123456',
         date: 'Today',
         status: OrderStatus.delivered,
+        placedAt: now.subtract(const Duration(hours: 11)),
         products: dominosItems,
         restaurantId: dominos.id,
         restaurantName: dominos.name,
@@ -331,6 +350,7 @@ class OrderStore extends ChangeNotifier {
         id: 'OXRO123455',
         date: '3 days ago',
         status: OrderStatus.delivered,
+        placedAt: now.subtract(const Duration(days: 3)),
         products: [saravanaIdli],
         restaurantId: saravana.id,
         restaurantName: saravana.name,
@@ -339,15 +359,29 @@ class OrderStore extends ChangeNotifier {
       ),
       MockOrder(
         id: 'OXRO123454',
-        date: 'Last week',
+        date: '6 days ago',
         status: OrderStatus.delivered,
+        placedAt: now.subtract(const Duration(days: 6)),
         products: bbqItems,
         restaurantId: bbq.id,
         restaurantName: bbq.name,
-        deliveredAt: now.subtract(const Duration(days: 10)),
+        deliveredAt: now.subtract(const Duration(days: 6)),
         bill: _seedBill(bbqItems),
       ),
-    ]);
+    ];
+  }
+
+  void _seed() => _orders.addAll(_seedDemoOrders());
+
+  /// Server orders win on id match; seeded past history is appended so the
+  /// demo orders stay visible even when a real backend has no past orders.
+  @visibleForTesting
+  static List<MockOrder> mergedWithSeedPast(List<MockOrder> remote) {
+    final ids = remote.map((o) => o.id).toSet();
+    final seeded = instance._seedDemoOrders().where(
+      (o) => isPast(o.status) && !ids.contains(o.id),
+    );
+    return [...remote, ...seeded];
   }
 
   List<MockOrder> get active =>
@@ -355,6 +389,16 @@ class OrderStore extends ChangeNotifier {
 
   List<MockOrder> get past =>
       List.unmodifiable(_orders.where((o) => isPast(o.status)));
+
+  /// Past orders placed within the last 7 days (My Orders history feed).
+  List<MockOrder> get pastWithin7Days {
+    final cutoff = DateTime.now().subtract(const Duration(days: 7));
+    return List.unmodifiable(
+      _orders.where(
+        (o) => isPast(o.status) && !o.placedAtOrNow.isBefore(cutoff),
+      ),
+    );
+  }
 
   List<MockOrder> get all => List.unmodifiable(_orders);
 

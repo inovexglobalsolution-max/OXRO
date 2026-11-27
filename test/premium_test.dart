@@ -55,45 +55,25 @@ void main() {
     expect(store.joinedAt, isNull);
   });
 
-  testWidgets('PREMIUM banner opens the membership screen', (tester) async {
+  testWidgets('First home banner opens the offers listing', (tester) async {
     _phone(tester, const Size(390, 844));
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);
 
-    await tester.dragUntilVisible(
-      find.byKey(const ValueKey('premium_banner_card_0')),
-      find.byKey(const ValueKey('home_scroll')),
-      const Offset(0, -300),
-    );
-    await _settle(tester);
-    expect(find.byKey(const ValueKey('premium_banner_card_0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('food_banner_0')), findsOneWidget);
     expect(find.text('OXRO PREMIUM'), findsNothing);
 
-    final cta = find.byKey(const ValueKey('food_banner_0'));
-    expect(cta, findsOneWidget);
+    final cta = find.byKey(const ValueKey('banner_cta_0'));
     await tester.ensureVisible(cta);
     await tester.pump(const Duration(milliseconds: 200));
     await tester.tap(cta);
     await _settle(tester);
 
-    expect(find.byKey(const ValueKey('premium_screen')), findsOneWidget);
-    expect(find.byKey(const ValueKey('premium_join')), findsOneWidget);
-    expect(find.text('WHAT YOU GET'), findsOneWidget);
-    expect(find.text('3 months at ₹1'), findsWidgets);
-
-    await tester.tap(find.byKey(const ValueKey('premium_join')));
-    await _settle(tester);
-
-    expect(PremiumStore.instance.isMember, isTrue);
-    expect(find.byKey(const ValueKey('premium_manage')), findsOneWidget);
-    expect(find.text("You're a PREMIUM member"), findsOneWidget);
-    expect(find.text('ACTIVE'), findsWidgets);
-
-    await tester.tap(find.byKey(const ValueKey('premium_back')));
-    await _settle(tester);
-
-    expect(find.byKey(const ValueKey('premium_screen')), findsNothing);
-    expect(find.byKey(const ValueKey('food_banner_0')), findsOneWidget);
+    expect(find.byKey(const ValueKey('restaurant_list')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('restaurant_filter_offers')),
+      findsOneWidget,
+    );
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });

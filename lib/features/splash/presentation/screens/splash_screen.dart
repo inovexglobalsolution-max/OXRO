@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 
 import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/api/customer_identity.dart';
-import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/features/account/data/profile_store.dart';
 import 'package:oxro/features/address/data/address_store.dart';
@@ -40,6 +39,12 @@ class SplashScreen extends StatefulWidget {
 }
 
 class _SplashScreenState extends State<SplashScreen> {
+  static const _splashGradient = LinearGradient(
+    begin: Alignment.topLeft,
+    end: Alignment.bottomRight,
+    colors: [Color(0xFF012DF2), Color(0xFF2CC7FD)],
+  );
+
   @override
   void initState() {
     super.initState();
@@ -119,7 +124,7 @@ class _SplashScreenState extends State<SplashScreen> {
     return Scaffold(
       body: Container(
         width: double.infinity,
-        decoration: const BoxDecoration(gradient: OxroColors.gradient),
+        decoration: const BoxDecoration(gradient: _splashGradient),
         child: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -148,7 +153,7 @@ class _SplashScreenState extends State<SplashScreen> {
                           style: TextStyle(
                             fontSize: context.font(64),
                             fontWeight: FontWeight.w800,
-                            color: OxroColors.primary,
+                            color: const Color(0xFF012DF2),
                           ),
                         ),
                       ),

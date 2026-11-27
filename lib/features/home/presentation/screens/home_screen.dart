@@ -41,7 +41,12 @@ import 'package:oxro/features/home/presentation/widgets/welcome_popup.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/listing/data/product_repo.dart';
 import 'package:oxro/features/listing/presentation/screens/product_listing_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+
+import 'package:oxro/features/home/presentation/widgets/delivery_rating.dart';
+import 'package:oxro/features/orders/data/order_rating_store.dart';
+import 'package:oxro/features/orders/data/order_store.dart';
 
 /// 06 Home Screen — reference pattern (Myntra-best, animated).
 /// Search header + auto-play sale carousel + categories +
@@ -108,11 +113,104 @@ class _HomeScreenState extends State<HomeScreen>
   bool _switching = false;
   bool _scrolled = false;
   bool _showWelcome = false;
+  final _dismissedRatingIds = <String>{};
   late final List<Widget> _tabChildren;
+
+  static const _dismissedKey = 'oxro_home_rating_dismissed';
+
+  Future<void> _loadDismissedRatings() async {
+    try {
+      final p = await SharedPreferences.getInstance();
+      _dismissedRatingIds
+        ..clear()
+        ..addAll(p.getStringList(_dismissedKey) ?? const <String>[]);
+    } catch (_) {
+      // Best-effort only.
+    }
+  }
+
+  Future<void> _rememberDismissedRating(String id) async {
+    _dismissedRatingIds.add(id);
+    try {
+      final p = await SharedPreferences.getInstance();
+      await p.setStringList(_dismissedKey, _dismissedRatingIds.toList());
+    } catch (_) {
+      // Best-effort only.
+    }
+  }
+
+  CompletedDelivery? get _completedDelivery {
+    if (_tab != 0 || OrderStore.instance.active.isNotEmpty) return null;
+    final now = DateTime.now();
+    final ratings = OrderRatingStore.instance;
+    for (final order in OrderStore.instance.past) {
+      if (order.status != OrderStatus.delivered) continue;
+      final at = order.deliveredAt;
+      if (at == null || at.isAfter(now)) continue;
+      if (now.difference(at) > const Duration(hours: 48)) continue;
+      if (_dismissedRatingIds.contains(order.id)) continue;
+      final saved = ratings.forOrder(order.id);
+      if (saved != null &&
+          saved.hasPartnerRating &&
+          saved.hasRestaurantRating) {
+        continue;
+      }
+      final minutes = now.difference(at).inMinutes;
+      final elapsed = minutes < 1
+          ? 'Just now'
+          : minutes < 60
+          ? '$minutes mins ago'
+          : '${minutes ~/ 60} hrs ago';
+      final partner = (saved?.partnerName ?? '').trim();
+      return CompletedDelivery(
+        orderId: order.id,
+        restaurant: order.kitchenName ?? 'Restaurant',
+        dish: order.products.isEmpty ? 'Your order' : order.products.first.name,
+        partnerName: partner.isEmpty ? 'Delivery partner' : partner,
+        partnerShortName: partner.isEmpty
+            ? 'Partner'
+            : partner.split(RegExp(r'\s+')).first,
+        partnerRating: '4.9',
+        deliveryCountLabel: '1,540',
+        elapsedLabel: elapsed,
+        deliveryTimeLabel: minutes < 60
+            ? '$minutes mins'
+            : '${minutes ~/ 60} hrs',
+        onTime: true,
+      );
+    }
+    return null;
+  }
+
+  Future<void> _saveRating(DeliveryFeedback feedback) async {
+    final order = OrderStore.instance.byId(feedback.orderId);
+    final store = OrderRatingStore.instance;
+    if (feedback.restaurant) {
+      await store.submitRestaurant(
+        orderId: feedback.orderId,
+        stars: feedback.stars,
+        tags: feedback.compliments,
+        note: feedback.note,
+        restaurantId: order?.restaurantId,
+        restaurantName: order?.kitchenName ?? '',
+        dishStars: const {},
+        photoPaths: const [],
+      );
+    } else {
+      await store.submitPartner(
+        orderId: feedback.orderId,
+        stars: feedback.stars,
+        tags: feedback.compliments,
+        note: feedback.note,
+        partnerName: 'Delivery partner',
+      );
+    }
+  }
 
   @override
   void initState() {
     super.initState();
+    unawaited(_loadDismissedRatings());
     OfferStore.instance.startPolling();
     // First successful Home entry after login/registration only.
     // Persist immediately so rebuilds and back-navigation never
@@ -622,42 +720,51 @@ class _HomeScreenState extends State<HomeScreen>
   Widget build(BuildContext context) {
     return Scaffold(
       backgroundColor: Colors.white,
-      body: SafeArea(
-        bottom: false,
-        child: NotificationListener<ScrollNotification>(
-          onNotification: handleNavScroll,
-          child: AnimatedBuilder(
-            animation: _tabFade,
-            builder: (context, child) {
-              final t = Curves.easeOutCubic.transform(_tabFade.value);
-              return Transform.translate(
-                offset: Offset(26 * (1 - t), 0),
-                child: Opacity(opacity: t, child: child),
-              );
-            },
-            child: Stack(
-              children: [
-                IndexedStack(index: _tab, children: _tabChildren),
-                // "Order on the way" strip — floats above the cart bar on
-                // the Home tab only; store-driven, hides when no active order.
-                if (_tab == 0)
-                  const Positioned(
-                    left: 0,
-                    right: 0,
-                    bottom: 8,
-                    child: ActiveOrderBanner(),
-                  ),
-                // Premium welcome popup — once on first Home entry.
-                if (_showWelcome)
-                  Positioned.fill(
-                    child: WelcomePopup(
-                      onDismissed: () {
-                        if (!mounted) return;
-                        setState(() => _showWelcome = false);
-                      },
+      body: DeliveryRatingOverlay(
+        completedOrder: _completedDelivery,
+        bottomOffset: 12,
+        onSubmit: _saveRating,
+        onDismiss: _rememberDismissedRating,
+        onRated: (_) {
+          if (mounted) setState(() {});
+        },
+        child: SafeArea(
+          bottom: false,
+          child: NotificationListener<ScrollNotification>(
+            onNotification: handleNavScroll,
+            child: AnimatedBuilder(
+              animation: _tabFade,
+              builder: (context, child) {
+                final t = Curves.easeOutCubic.transform(_tabFade.value);
+                return Transform.translate(
+                  offset: Offset(26 * (1 - t), 0),
+                  child: Opacity(opacity: t, child: child),
+                );
+              },
+              child: Stack(
+                children: [
+                  IndexedStack(index: _tab, children: _tabChildren),
+                  // "Order on the way" strip — floats above the cart bar on
+                  // the Home tab only; store-driven, hides when no active order.
+                  if (_tab == 0)
+                    const Positioned(
+                      left: 0,
+                      right: 0,
+                      bottom: 8,
+                      child: ActiveOrderBanner(),
                     ),
-                  ),
-              ],
+                  // Premium welcome popup — once on first Home entry.
+                  if (_showWelcome)
+                    Positioned.fill(
+                      child: WelcomePopup(
+                        onDismissed: () {
+                          if (!mounted) return;
+                          setState(() => _showWelcome = false);
+                        },
+                      ),
+                    ),
+                ],
+              ),
             ),
           ),
         ),

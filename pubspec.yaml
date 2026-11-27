@@ -84,10 +84,12 @@ flutter:
 
   assets:
     - assets/logo/oxro_logo.jpeg
+    - assets/partner/arjun.png
     - assets/icons/
     - assets/food/
     - assets/order_status/
     - assets/images/
+    - assets/banners/
     - assets/images/payment_methods/google_pay.svg
     - assets/images/payment_methods/whatsapp.svg
     - assets/images/payment_methods/phonepe.svg
@@ -104,8 +106,6 @@ flutter:
     - assets/videos/restaurant_3d.mov
     - assets/videos/corn_dog.mp4
     - assets/videos/logo_video.mp4
-    - assets/videos/icecream.mp4
-    - assets/videos/food_banners/
 
   # To add assets to your application, add an assets section, like this:
   # assets:

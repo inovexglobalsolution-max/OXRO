@@ -72,42 +72,42 @@ void main() {
     await _frames(tester);
 
     expect(find.text('Select Payment Method'), findsOneWidget);
-    expect(find.text('Recommended'), findsOneWidget);
-    expect(find.text('UPI Payments'), findsOneWidget);
+    expect(find.text('RECOMMENDED'), findsWidgets);
+    expect(find.text('UPI PAYMENTS'), findsOneWidget);
     expect(find.text('Google Pay (GPay)'), findsWidgets);
     expect(find.text('PhonePe'), findsWidgets);
 
     // Pick PhonePe (shown in Recommended + UPI Payments — tap the first).
     await tester.tap(find.text('PhonePe').first);
     await _frames(tester);
-    expect(find.text('Selected'), findsOneWidget);
+    expect(find.text('SELECTED METHOD'), findsOneWidget);
 
     // Reveal + assert each section below the fold (ListView is lazy).
     final scrollable = find.byType(Scrollable).last;
     await tester.scrollUntilVisible(
-      find.text('Cards'),
+      find.text('CARDS'),
       300,
       scrollable: scrollable,
     );
     await _frames(tester, 2);
-    expect(find.text('Cards'), findsOneWidget);
+    expect(find.text('CARDS'), findsOneWidget);
     expect(find.text('Add Credit Card'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('Wallets'),
+      find.text('WALLETS'),
       300,
       scrollable: scrollable,
     );
     await _frames(tester, 2);
-    expect(find.text('Wallets'), findsOneWidget);
+    expect(find.text('WALLETS'), findsOneWidget);
 
     await tester.scrollUntilVisible(
-      find.text('Other Payment Options'),
+      find.text('OTHER PAYMENT OPTIONS'),
       300,
       scrollable: scrollable,
     );
     await _frames(tester, 2);
-    expect(find.text('Other Payment Options'), findsOneWidget);
+    expect(find.text('OTHER PAYMENT OPTIONS'), findsOneWidget);
 
     await tester.scrollUntilVisible(
       find.text('Cash on Delivery'),

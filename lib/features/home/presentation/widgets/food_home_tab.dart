@@ -21,16 +21,11 @@ import 'package:oxro/features/address/presentation/screens/address_selection_scr
 import 'package:oxro/features/detail/presentation/screens/product_detail_screen.dart';
 import 'package:oxro/features/home/data/food_preference_store.dart';
 import 'package:oxro/features/home/data/home_data.dart';
-import 'package:oxro/features/home/presentation/widgets/animated_promo_banner.dart';
-import 'package:oxro/features/home/presentation/widgets/animated_sale_banner.dart';
 import 'package:oxro/features/home/presentation/widgets/dish_spotlight.dart';
+import 'package:oxro/features/home/presentation/widgets/oxro_carousel.dart';
 import 'package:oxro/features/home/presentation/widgets/schedule_sheet.dart';
-import 'package:oxro/features/home/presentation/widgets/unrated_order_reminder.dart';
-import 'package:oxro/features/home/presentation/widgets/video_hero_banner.dart';
 import 'package:oxro/features/location/data/geo_store.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
-import 'package:oxro/features/premium/data/premium_store.dart';
-import 'package:oxro/features/premium/presentation/screens/premium_screen.dart';
 import 'package:oxro/features/restaurants/data/restaurant.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 import 'package:oxro/features/restaurants/presentation/screens/restaurant_listing_screen.dart';
@@ -50,24 +45,15 @@ class FoodHomeTab extends StatefulWidget {
 
 class FoodHomeTabState extends State<FoodHomeTab>
     with TickerProviderStateMixin {
-  late final PageController _bannerCtrl;
   late final ScrollController _scrollCtrl;
   late final AnimationController _entry;
-  late final AnimationController _ambient;
   late final Animation<double> _headerFade;
   late final Animation<Offset> _headerSlide;
-  Timer? _bannerTimer;
-  int _bannerPage = 0;
   bool _scrolled = false;
   RestaurantFilters _filters = const RestaurantFilters();
   DeliverySchedule? _schedule;
   String _activeStop = 'All';
   Timer? _cuisineTapTimer;
-
-  /// Huge virtual page count so the carousel can loop forward (and backward)
-  /// forever without ever animating back through all slides.
-  static const _bannerLoopMid = 1000;
-  static const _bannerLoopLength = 2000;
 
   static const _cuisineStops = [
     _CuisineStop(
@@ -116,18 +102,11 @@ class FoodHomeTabState extends State<FoodHomeTab>
   @override
   void initState() {
     super.initState();
-    _bannerCtrl = PageController(
-      initialPage: homeBanners.length * _bannerLoopMid,
-    );
     _scrollCtrl = ScrollController()..addListener(_onScroll);
     _entry = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 760),
     )..forward();
-    _ambient = AnimationController(
-      vsync: this,
-      duration: const Duration(milliseconds: 9000),
-    )..repeat();
     _headerFade = CurvedAnimation(
       parent: _entry,
       curve: const Interval(0, 0.62, curve: Curves.easeOut),
@@ -140,7 +119,6 @@ class FoodHomeTabState extends State<FoodHomeTab>
           ),
         );
     FoodPreferenceStore.instance.addListener(_onPreferenceChanged);
-    _armBannerTimer();
   }
 
   void resetScroll() {
@@ -157,19 +135,14 @@ class FoodHomeTabState extends State<FoodHomeTab>
   void dispose() {
     FoodPreferenceStore.instance.removeListener(_onPreferenceChanged);
     _cuisineTapTimer?.cancel();
-    _bannerTimer?.cancel();
-    _bannerCtrl.dispose();
     _scrollCtrl.dispose();
     _entry.dispose();
-    _ambient.dispose();
     super.dispose();
   }
 
   void _onPreferenceChanged() {
     if (mounted) setState(() {});
   }
-
-  bool get _isPremium => homeBanners[_bannerPage].style == BannerStyle.premium;
 
   RestaurantFilters get _effectiveFilters => _filters.copyWith(
     foodPreference: FoodPreferenceStore.instance.activeFilter,
@@ -178,19 +151,6 @@ class FoodHomeTabState extends State<FoodHomeTab>
   void _onScroll() {
     final next = _scrollCtrl.hasClients && _scrollCtrl.offset > 20;
     if (next != _scrolled && mounted) setState(() => _scrolled = next);
-  }
-
-  void _armBannerTimer() {
-    _bannerTimer?.cancel();
-    _bannerTimer = Timer.periodic(const Duration(seconds: 5), (_) {
-      if (!mounted || !_bannerCtrl.hasClients) return;
-      final current = _bannerCtrl.page?.round() ?? _bannerPage;
-      _bannerCtrl.animateToPage(
-        current + 1,
-        duration: const Duration(milliseconds: 560),
-        curve: Curves.easeOutCubic,
-      );
-    });
   }
 
   List<Restaurant> get _feed =>
@@ -345,16 +305,17 @@ class FoodHomeTabState extends State<FoodHomeTab>
     _openRestaurant(restaurant.id);
   }
 
-  void _openBanner(int i) {
-    if (homeBanners[i].style == BannerStyle.premium) {
-      pushScreen(context, const PremiumScreen());
-      return;
-    }
-    final idx = bannerCategoryIndex[i];
-    if (idx < 0 || idx >= homeCategories.length) {
-      _openListing();
-    } else {
-      _openListing(cuisine: homeCategories[idx].label);
+  void _openPromo(OxroPromo promo) {
+    switch (promo.id) {
+      case 'gourmet':
+      case 'party':
+        _openOffers();
+      case 'biryani':
+        _openListing(cuisine: 'Biryani');
+      case 'breakfast':
+        _openListing(cuisine: 'South Indian');
+      case 'healthy':
+        _openListing(cuisine: 'Healthy & Salads');
     }
   }
 
@@ -373,7 +334,6 @@ class FoodHomeTabState extends State<FoodHomeTab>
       controller: _scrollCtrl,
       slivers: [
         _header(context),
-        const SliverToBoxAdapter(child: UnratedOrderReminder()),
         SliverToBoxAdapter(
           child: _Reveal(delayMs: 30, child: _bannerCarousel(context)),
         ),
@@ -620,7 +580,7 @@ class FoodHomeTabState extends State<FoodHomeTab>
   }
 
   Widget _header(BuildContext context) {
-    final palette = _headerPaletteFor(homeBanners[_bannerPage]);
+    final palette = _headerPaletteFor(homeBanners.first);
     final ink = palette.ink;
     final inkSoft = palette.inkSoft;
     final pillBg = palette.pillBg;
@@ -772,9 +732,7 @@ class FoodHomeTabState extends State<FoodHomeTab>
                             ),
                             child: ProfileAvatar(
                               size: 34,
-                              backgroundColor: _isPremium
-                                  ? OxroColors.premiumBurgundy
-                                  : OxroColors.maroon,
+                              backgroundColor: OxroColors.premiumBurgundy,
                               fallback: Center(
                                 child: Text(
                                   name.isEmpty ? 'O' : name[0].toUpperCase(),
@@ -1003,7 +961,7 @@ class FoodHomeTabState extends State<FoodHomeTab>
   }
 
   Widget _bannerCarousel(BuildContext context) {
-    final palette = _headerPaletteFor(homeBanners[_bannerPage]);
+    final palette = _headerPaletteFor(homeBanners.first);
     return AnimatedContainer(
       key: const ValueKey('home_promo_hero'),
       duration: const Duration(milliseconds: 260),
@@ -1019,98 +977,9 @@ class FoodHomeTabState extends State<FoodHomeTab>
           colors: [palette.top, palette.bottom],
         ),
       ),
-      child: Stack(
-        children: [
-          Positioned.fill(
-            child: CustomPaint(
-              painter: _HeaderPatternPainter(base: palette.pattern),
-            ),
-          ),
-          SizedBox(
-            height: 306,
-            child: PageView.builder(
-              key: const ValueKey('food_banner_carousel'),
-              controller: _bannerCtrl,
-              itemCount: homeBanners.length * _bannerLoopLength,
-              onPageChanged: (i) {
-                setState(() => _bannerPage = i % homeBanners.length);
-                _armBannerTimer();
-              },
-              itemBuilder: (context, i) {
-                final real = i % homeBanners.length;
-                final banner = homeBanners[real];
-                final fallbackPage =
-                    _bannerPage.toDouble() +
-                    homeBanners.length * _bannerLoopMid.toDouble();
-                final page = _bannerCtrl.hasClients
-                    ? (_bannerCtrl.page ?? fallbackPage)
-                    : fallbackPage;
-                final delta = (page - i).abs().clamp(0.0, 1.0);
-                final child = banner.style == BannerStyle.premium
-                    ? _PremiumPromoBanner(
-                        banner: banner,
-                        index: real,
-                        ambient: _ambient,
-                        onTap: () => _openBanner(real),
-                      )
-                    : banner.videoUrl != null
-                    ? VideoHeroBanner(
-                        banner: banner,
-                        index: real,
-                        play: real == _bannerPage,
-                        onTap: () => _openBanner(real),
-                      )
-                    : switch (banner.style) {
-                        BannerStyle.sale => AnimatedSaleBanner(
-                          banner: banner,
-                          index: real,
-                          onTap: () => _openBanner(real),
-                        ),
-                        _ => AnimatedPromoBanner(
-                          banner: banner,
-                          index: real,
-                          onTap: () => _openBanner(real),
-                        ),
-                      };
-                return TickerMode(
-                  enabled: real == _bannerPage,
-                  child: Transform.scale(
-                    scale: 1 - (delta * 0.035),
-                    child: Opacity(opacity: 1 - (delta * 0.16), child: child),
-                  ),
-                );
-              },
-            ),
-          ),
-          Positioned(
-            left: 0,
-            right: 0,
-            bottom: 12,
-            child: Row(
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                for (var i = 0; i < homeBanners.length; i++)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 220),
-                    curve: Curves.easeOut,
-                    margin: const EdgeInsets.symmetric(horizontal: 2.5),
-                    width: i == _bannerPage ? 18 : 5,
-                    height: 5,
-                    decoration: BoxDecoration(
-                      color: i == _bannerPage
-                          ? (_isPremium
-                                ? OxroColors.premiumCream
-                                : OxroColors.gold)
-                          : (_isPremium
-                                ? Colors.white.withValues(alpha: 0.34)
-                                : Colors.white.withValues(alpha: 0.42)),
-                      borderRadius: BorderRadius.circular(3),
-                    ),
-                  ),
-              ],
-            ),
-          ),
-        ],
+      child: Padding(
+        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
+        child: OxroCarousel(onPromoTap: _openPromo),
       ),
     );
   }
@@ -2044,212 +1913,6 @@ class _VegToggle extends StatelessWidget {
       ),
     );
   }
-}
-
-class _PremiumPromoBanner extends StatelessWidget {
-  const _PremiumPromoBanner({
-    required this.banner,
-    required this.index,
-    required this.ambient,
-    required this.onTap,
-  });
-
-  final HomeBanner banner;
-  final int index;
-  final Animation<double> ambient;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
-    return ListenableBuilder(
-      listenable: PremiumStore.instance,
-      builder: (context, _) {
-        return AnimatedBuilder(
-          animation: ambient,
-          builder: (context, _) {
-            final t = reduce ? 0.5 : ambient.value;
-            final wave = math.sin(t * math.pi * 2);
-            return GestureDetector(
-              key: ValueKey('food_banner_$index'),
-              onTap: onTap,
-              behavior: HitTestBehavior.opaque,
-              child: Stack(
-                children: [
-                  const Positioned.fill(
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        gradient: LinearGradient(
-                          begin: Alignment.topLeft,
-                          end: Alignment.bottomRight,
-                          colors: [
-                            OxroColors.premiumDeep,
-                            OxroColors.premiumBurgundy,
-                            OxroColors.premiumWine,
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  Positioned.fill(
-                    child: CustomPaint(
-                      painter: _PremiumAmbientPainter(progress: t),
-                    ),
-                  ),
-                  Center(
-                    child: TweenAnimationBuilder<double>(
-                      tween: Tween(begin: 0, end: 1),
-                      duration: reduce
-                          ? Duration.zero
-                          : const Duration(milliseconds: 680),
-                      curve: Curves.easeOutCubic,
-                      builder: (context, v, child) => Opacity(
-                        opacity: v,
-                        child: Transform.translate(
-                          offset: Offset(0, (1 - v) * 18 + wave * 1.4),
-                          child: Transform.rotate(
-                            angle: -0.022 + wave * 0.004,
-                            child: child,
-                          ),
-                        ),
-                      ),
-                      child: ClipRect(
-                        child: Center(
-                          child: Transform.rotate(
-                            angle: -0.28 + wave * 0.004,
-                            child: Image.asset(
-                              'assets/images/free_delivery_scooter.png',
-                              key: ValueKey('premium_banner_card_$index'),
-                              width: math.min(
-                                MediaQuery.sizeOf(context).width * 0.88,
-                                440.0,
-                              ),
-                              fit: BoxFit.contain,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            );
-          },
-        );
-      },
-    );
-  }
-}
-
-/// Burgundy membership hero ambience: rose glow, champagne dust, soft rings.
-class _PremiumAmbientPainter extends CustomPainter {
-  const _PremiumAmbientPainter({required this.progress});
-
-  final double progress;
-
-  static const _sparkles = [
-    Offset(0.10, 0.18),
-    Offset(0.20, 0.42),
-    Offset(0.31, 0.12),
-    Offset(0.72, 0.16),
-    Offset(0.88, 0.30),
-    Offset(0.93, 0.52),
-    Offset(0.12, 0.74),
-    Offset(0.79, 0.70),
-    Offset(0.27, 0.87),
-    Offset(0.68, 0.90),
-    Offset(0.48, 0.07),
-    Offset(0.56, 0.94),
-  ];
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final w = size.width;
-    final h = size.height;
-    final phase = progress * math.pi * 2;
-    final wave = math.sin(phase);
-
-    _glow(
-      canvas,
-      Offset(w * (0.16 + 0.03 * wave), h * (0.18 + 0.02 * math.cos(phase))),
-      w * 0.56,
-      OxroColors.premiumRose,
-      0.30,
-    );
-    _glow(
-      canvas,
-      Offset(w * (0.88 - 0.03 * wave), h * (0.82 + 0.02 * wave)),
-      w * 0.50,
-      OxroColors.premiumChampagne,
-      0.14,
-    );
-
-    final ring = Paint()
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1
-      ..color = OxroColors.premiumCream.withValues(alpha: 0.12);
-    for (var i = 0; i < 3; i++) {
-      canvas.drawCircle(
-        Offset(w * 0.82, h * 0.12),
-        w * (0.20 + 0.075 * i) + wave * 2,
-        ring,
-      );
-    }
-
-    for (var i = 0; i < _sparkles.length; i++) {
-      final seed = _sparkles[i];
-      final bob = math.sin(phase * 1.3 + i * 1.4);
-      final twinkle = 0.3 + 0.7 * ((math.sin(phase * 2 + i) + 1) / 2);
-      _sparkle(
-        canvas,
-        Offset(w * seed.dx + bob * 3, h * seed.dy + bob * 6),
-        i.isEven ? 2.8 : 1.8,
-        OxroColors.premiumChampagne.withValues(alpha: 0.55 * twinkle),
-      );
-    }
-  }
-
-  void _glow(
-    Canvas canvas,
-    Offset center,
-    double radius,
-    Color color,
-    double a,
-  ) {
-    canvas.drawCircle(
-      center,
-      radius,
-      Paint()
-        ..shader = RadialGradient(
-          colors: [
-            color.withValues(alpha: a),
-            color.withValues(alpha: 0),
-          ],
-        ).createShader(Rect.fromCircle(center: center, radius: radius)),
-    );
-  }
-
-  void _sparkle(Canvas canvas, Offset center, double radius, Color color) {
-    final paint = Paint()
-      ..color = color
-      ..strokeWidth = 1
-      ..strokeCap = StrokeCap.round;
-    canvas.drawLine(
-      Offset(center.dx - radius, center.dy),
-      Offset(center.dx + radius, center.dy),
-      paint,
-    );
-    canvas.drawLine(
-      Offset(center.dx, center.dy - radius),
-      Offset(center.dx, center.dy + radius),
-      paint,
-    );
-    canvas.drawCircle(center, radius * 0.35, Paint()..color = color);
-  }
-
-  @override
-  bool shouldRepaint(covariant _PremiumAmbientPainter oldDelegate) =>
-      oldDelegate.progress != progress;
 }
 
 /// Interleaves the two rows of the deal grid so each column mixes the feed.
