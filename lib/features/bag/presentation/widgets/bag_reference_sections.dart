@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:oxro/app/theme/app_colors.dart';
+import 'package:oxro/features/bag/presentation/bag_style.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/food_image.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
@@ -104,21 +104,15 @@ class _BagPremiumOfferCardState extends State<BagPremiumOfferCard>
       key: const ValueKey('bag_premium_card'),
       decoration: BoxDecoration(
         gradient: const LinearGradient(
-          colors: [
-            OxroColors.premiumDeep,
-            OxroColors.premiumBurgundy,
-            OxroColors.premiumWine,
-          ],
+          colors: [BagStyle.navy950, BagStyle.navy900, BagStyle.navy800],
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
         ),
         borderRadius: BorderRadius.circular(20),
-        border: Border.all(
-          color: OxroColors.premiumChampagne.withValues(alpha: 0.38),
-        ),
+        border: Border.all(color: BagStyle.amber300.withValues(alpha: 0.38)),
         boxShadow: [
           BoxShadow(
-            color: OxroColors.premiumDeep.withValues(alpha: 0.22),
+            color: BagStyle.navy950.withValues(alpha: 0.22),
             blurRadius: 20,
             offset: const Offset(0, 10),
           ),
@@ -175,20 +169,16 @@ class _BagPremiumOfferCardState extends State<BagPremiumOfferCard>
                         height: 46,
                         alignment: Alignment.center,
                         decoration: BoxDecoration(
-                          color: OxroColors.premiumCream.withValues(
-                            alpha: 0.10,
-                          ),
+                          color: Colors.white.withValues(alpha: 0.10),
                           shape: BoxShape.circle,
                           border: Border.all(
-                            color: OxroColors.premiumChampagne.withValues(
-                              alpha: 0.45,
-                            ),
+                            color: BagStyle.amber300.withValues(alpha: 0.45),
                           ),
                         ),
                         child: const Icon(
                           Icons.workspace_premium_rounded,
                           size: 25,
-                          color: OxroColors.premiumChampagne,
+                          color: BagStyle.amber300,
                         ),
                       ),
                       SizedBox(width: context.rs(12)),
@@ -206,22 +196,22 @@ class _BagPremiumOfferCardState extends State<BagPremiumOfferCard>
                                 fontSize: 9.5,
                                 letterSpacing: 1.3,
                                 fontWeight: FontWeight.w800,
-                                color: OxroColors.premiumChampagne,
+                                color: BagStyle.amber300,
                               ),
                             ),
                             const SizedBox(height: 4),
                             Text(
                               widget.member
                                   ? 'PREMIUM ACTIVE'
-                                  : 'FREE DELIVERY',
+                                  : 'GET 60% OFF + 3X REWARDS',
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: const TextStyle(
-                                fontSize: 21,
+                                fontSize: 17,
                                 height: 1.05,
                                 fontWeight: FontWeight.w900,
                                 letterSpacing: -0.4,
-                                color: OxroColors.premiumCream,
+                                color: Colors.white,
                               ),
                             ),
                             const SizedBox(height: 5),
@@ -230,15 +220,13 @@ class _BagPremiumOfferCardState extends State<BagPremiumOfferCard>
                                   ? (eligible
                                         ? 'Your delivery fee is on us today.'
                                         : 'Add ${Product.inr(missing)} more to unlock free delivery.')
-                                  : 'Join PREMIUM and make delivery free on orders above ${Product.inr(threshold)}.',
+                                  : 'Unlock VIP privileges & instant ${Product.inr(150)} cashback on this order.',
                               maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: TextStyle(
                                 fontSize: 11.5,
                                 height: 1.35,
-                                color: OxroColors.premiumCream.withValues(
-                                  alpha: 0.78,
-                                ),
+                                color: Colors.white.withValues(alpha: 0.78),
                               ),
                             ),
                           ],
@@ -255,7 +243,7 @@ class _BagPremiumOfferCardState extends State<BagPremiumOfferCard>
                         minHeight: 5,
                         backgroundColor: Colors.white.withValues(alpha: 0.12),
                         valueColor: const AlwaysStoppedAnimation(
-                          OxroColors.premiumChampagne,
+                          BagStyle.amber300,
                         ),
                       ),
                     ),
@@ -270,10 +258,10 @@ class _BagPremiumOfferCardState extends State<BagPremiumOfferCard>
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: OxroColors.green.withValues(alpha: 0.18),
+                              color: BagStyle.emerald.withValues(alpha: 0.18),
                               borderRadius: BorderRadius.circular(99),
                               border: Border.all(
-                                color: OxroColors.green.withValues(alpha: 0.35),
+                                color: BagStyle.emerald.withValues(alpha: 0.35),
                               ),
                             ),
                             child: const Row(
@@ -303,9 +291,7 @@ class _BagPremiumOfferCardState extends State<BagPremiumOfferCard>
                             style: TextStyle(
                               fontSize: 9.5,
                               fontWeight: FontWeight.w700,
-                              color: OxroColors.premiumCream.withValues(
-                                alpha: 0.65,
-                              ),
+                              color: Colors.white.withValues(alpha: 0.65),
                             ),
                           ),
                       ],
@@ -320,8 +306,15 @@ class _BagPremiumOfferCardState extends State<BagPremiumOfferCard>
                       height: 42,
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: OxroColors.premiumCream,
-                        borderRadius: BorderRadius.circular(12),
+                        gradient: BagStyle.amberGradient,
+                        borderRadius: BorderRadius.circular(11),
+                        boxShadow: [
+                          BoxShadow(
+                            color: BagStyle.amber.withValues(alpha: 0.28),
+                            blurRadius: 12,
+                            offset: const Offset(0, 5),
+                          ),
+                        ],
                       ),
                       child: Row(
                         mainAxisAlignment: MainAxisAlignment.center,
@@ -329,19 +322,19 @@ class _BagPremiumOfferCardState extends State<BagPremiumOfferCard>
                           Text(
                             widget.member
                                 ? 'MANAGE MEMBERSHIP'
-                                : 'JOIN PREMIUM AT ${Product.inr(1)}',
+                                : 'APPLY REWARD NOW',
                             style: const TextStyle(
                               fontSize: 11,
                               letterSpacing: 0.5,
                               fontWeight: FontWeight.w900,
-                              color: OxroColors.premiumInk,
+                              color: BagStyle.navy950,
                             ),
                           ),
                           const SizedBox(width: 5),
                           const Icon(
                             Icons.arrow_forward_rounded,
                             size: 15,
-                            color: OxroColors.premiumInk,
+                            color: BagStyle.navy950,
                           ),
                         ],
                       ),
@@ -384,10 +377,10 @@ class BagCouponCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: OxroColors.border),
+        border: Border.all(color: BagStyle.lineSoft),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x0A051D47),
+            color: Color(0x0A0F172A),
             blurRadius: 12,
             offset: Offset(0, 6),
           ),
@@ -403,13 +396,13 @@ class BagCouponCard extends StatelessWidget {
                 height: 30,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: OxroColors.primary.withValues(alpha: 0.10),
+                  color: BagStyle.navy800.withValues(alpha: 0.10),
                   borderRadius: BorderRadius.circular(9),
                 ),
                 child: const Icon(
                   Icons.local_offer_outlined,
                   size: 16,
-                  color: OxroColors.primary,
+                  color: BagStyle.navy800,
                 ),
               ),
               const SizedBox(width: 8),
@@ -422,7 +415,7 @@ class BagCouponCard extends StatelessWidget {
                     fontSize: 10.5,
                     letterSpacing: 1.1,
                     fontWeight: FontWeight.w800,
-                    color: OxroColors.muted,
+                    color: BagStyle.slate500,
                   ),
                 ),
               ),
@@ -438,7 +431,7 @@ class BagCouponCard extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 11,
                     fontWeight: FontWeight.w800,
-                    color: OxroColors.primary,
+                    color: BagStyle.navy800,
                   ),
                 ),
               ),
@@ -456,13 +449,13 @@ class BagCouponCard extends StatelessWidget {
                   height: 30,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: OxroColors.green.withValues(alpha: 0.10),
+                    color: BagStyle.emerald.withValues(alpha: 0.10),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     Icons.check_circle,
                     size: 18,
-                    color: OxroColors.green,
+                    color: BagStyle.emerald,
                   ),
                 ),
                 const SizedBox(width: 9),
@@ -477,7 +470,7 @@ class BagCouponCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
-                          color: OxroColors.charcoal,
+                          color: BagStyle.ink,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -489,7 +482,7 @@ class BagCouponCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 10.5,
-                          color: OxroColors.green,
+                          color: BagStyle.emerald,
                           fontWeight: FontWeight.w700,
                         ),
                       ),
@@ -508,7 +501,7 @@ class BagCouponCard extends StatelessWidget {
                     style: TextStyle(
                       fontSize: 10.5,
                       fontWeight: FontWeight.w700,
-                      color: OxroColors.muted,
+                      color: BagStyle.slate500,
                     ),
                   ),
                 ),
@@ -524,7 +517,7 @@ class BagCouponCard extends StatelessWidget {
                     vertical: 3,
                   ),
                   decoration: BoxDecoration(
-                    color: OxroColors.gold.withValues(alpha: 0.14),
+                    color: BagStyle.amber.withValues(alpha: 0.14),
                     borderRadius: BorderRadius.circular(5),
                   ),
                   child: const Text(
@@ -533,7 +526,7 @@ class BagCouponCard extends StatelessWidget {
                       fontSize: 8.5,
                       letterSpacing: 0.8,
                       fontWeight: FontWeight.w900,
-                      color: Color(0xFF9A6A16),
+                      color: BagStyle.goldInk,
                     ),
                   ),
                 ),
@@ -549,7 +542,7 @@ class BagCouponCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 13,
                           fontWeight: FontWeight.w800,
-                          color: OxroColors.charcoal,
+                          color: BagStyle.ink,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -559,7 +552,7 @@ class BagCouponCard extends StatelessWidget {
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 10.5,
-                          color: OxroColors.muted,
+                          color: BagStyle.slate500,
                         ),
                       ),
                     ],
@@ -583,10 +576,10 @@ class BagCouponCard extends StatelessWidget {
                       vertical: 7,
                     ),
                     decoration: BoxDecoration(
-                      color: OxroColors.primary.withValues(alpha: 0.10),
+                      color: BagStyle.navy800.withValues(alpha: 0.10),
                       borderRadius: BorderRadius.circular(8),
                       border: Border.all(
-                        color: OxroColors.primary.withValues(alpha: 0.24),
+                        color: BagStyle.navy800.withValues(alpha: 0.24),
                       ),
                     ),
                     child: const Text(
@@ -595,7 +588,7 @@ class BagCouponCard extends StatelessWidget {
                         fontSize: 10,
                         letterSpacing: 0.7,
                         fontWeight: FontWeight.w900,
-                        color: OxroColors.primary,
+                        color: BagStyle.navy800,
                       ),
                     ),
                   ),
@@ -607,7 +600,7 @@ class BagCouponCard extends StatelessWidget {
               'No coupons available for this cart yet.',
               style: TextStyle(
                 fontSize: 11.5,
-                color: OxroColors.muted.withValues(alpha: 0.9),
+                color: BagStyle.slate500.withValues(alpha: 0.9),
               ),
             ),
         ],
@@ -627,7 +620,7 @@ class _PerforatedDivider extends StatelessWidget {
           width: 6,
           height: 10,
           decoration: BoxDecoration(
-            color: OxroColors.bgWarm,
+            color: BagStyle.surface,
             borderRadius: const BorderRadius.horizontal(
               right: Radius.circular(99),
             ),
@@ -646,7 +639,7 @@ class _PerforatedDivider extends StatelessWidget {
                   (_) => Container(
                     width: dash,
                     height: 1,
-                    color: OxroColors.border,
+                    color: BagStyle.lineSoft,
                   ),
                 ),
               );
@@ -657,7 +650,7 @@ class _PerforatedDivider extends StatelessWidget {
           width: 6,
           height: 10,
           decoration: BoxDecoration(
-            color: OxroColors.bgWarm,
+            color: BagStyle.surface,
             borderRadius: const BorderRadius.horizontal(
               left: Radius.circular(99),
             ),
@@ -694,7 +687,7 @@ class BagDeliveryAddressCard extends StatelessWidget {
           padding: EdgeInsets.all(context.rs(13)),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: OxroColors.border),
+            border: Border.all(color: BagStyle.lineSoft),
           ),
           child: Row(
             children: [
@@ -703,13 +696,13 @@ class BagDeliveryAddressCard extends StatelessWidget {
                 height: 36,
                 alignment: Alignment.center,
                 decoration: BoxDecoration(
-                  color: OxroColors.royalBlue.withValues(alpha: 0.08),
+                  color: BagStyle.navy50,
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(
                   Icons.location_on_outlined,
                   size: 19,
-                  color: OxroColors.royalBlue,
+                  color: BagStyle.navy700,
                 ),
               ),
               const SizedBox(width: 10),
@@ -730,7 +723,7 @@ class BagDeliveryAddressCard extends StatelessWidget {
                             style: const TextStyle(
                               fontSize: 12.5,
                               fontWeight: FontWeight.w800,
-                              color: OxroColors.charcoal,
+                              color: BagStyle.ink,
                             ),
                           ),
                         ),
@@ -743,7 +736,7 @@ class BagDeliveryAddressCard extends StatelessWidget {
                                 vertical: 2,
                               ),
                               decoration: BoxDecoration(
-                                color: OxroColors.green.withValues(alpha: 0.09),
+                                color: BagStyle.emerald.withValues(alpha: 0.09),
                                 borderRadius: BorderRadius.circular(6),
                               ),
                               child: Text(
@@ -753,7 +746,7 @@ class BagDeliveryAddressCard extends StatelessWidget {
                                 style: const TextStyle(
                                   fontSize: 9,
                                   fontWeight: FontWeight.w700,
-                                  color: OxroColors.green,
+                                  color: BagStyle.emerald,
                                 ),
                               ),
                             ),
@@ -770,7 +763,7 @@ class BagDeliveryAddressCard extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 10.5,
                         height: 1.3,
-                        color: OxroColors.muted,
+                        color: BagStyle.slate500,
                       ),
                     ),
                     if (a == null) ...[
@@ -781,7 +774,7 @@ class BagDeliveryAddressCard extends StatelessWidget {
                         style: TextStyle(
                           fontSize: 10,
                           fontWeight: FontWeight.w700,
-                          color: OxroColors.primary,
+                          color: BagStyle.navy800,
                         ),
                       ),
                     ],
@@ -792,7 +785,7 @@ class BagDeliveryAddressCard extends StatelessWidget {
               const Icon(
                 Icons.chevron_right,
                 size: 20,
-                color: OxroColors.muted,
+                color: BagStyle.slate500,
               ),
             ],
           ),
@@ -811,14 +804,14 @@ class BagCancellationNote extends StatelessWidget {
       key: const ValueKey('bag_cancellation'),
       padding: EdgeInsets.all(context.rs(13)),
       decoration: BoxDecoration(
-        color: OxroColors.pageBg,
+        color: BagStyle.bg,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: OxroColors.border),
+        border: Border.all(color: BagStyle.lineSoft),
       ),
       child: const Row(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Icon(Icons.policy_outlined, size: 18, color: OxroColors.muted),
+          Icon(Icons.policy_outlined, size: 18, color: BagStyle.slate500),
           SizedBox(width: 9),
           Expanded(
             child: Column(
@@ -829,7 +822,7 @@ class BagCancellationNote extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    color: OxroColors.charcoal,
+                    color: BagStyle.ink,
                   ),
                 ),
                 SizedBox(height: 3),
@@ -839,7 +832,7 @@ class BagCancellationNote extends StatelessWidget {
                   style: TextStyle(
                     fontSize: 10.5,
                     height: 1.35,
-                    color: OxroColors.muted,
+                    color: BagStyle.slate500,
                   ),
                 ),
               ],
@@ -906,10 +899,10 @@ class _MealCard extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: OxroColors.border),
+        border: Border.all(color: BagStyle.lineSoft),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x0A051D47),
+            color: Color(0x0A0F172A),
             blurRadius: 10,
             offset: Offset(0, 4),
           ),
@@ -940,7 +933,7 @@ class _MealCard extends StatelessWidget {
                     fontSize: 11.5,
                     height: 1.2,
                     fontWeight: FontWeight.w700,
-                    color: OxroColors.charcoal,
+                    color: BagStyle.ink,
                   ),
                 ),
               ),
@@ -957,7 +950,7 @@ class _MealCard extends StatelessWidget {
                   style: const TextStyle(
                     fontSize: 12,
                     fontWeight: FontWeight.w800,
-                    color: OxroColors.charcoal,
+                    color: BagStyle.ink,
                   ),
                 ),
               ),
@@ -974,16 +967,14 @@ class _MealCard extends StatelessWidget {
                   height: 29,
                   alignment: Alignment.center,
                   decoration: BoxDecoration(
-                    color: OxroColors.primary.withValues(alpha: 0.10),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(
-                      color: OxroColors.primary.withValues(alpha: 0.28),
-                    ),
+                    color: BagStyle.navy50,
+                    borderRadius: BorderRadius.circular(9),
+                    border: Border.all(color: BagStyle.navy200),
                   ),
                   child: const Icon(
                     Icons.add_rounded,
                     size: 17,
-                    color: OxroColors.primary,
+                    color: BagStyle.navy700,
                   ),
                 ),
               ),

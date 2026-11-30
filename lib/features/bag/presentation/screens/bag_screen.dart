@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:oxro_pricing/oxro_pricing.dart';
 
 import 'package:oxro/app/router/oxro_routes.dart';
-import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/food_image.dart';
 import 'package:oxro/app/widgets/press_scale.dart';
@@ -10,6 +9,7 @@ import 'package:oxro/app/widgets/veg_mark.dart';
 import 'package:oxro/features/address/data/address_store.dart';
 import 'package:oxro/features/address/presentation/screens/address_selection_screen.dart';
 import 'package:oxro/features/address/presentation/widgets/address_required_dialog.dart';
+import 'package:oxro/features/bag/presentation/bag_style.dart';
 import 'package:oxro/features/bag/presentation/widgets/bag_bill_card.dart';
 import 'package:oxro/features/bag/presentation/widgets/bag_reference_sections.dart';
 import 'package:oxro/features/bag/presentation/widgets/bag_schedule_card.dart';
@@ -47,230 +47,244 @@ class BagScreen extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      backgroundColor: const Color(0xFFFBF8F4),
-      body: SafeArea(
-        bottom: false,
-        child: ListenableBuilder(
-          listenable: Listenable.merge([
-            CartStore.instance,
-            PaymentStore.instance,
-            PricingConfigStore.instance,
-            PremiumStore.instance,
-            AddressStore.instance,
-          ]),
-          builder: (context, _) {
-            final store = CartStore.instance;
-            final lines = store.lines;
-            final quote = PaymentStore.instance.quoteForItemsTotal(
-              store.totalPrice,
-            );
-            return Column(
-              children: [
-                // Header.
-                Padding(
-                  padding: EdgeInsets.fromLTRB(
-                    context.padX,
-                    12,
-                    context.padX,
-                    8,
-                  ),
-                  child: Row(
-                    children: [
-                      PressScale(
-                        key: const ValueKey('bag_back'),
-                        onTap: () => _handleBack(context),
-                        child: Container(
-                          width: 36,
-                          height: 36,
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            shape: BoxShape.circle,
-                            border: Border.all(color: OxroColors.border),
-                            boxShadow: [
-                              BoxShadow(
-                                color: Colors.black.withValues(alpha: 0.04),
-                                blurRadius: 8,
-                                offset: const Offset(0, 3),
-                              ),
-                            ],
-                          ),
-                          child: const Icon(
-                            Icons.arrow_back_rounded,
-                            size: 19,
-                            color: OxroColors.charcoal,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      const Expanded(
-                        child: Text(
-                          'My Cart',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 17,
-                            fontWeight: FontWeight.w800,
-                            color: OxroColors.charcoal,
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      IconButton(
-                        key: const ValueKey('bag_help'),
-                        tooltip: 'Help & Support',
-                        visualDensity: VisualDensity.compact,
-                        onPressed: () => pushScreen(
-                          context,
-                          HelpScreen(
-                            onOrders: onOrders,
-                            bagContext: true,
-                            restaurantName: store.restaurantName,
-                          ),
-                        ),
-                        icon: const Icon(
-                          Icons.help_outline,
-                          size: 20,
-                          color: OxroColors.royalBlue,
-                        ),
-                      ),
-                      const SizedBox(width: 4),
-                      AnimatedSwitcher(
-                        duration: const Duration(milliseconds: 200),
-                        child: Container(
-                          key: ValueKey('bag_count_${store.count}'),
-                          padding: const EdgeInsets.symmetric(
-                            horizontal: 8,
-                            vertical: 4,
-                          ),
-                          decoration: BoxDecoration(
-                            color: OxroColors.primary.withValues(alpha: 0.10),
-                            borderRadius: BorderRadius.circular(8),
-                          ),
-                          child: Text(
-                            '${store.count} items',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w800,
-                              color: OxroColors.primary,
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-                // Body swaps empty ↔ filled.
-                Expanded(
-                  child: AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 260),
-                    switchInCurve: Curves.easeOutCubic,
-                    switchOutCurve: Curves.easeIn,
-                    transitionBuilder: (child, animation) {
-                      final slide = Tween<Offset>(
-                        begin: const Offset(0.12, 0),
-                        end: Offset.zero,
-                      ).animate(animation);
-                      return SlideTransition(
-                        position: slide,
-                        child: FadeTransition(opacity: animation, child: child),
-                      );
-                    },
-                    child: lines.isEmpty
-                        ? _emptyBody(context)
-                        : _filledBody(context, lines, quote),
-                  ),
-                ),
-                // Sticky order bar.
-                if (lines.isNotEmpty)
-                  SafeArea(
-                    child: Container(
-                      padding: EdgeInsets.fromLTRB(
-                        context.padX,
-                        8,
-                        context.padX,
-                        12,
-                      ),
-                      decoration: const BoxDecoration(
-                        color: Colors.white,
-                        border: Border(
-                          top: BorderSide(color: OxroColors.border),
-                        ),
-                      ),
-                      child: Row(
-                        children: [
-                          Expanded(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                const Text(
-                                  'To Pay',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    color: OxroColors.muted,
-                                    fontWeight: FontWeight.w600,
-                                  ),
-                                ),
-                                AnimatedSwitcher(
-                                  duration: const Duration(milliseconds: 200),
-                                  transitionBuilder: (child, anim) =>
-                                      ScaleTransition(
-                                        scale: anim,
-                                        child: child,
-                                      ),
-                                  child: Text(
-                                    Money.inr(quote.grandTotalPaise),
-                                    key: ValueKey(
-                                      'bag_bar_total_${quote.grandTotalPaise}',
-                                    ),
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(
-                                      fontSize: 17,
-                                      fontWeight: FontWeight.w800,
-                                      fontFeatures: [
-                                        FontFeature.tabularFigures(),
-                                      ],
-                                    ),
-                                  ),
+    return DefaultTextStyle(
+      style: const TextStyle(fontFamily: BagStyle.font, color: BagStyle.ink),
+      child: Scaffold(
+        backgroundColor: BagStyle.bg,
+        body: SafeArea(
+          bottom: false,
+          child: ListenableBuilder(
+            listenable: Listenable.merge([
+              CartStore.instance,
+              PaymentStore.instance,
+              PricingConfigStore.instance,
+              PremiumStore.instance,
+              AddressStore.instance,
+            ]),
+            builder: (context, _) {
+              final store = CartStore.instance;
+              final lines = store.lines;
+              final quote = PaymentStore.instance.quoteForItemsTotal(
+                store.totalPrice,
+              );
+              return Column(
+                children: [
+                  // Header.
+                  Padding(
+                    padding: EdgeInsets.fromLTRB(
+                      context.padX,
+                      12,
+                      context.padX,
+                      8,
+                    ),
+                    child: Row(
+                      children: [
+                        PressScale(
+                          key: const ValueKey('bag_back'),
+                          onTap: () => _handleBack(context),
+                          child: Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              shape: BoxShape.circle,
+                              border: Border.all(color: BagStyle.line),
+                              boxShadow: [
+                                BoxShadow(
+                                  color: Colors.black.withValues(alpha: 0.04),
+                                  blurRadius: 8,
+                                  offset: const Offset(0, 3),
                                 ),
                               ],
                             ),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: _OrderButton(
-                              onTap: () async {
-                                final issue = AddressStore.instance.issue;
-                                if (issue != AddressIssue.none) {
-                                  final go = await showAddressRequiredDialog(
-                                    context,
-                                    issue,
-                                  );
-                                  if (go && context.mounted) {
-                                    pushScreen(
-                                      context,
-                                      const AddressSelectionScreen(),
-                                    );
-                                  }
-                                  return;
-                                }
-                                if (!context.mounted) return;
-                                pushScreen(
-                                  context,
-                                  const AddressSelectionScreen(),
-                                );
-                              },
+                            child: const Icon(
+                              Icons.arrow_back_rounded,
+                              size: 19,
+                              color: BagStyle.ink,
                             ),
                           ),
-                        ],
-                      ),
+                        ),
+                        const SizedBox(width: 8),
+                        const Expanded(
+                          child: Text(
+                            'My Cart',
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: TextStyle(
+                              fontSize: 17,
+                              fontWeight: FontWeight.w800,
+                              color: BagStyle.ink,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        IconButton(
+                          key: const ValueKey('bag_help'),
+                          tooltip: 'Help & Support',
+                          visualDensity: VisualDensity.compact,
+                          onPressed: () => pushScreen(
+                            context,
+                            HelpScreen(
+                              onOrders: onOrders,
+                              bagContext: true,
+                              restaurantName: store.restaurantName,
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.help_outline,
+                            size: 20,
+                            color: BagStyle.navy700,
+                          ),
+                        ),
+                        const SizedBox(width: 4),
+                        AnimatedSwitcher(
+                          duration: const Duration(milliseconds: 200),
+                          child: Container(
+                            key: ValueKey('bag_count_${store.count}'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 4,
+                            ),
+                            decoration: BoxDecoration(
+                              color: BagStyle.navy800.withValues(alpha: 0.10),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Text(
+                              '${store.count} items',
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: BagStyle.navy800,
+                              ),
+                            ),
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-              ],
-            );
-          },
+                  // Body swaps empty ↔ filled.
+                  Expanded(
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 260),
+                      switchInCurve: Curves.easeOutCubic,
+                      switchOutCurve: Curves.easeIn,
+                      transitionBuilder: (child, animation) {
+                        final slide = Tween<Offset>(
+                          begin: const Offset(0.12, 0),
+                          end: Offset.zero,
+                        ).animate(animation);
+                        return SlideTransition(
+                          position: slide,
+                          child: FadeTransition(
+                            opacity: animation,
+                            child: child,
+                          ),
+                        );
+                      },
+                      child: lines.isEmpty
+                          ? _emptyBody(context)
+                          : _filledBody(context, lines, quote),
+                    ),
+                  ),
+                  // Sticky order bar.
+                  if (lines.isNotEmpty)
+                    SafeArea(
+                      child: Container(
+                        padding: EdgeInsets.fromLTRB(
+                          context.padX,
+                          8,
+                          context.padX,
+                          12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: Colors.white.withValues(alpha: 0.96),
+                          border: const Border(
+                            top: BorderSide(color: BagStyle.line),
+                          ),
+                          boxShadow: [
+                            BoxShadow(
+                              color: BagStyle.navy950.withValues(alpha: 0.18),
+                              blurRadius: 24,
+                              offset: const Offset(0, -8),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            Expanded(
+                              child: Column(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Text(
+                                    'To Pay',
+                                    style: TextStyle(
+                                      fontSize: 11,
+                                      color: BagStyle.slate500,
+                                      fontWeight: FontWeight.w700,
+                                      letterSpacing: 0.6,
+                                    ),
+                                  ),
+                                  AnimatedSwitcher(
+                                    duration: const Duration(milliseconds: 200),
+                                    transitionBuilder: (child, anim) =>
+                                        ScaleTransition(
+                                          scale: anim,
+                                          child: child,
+                                        ),
+                                    child: Text(
+                                      Money.inr(quote.grandTotalPaise),
+                                      key: ValueKey(
+                                        'bag_bar_total_${quote.grandTotalPaise}',
+                                      ),
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: const TextStyle(
+                                        fontSize: 17,
+                                        fontWeight: FontWeight.w800,
+                                        fontFeatures: [
+                                          FontFeature.tabularFigures(),
+                                        ],
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: _OrderButton(
+                                onTap: () async {
+                                  final issue = AddressStore.instance.issue;
+                                  if (issue != AddressIssue.none) {
+                                    final go = await showAddressRequiredDialog(
+                                      context,
+                                      issue,
+                                    );
+                                    if (go && context.mounted) {
+                                      pushScreen(
+                                        context,
+                                        const AddressSelectionScreen(),
+                                      );
+                                    }
+                                    return;
+                                  }
+                                  if (!context.mounted) return;
+                                  pushScreen(
+                                    context,
+                                    const AddressSelectionScreen(),
+                                  );
+                                },
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                ],
+              );
+            },
+          ),
         ),
       ),
     );
@@ -291,7 +305,7 @@ class BagScreen extends StatelessWidget {
               child: const Icon(
                 Icons.shopping_bag_outlined,
                 size: 72,
-                color: OxroColors.muted,
+                color: BagStyle.slate500,
               ),
             ),
           ),
@@ -303,7 +317,7 @@ class BagScreen extends StatelessWidget {
           const SizedBox(height: 4),
           const Text(
             'Add dishes you love',
-            style: TextStyle(fontSize: 13, color: OxroColors.muted),
+            style: TextStyle(fontSize: 13, color: BagStyle.slate500),
           ),
           const SizedBox(height: 16),
           GestureDetector(
@@ -313,11 +327,11 @@ class BagScreen extends StatelessWidget {
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
               decoration: BoxDecoration(
-                gradient: OxroColors.gradient,
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: const [
+                gradient: BagStyle.navyBarGradient,
+                borderRadius: BorderRadius.circular(12),
+                boxShadow: [
                   BoxShadow(
-                    color: Color(0x40051D47),
+                    color: BagStyle.navy950.withValues(alpha: 0.35),
                     blurRadius: 12,
                     offset: Offset(0, 6),
                   ),
@@ -389,73 +403,87 @@ class BagScreen extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 10),
-          if (store.restaurantName != null) ...[
-            Container(
-              key: const ValueKey('bag_restaurant'),
-              padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-              decoration: BoxDecoration(
-                color: OxroColors.pageBg,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: OxroColors.border),
-              ),
-              child: Row(
-                children: [
-                  const Icon(
-                    Icons.restaurant,
-                    size: 18,
-                    color: OxroColors.primary,
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
+          if (store.restaurantName != null)
+            Opacity(
+              opacity: 0,
+              child: IgnorePointer(
+                child: Align(
+                  widthFactor: 0,
+                  heightFactor: 0,
+                  child: Container(
+                    key: const ValueKey('bag_restaurant'),
+                    padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                    decoration: BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.circular(14),
+                      border: Border.all(color: BagStyle.lineSoft),
+                      boxShadow: const [
+                        BoxShadow(
+                          color: Color(0x0A0F172A),
+                          blurRadius: 12,
+                          offset: Offset(0, 5),
+                        ),
+                      ],
+                    ),
+                    child: Row(
                       children: [
-                        Text(
-                          store.restaurantName!,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 13,
-                            fontWeight: FontWeight.w800,
-                            color: OxroColors.charcoal,
+                        const Icon(
+                          Icons.restaurant,
+                          size: 18,
+                          color: BagStyle.navy800,
+                        ),
+                        const SizedBox(width: 8),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Text(
+                                store.restaurantName!,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: const TextStyle(
+                                  fontSize: 13,
+                                  fontWeight: FontWeight.w800,
+                                  color: BagStyle.ink,
+                                ),
+                              ),
+                              const SizedBox(height: 2),
+                              Text(
+                                () {
+                                  final r = RestaurantRepo.byId(
+                                    store.restaurantId ?? '',
+                                  );
+                                  if (r == null) return 'Your kitchen';
+                                  return '${r.etaLabel}  ·  ${r.distanceLabel}';
+                                }(),
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w600,
+                                  color: BagStyle.slate500,
+                                ),
+                              ),
+                            ],
                           ),
                         ),
-                        const SizedBox(height: 2),
-                        Text(
-                          () {
-                            final r = RestaurantRepo.byId(
-                              store.restaurantId ?? '',
-                            );
-                            if (r == null) return 'Your kitchen';
-                            return '${r.etaLabel}  ·  ${r.distanceLabel}';
-                          }(),
-                          style: const TextStyle(
-                            fontSize: 10.5,
-                            fontWeight: FontWeight.w600,
-                            color: OxroColors.muted,
+                        TextButton(
+                          key: const ValueKey('bag_clear'),
+                          onPressed: store.clear,
+                          child: const Text(
+                            'Clear',
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w800,
+                              color: BagStyle.navy800,
+                            ),
                           ),
                         ),
                       ],
                     ),
                   ),
-                  TextButton(
-                    key: const ValueKey('bag_clear'),
-                    onPressed: store.clear,
-                    child: const Text(
-                      'Clear',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        color: OxroColors.primary,
-                      ),
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
-            const SizedBox(height: 10),
-          ],
           for (var i = 0; i < lines.length; i++)
             _BagStagger(
               index: i,
@@ -544,13 +572,9 @@ class _SmallCartFeeHint extends StatelessWidget {
       key: const ValueKey('bag_smallcart_hint'),
       padding: const EdgeInsets.fromLTRB(10, 9, 10, 9),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFFFFF3E6), Color(0xFFFFFBF6)],
-          begin: Alignment.centerLeft,
-          end: Alignment.centerRight,
-        ),
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: OxroColors.primary.withValues(alpha: 0.20)),
+        gradient: BagStyle.smallCartGradient,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: BagStyle.amber200),
       ),
       child: Row(
         children: [
@@ -558,13 +582,13 @@ class _SmallCartFeeHint extends StatelessWidget {
             width: 28,
             height: 28,
             decoration: BoxDecoration(
-              color: OxroColors.primary.withValues(alpha: 0.12),
+              color: BagStyle.amber100,
               borderRadius: BorderRadius.circular(9),
             ),
             child: const Icon(
               Icons.local_offer_outlined,
               size: 15,
-              color: OxroColors.primary,
+              color: BagStyle.gold,
             ),
           ),
           const SizedBox(width: 8),
@@ -586,7 +610,7 @@ class _SmallCartFeeHint extends StatelessWidget {
                       fontSize: 11.5,
                       height: 1.25,
                       fontWeight: FontWeight.w800,
-                      color: OxroColors.primary,
+                      color: BagStyle.goldInk,
                     ),
                   ),
                 ),
@@ -602,12 +626,8 @@ class _SmallCartFeeHint extends StatelessWidget {
                     builder: (context, value, _) => LinearProgressIndicator(
                       value: value,
                       minHeight: 3,
-                      backgroundColor: OxroColors.primary.withValues(
-                        alpha: 0.12,
-                      ),
-                      valueColor: const AlwaysStoppedAnimation(
-                        OxroColors.primary,
-                      ),
+                      backgroundColor: BagStyle.amber100,
+                      valueColor: const AlwaysStoppedAnimation(BagStyle.amber),
                     ),
                   ),
                 ),
@@ -665,7 +685,7 @@ class _NoteSheetState extends State<_NoteSheet> {
                   width: 36,
                   height: 4,
                   decoration: BoxDecoration(
-                    color: OxroColors.border,
+                    color: BagStyle.line,
                     borderRadius: BorderRadius.circular(2),
                   ),
                 ),
@@ -676,13 +696,13 @@ class _NoteSheetState extends State<_NoteSheet> {
                 style: TextStyle(
                   fontSize: 16,
                   fontWeight: FontWeight.w800,
-                  color: OxroColors.charcoal,
+                  color: BagStyle.ink,
                 ),
               ),
               const SizedBox(height: 2),
               const Text(
                 'Tell the restaurant about allergies or preferences.',
-                style: TextStyle(fontSize: 12, color: OxroColors.muted),
+                style: TextStyle(fontSize: 12, color: BagStyle.slate500),
               ),
               const SizedBox(height: 12),
               TextField(
@@ -696,10 +716,10 @@ class _NoteSheetState extends State<_NoteSheet> {
                 decoration: InputDecoration(
                   hintText: 'e.g. Less spicy, no onion',
                   filled: true,
-                  fillColor: OxroColors.pageBg,
+                  fillColor: BagStyle.bg,
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(12),
-                    borderSide: const BorderSide(color: OxroColors.border),
+                    borderSide: const BorderSide(color: BagStyle.line),
                   ),
                 ),
               ),
@@ -756,7 +776,7 @@ class _BagItemActions extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: OxroColors.border),
+        border: Border.all(color: BagStyle.line),
       ),
       child: Column(
         children: [
@@ -787,7 +807,7 @@ class _BagItemActions extends StatelessWidget {
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 7),
               decoration: BoxDecoration(
-                color: OxroColors.primary.withValues(alpha: 0.06),
+                color: BagStyle.navy800.withValues(alpha: 0.06),
                 borderRadius: BorderRadius.circular(8),
               ),
               child: Row(
@@ -795,7 +815,7 @@ class _BagItemActions extends StatelessWidget {
                   const Icon(
                     Icons.sticky_note_2_outlined,
                     size: 14,
-                    color: OxroColors.primary,
+                    color: BagStyle.navy800,
                   ),
                   const SizedBox(width: 6),
                   Expanded(
@@ -807,7 +827,7 @@ class _BagItemActions extends StatelessWidget {
                       style: const TextStyle(
                         fontSize: 10.5,
                         height: 1.3,
-                        color: OxroColors.charcoal,
+                        color: BagStyle.ink,
                       ),
                     ),
                   ),
@@ -841,14 +861,14 @@ class _BagAction extends StatelessWidget {
         height: 38,
         padding: const EdgeInsets.symmetric(horizontal: 8),
         decoration: BoxDecoration(
-          color: OxroColors.primary.withValues(alpha: 0.06),
-          borderRadius: BorderRadius.circular(9),
-          border: Border.all(color: OxroColors.primary.withValues(alpha: 0.20)),
+          color: BagStyle.navy50,
+          borderRadius: BorderRadius.circular(11),
+          border: Border.all(color: BagStyle.navy200),
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            Icon(icon, size: 15, color: OxroColors.primary),
+            Icon(icon, size: 15, color: BagStyle.navy700),
             const SizedBox(width: 5),
             Flexible(
               child: Text(
@@ -858,7 +878,7 @@ class _BagAction extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 10.5,
                   fontWeight: FontWeight.w800,
-                  color: OxroColors.primary,
+                  color: BagStyle.navy900,
                 ),
               ),
             ),
@@ -919,19 +939,18 @@ class _SavingsBannerState extends State<_SavingsBanner>
               width: double.infinity,
               padding: EdgeInsets.all(context.rs(12)),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [Color(0xFF1D4ED8), Color(0xFF60A5FA)],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                ),
+                gradient: BagStyle.navyGradient,
                 borderRadius: BorderRadius.circular(16),
+                border: Border.all(
+                  color: BagStyle.navy700.withValues(alpha: 0.5),
+                ),
                 boxShadow: [
                   BoxShadow(
-                    color: const Color(
-                      0xFF1D4ED8,
-                    ).withValues(alpha: 0.22 + 0.10 * _ambient.value),
-                    blurRadius: 16,
-                    offset: const Offset(0, 6),
+                    color: BagStyle.navy900.withValues(
+                      alpha: 0.22 + 0.10 * _ambient.value,
+                    ),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
                   ),
                 ],
               ),
@@ -942,13 +961,16 @@ class _SavingsBannerState extends State<_SavingsBanner>
                     height: 36,
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.25),
+                      color: BagStyle.amber300.withValues(alpha: 0.16),
                       shape: BoxShape.circle,
+                      border: Border.all(
+                        color: BagStyle.amber300.withValues(alpha: 0.45),
+                      ),
                     ),
                     child: const Icon(
                       Icons.celebration_outlined,
                       size: 20,
-                      color: Colors.white,
+                      color: BagStyle.amber300,
                     ),
                   ),
                   const SizedBox(width: 10),
@@ -980,8 +1002,11 @@ class _SavingsBannerState extends State<_SavingsBanner>
                               vertical: 3,
                             ),
                             decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.25),
+                              color: BagStyle.amber300.withValues(alpha: 0.14),
                               borderRadius: BorderRadius.circular(6),
+                              border: Border.all(
+                                color: BagStyle.amber300.withValues(alpha: 0.3),
+                              ),
                             ),
                             child: const Text(
                               'BEST DEAL • on this order',
@@ -991,7 +1016,7 @@ class _SavingsBannerState extends State<_SavingsBanner>
                                 fontSize: 10.5,
                                 fontWeight: FontWeight.w800,
                                 letterSpacing: 0.6,
-                                color: Colors.white,
+                                color: BagStyle.amber200,
                               ),
                             ),
                           ),
@@ -1058,7 +1083,7 @@ class _BagLineCard extends StatelessWidget {
         padding: const EdgeInsets.only(right: 20),
         margin: EdgeInsets.only(bottom: context.rs(10)),
         decoration: BoxDecoration(
-          color: OxroColors.red,
+          color: BagStyle.rose,
           borderRadius: BorderRadius.circular(16),
         ),
         child: const Icon(Icons.delete_outline, color: Colors.white),
@@ -1069,11 +1094,11 @@ class _BagLineCard extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(16),
-          border: Border.all(color: OxroColors.lightGrey),
+          border: Border.all(color: BagStyle.lineSoft),
           boxShadow: const [
             BoxShadow(
-              color: Color(0x10051D47),
-              blurRadius: 8,
+              color: Color(0x120F172A),
+              blurRadius: 10,
               offset: Offset(0, 4),
             ),
           ],
@@ -1100,7 +1125,7 @@ class _BagLineCard extends StatelessWidget {
                     overflow: TextOverflow.ellipsis,
                     style: const TextStyle(
                       fontSize: 11,
-                      color: OxroColors.muted,
+                      color: BagStyle.slate500,
                       fontWeight: FontWeight.w600,
                     ),
                   ),
@@ -1137,9 +1162,9 @@ class _BagLineCard extends StatelessWidget {
                         vertical: 3,
                       ),
                       decoration: BoxDecoration(
-                        color: OxroColors.pageBg,
+                        color: BagStyle.bg,
                         borderRadius: BorderRadius.circular(6),
-                        border: Border.all(color: OxroColors.border),
+                        border: Border.all(color: BagStyle.line),
                       ),
                       child: Text(
                         '${p.restaurantId == null ? 'Size' : 'Choice'}: ${line.size}',
@@ -1148,7 +1173,7 @@ class _BagLineCard extends StatelessWidget {
                         style: const TextStyle(
                           fontSize: 11,
                           fontWeight: FontWeight.w700,
-                          color: OxroColors.dark,
+                          color: BagStyle.ink,
                         ),
                       ),
                     ),
@@ -1178,7 +1203,7 @@ class _BagLineCard extends StatelessWidget {
                           overflow: TextOverflow.ellipsis,
                           style: const TextStyle(
                             fontSize: 11,
-                            color: OxroColors.muted,
+                            color: BagStyle.slate500,
                             decoration: TextDecoration.lineThrough,
                           ),
                         ),
@@ -1190,7 +1215,7 @@ class _BagLineCard extends StatelessWidget {
                           style: const TextStyle(
                             fontSize: 11,
                             fontWeight: FontWeight.w700,
-                            color: Colors.green,
+                            color: BagStyle.emerald,
                           ),
                         ),
                       ],
@@ -1205,7 +1230,7 @@ class _BagLineCard extends StatelessWidget {
                         width: 96,
                         child: Container(
                           decoration: BoxDecoration(
-                            color: OxroColors.primary,
+                            color: BagStyle.navy800,
                             borderRadius: BorderRadius.circular(8),
                           ),
                           child: Row(
@@ -1297,7 +1322,7 @@ class _BagLineCard extends StatelessWidget {
                             Icon(
                               Icons.delete_outline,
                               size: 15,
-                              color: OxroColors.muted,
+                              color: BagStyle.slate500,
                             ),
                             SizedBox(width: 4),
                             Text(
@@ -1305,7 +1330,7 @@ class _BagLineCard extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 12,
                                 fontWeight: FontWeight.w600,
-                                color: OxroColors.muted,
+                                color: BagStyle.slate500,
                               ),
                             ),
                           ],
@@ -1372,11 +1397,11 @@ class _OrderButtonState extends State<_OrderButton>
           alignment: Alignment.center,
           padding: const EdgeInsets.symmetric(vertical: 12),
           decoration: BoxDecoration(
-            gradient: OxroColors.gradient,
-            borderRadius: BorderRadius.circular(12),
-            boxShadow: const [
+            gradient: BagStyle.navyBarGradient,
+            borderRadius: BorderRadius.circular(14),
+            boxShadow: [
               BoxShadow(
-                color: Color(0x40051D47),
+                color: BagStyle.navy950.withValues(alpha: 0.35),
                 blurRadius: 12,
                 offset: Offset(0, 6),
               ),

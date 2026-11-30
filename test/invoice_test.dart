@@ -27,14 +27,14 @@ void main() {
       const MaterialApp(home: OrderDetailsScreen(orderId: 'OXRO123457')),
     );
     await _settle(tester);
-    expect(find.text('OXRO123457'), findsOneWidget);
+    expect(find.text('3457'), findsOneWidget);
     await _dispose(tester);
 
     await tester.pumpWidget(
       const MaterialApp(home: OrderDetailsScreen(orderId: 'OXRO123456')),
     );
     await _settle(tester);
-    expect(find.text('OXRO123456'), findsOneWidget);
+    expect(find.text('3456'), findsOneWidget);
     await _dispose(tester);
   });
 

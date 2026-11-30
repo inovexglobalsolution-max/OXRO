@@ -34,15 +34,16 @@ import 'package:oxro/features/pricing/data/pricing_config_store.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 import 'package:oxro/features/wallet/data/wallet_store.dart';
 
-// Warm-white checkout palette — orange is an accent, not a flood.
-const _ckCanvas = Color(0xFFFFFBF6);
+// OXRO checkout palette — navy + ice with a warm ink for body copy.
+const _ckCanvas = Color(0xFFF6F8FF);
 const _ckSurface = Colors.white;
-const _ckInk = Color(0xFF102A43);
-const _ckMuted = Color(0xFF62758A);
-const _ckAccent = Color(0xFFFF6A00);
-const _ckAccentDeep = Color(0xFFE85D00);
-const _ckTint = Color(0xFFFFF1E6);
-const _ckLine = Color(0xFFFFD9BE);
+const _ckInk = Color(0xFF002E69);
+const _ckMuted = Color(0xFF59413A);
+const _ckAccent = Color(0xFF0051AF);
+const _ckAccentDeep = Color(0xFF002E69);
+const _ckTint = Color(0xFFECF0FF);
+const _ckLine = Color(0xFFADC6FF);
+
 
 /// 15 Checkout — warm-white premium shell: orange stays an accent on the
 /// CTA, selected states and key numbers. Collapsible payment methods,
@@ -454,7 +455,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>
             gradient: LinearGradient(
               begin: Alignment.topCenter,
               end: Alignment.bottomCenter,
-              colors: [Colors.white, _ckCanvas],
+              colors: [_ckTint, _ckCanvas, Colors.white],
+              stops: [0, 0.5, 1],
             ),
           ),
           child: SafeArea(
@@ -540,7 +542,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                   key: const ValueKey('checkout_back'),
                   onPressed: () => Navigator.of(context).maybePop(),
                   style: IconButton.styleFrom(
-                    backgroundColor: _ckSurface,
+                    backgroundColor: _ckTint,
                     foregroundColor: _ckInk,
                     side: const BorderSide(color: _ckLine),
                   ),
@@ -558,10 +560,10 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 9.5,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: 2,
-                          color: _ckAccentDeep,
+                          fontSize: 10,
+                          fontWeight: FontWeight.w600,
+                          letterSpacing: 1.6,
+                          color: _ckAccent,
                         ),
                       ),
                       const SizedBox(height: 1),
@@ -570,20 +572,11 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: context.font(23),
+                          fontSize: context.font(22),
                           height: 1.1,
                           fontWeight: FontWeight.w900,
                           letterSpacing: -0.4,
                           color: _ckInk,
-                        ),
-                      ),
-                      const SizedBox(height: 3),
-                      Container(
-                        width: 26,
-                        height: 3,
-                        decoration: BoxDecoration(
-                          color: _ckAccent,
-                          borderRadius: BorderRadius.circular(999),
                         ),
                       ),
                     ],
@@ -594,29 +587,28 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                   key: const ValueKey('checkout_secure_badge'),
                   padding: EdgeInsets.symmetric(
                     horizontal: context.rs(8),
-                    vertical: context.rs(5),
+                    vertical: context.rs(4),
                   ),
                   decoration: BoxDecoration(
-                    color: _ckSurface,
+                    color: _ckTint,
                     borderRadius: BorderRadius.circular(999),
-                    border: Border.all(color: _ckLine),
                   ),
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
                         Icons.lock_outline_rounded,
-                        size: 11,
-                        color: _ckAccentDeep,
+                        size: 12,
+                        color: _ckInk,
                       ),
                       SizedBox(width: 4),
                       Text(
                         'SECURE',
                         style: TextStyle(
-                          fontSize: 8.5,
-                          fontWeight: FontWeight.w900,
+                          fontSize: 9,
+                          fontWeight: FontWeight.w700,
                           letterSpacing: 0.8,
-                          color: _ckMuted,
+                          color: _ckInk,
                         ),
                       ),
                     ],

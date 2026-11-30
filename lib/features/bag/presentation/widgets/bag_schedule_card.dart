@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 
-import 'package:oxro/app/theme/app_colors.dart';
+import 'package:oxro/features/bag/presentation/bag_style.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
@@ -71,7 +71,7 @@ class _BagScheduleCardState extends State<BagScheduleCard>
           FilledButton(
             key: const ValueKey('bag_schedule_clear_go'),
             style: FilledButton.styleFrom(
-              backgroundColor: OxroColors.red,
+              backgroundColor: BagStyle.rose,
               foregroundColor: Colors.white,
             ),
             onPressed: () => Navigator.of(ctx).pop(true),
@@ -126,21 +126,14 @@ class _BagScheduleCardState extends State<BagScheduleCard>
                 vertical: context.rs(6),
               ),
               decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [
-                    OxroColors.premiumCream,
-                    OxroColors.premiumCreamDeep,
-                  ],
-                ),
-                borderRadius: BorderRadius.circular(18),
-                border: Border.all(
-                  color: OxroColors.premiumChampagne.withValues(alpha: 0.55),
-                ),
+                color: Colors.white,
+                borderRadius: BorderRadius.circular(16),
+                border: Border.all(color: BagStyle.lineSoft),
                 boxShadow: [
                   BoxShadow(
-                    color: OxroColors.navyDark.withValues(alpha: 0.06),
-                    blurRadius: 16,
-                    offset: const Offset(0, 8),
+                    color: BagStyle.navy950.withValues(alpha: 0.07),
+                    blurRadius: 14,
+                    offset: const Offset(0, 6),
                   ),
                 ],
               ),
@@ -153,11 +146,9 @@ class _BagScheduleCardState extends State<BagScheduleCard>
                     height: context.rs(22),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: OxroColors.primary.withValues(alpha: 0.10),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: OxroColors.primary.withValues(alpha: 0.35),
-                      ),
+                      color: BagStyle.navy50,
+                      borderRadius: BorderRadius.circular(7),
+                      border: Border.all(color: BagStyle.navy200),
                     ),
                     child: AnimatedBuilder(
                       animation: _pulse,
@@ -172,7 +163,7 @@ class _BagScheduleCardState extends State<BagScheduleCard>
                       child: const Icon(
                         Icons.schedule_outlined,
                         size: 13,
-                        color: OxroColors.primary,
+                        color: BagStyle.navy700,
                       ),
                     ),
                   ),
@@ -189,7 +180,7 @@ class _BagScheduleCardState extends State<BagScheduleCard>
                           style: TextStyle(
                             fontSize: 10,
                             fontWeight: FontWeight.w800,
-                            color: OxroColors.premiumInk,
+                            color: BagStyle.ink,
                             letterSpacing: 0.4,
                           ),
                         ),
@@ -208,7 +199,7 @@ class _BagScheduleCardState extends State<BagScheduleCard>
                             style: const TextStyle(
                               fontSize: 14,
                               fontWeight: FontWeight.w900,
-                              color: OxroColors.primary,
+                              color: BagStyle.navy700,
                               fontFeatures: [FontFeature.tabularFigures()],
                             ),
                           ),
@@ -221,7 +212,7 @@ class _BagScheduleCardState extends State<BagScheduleCard>
                           style: TextStyle(
                             fontSize: 8,
                             fontWeight: FontWeight.w600,
-                            color: OxroColors.premiumMuted,
+                            color: BagStyle.slate500,
                           ),
                         ),
                       ],
@@ -242,16 +233,16 @@ class _BagScheduleCardState extends State<BagScheduleCard>
                             height: 24,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              color: OxroColors.red.withValues(alpha: 0.10),
+                              color: BagStyle.rose.withValues(alpha: 0.10),
                               shape: BoxShape.circle,
                               border: Border.all(
-                                color: OxroColors.red.withValues(alpha: 0.35),
+                                color: BagStyle.rose.withValues(alpha: 0.35),
                               ),
                             ),
                             child: Icon(
                               Icons.close_rounded,
                               size: 13,
-                              color: OxroColors.red,
+                              color: BagStyle.rose,
                             ),
                           ),
                         ),

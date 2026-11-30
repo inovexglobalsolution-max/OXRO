@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:oxro_pricing/oxro_pricing.dart';
 
-import 'package:oxro/app/theme/app_colors.dart';
+import 'package:oxro/features/bag/presentation/bag_style.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/home/data/home_data.dart';
@@ -48,12 +48,12 @@ class _BagBillCardState extends State<BagBillCard> {
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: OxroColors.border),
+                border: Border.all(color: BagStyle.lineSoft),
                 boxShadow: [
                   BoxShadow(
-                    color: OxroColors.royalBlue.withValues(alpha: 0.07),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
+                    color: BagStyle.navy950.withValues(alpha: 0.08),
+                    blurRadius: 18,
+                    offset: const Offset(0, 8),
                   ),
                 ],
               ),
@@ -76,15 +76,13 @@ class _BagBillCardState extends State<BagBillCard> {
                               height: 30,
                               alignment: Alignment.center,
                               decoration: BoxDecoration(
-                                color: OxroColors.primary.withValues(
-                                  alpha: 0.10,
-                                ),
+                                color: BagStyle.navy800.withValues(alpha: 0.10),
                                 borderRadius: BorderRadius.circular(9),
                               ),
                               child: const Icon(
                                 Icons.receipt_outlined,
                                 size: 17,
-                                color: OxroColors.primary,
+                                color: BagStyle.navy800,
                               ),
                             ),
                             const SizedBox(width: 8),
@@ -94,13 +92,13 @@ class _BagBillCardState extends State<BagBillCard> {
                                 mainAxisSize: MainAxisSize.min,
                                 children: [
                                   const Text(
-                                    'TOTAL BILL',
+                                    'Total Bill',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w800,
-                                      color: OxroColors.muted,
+                                      color: BagStyle.slate500,
                                       letterSpacing: 1.1,
                                     ),
                                   ),
@@ -118,7 +116,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                           style: const TextStyle(
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w700,
-                                            color: OxroColors.charcoal,
+                                            color: BagStyle.ink,
                                           ),
                                         ),
                                       ),
@@ -132,7 +130,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                             style: const TextStyle(
                                               fontSize: 10.5,
                                               fontWeight: FontWeight.w700,
-                                              color: OxroColors.green,
+                                              color: BagStyle.emerald,
                                             ),
                                           ),
                                         ),
@@ -154,7 +152,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                 style: const TextStyle(
                                   fontSize: 16,
                                   fontWeight: FontWeight.w800,
-                                  color: OxroColors.charcoal,
+                                  color: BagStyle.ink,
                                   fontFeatures: [FontFeature.tabularFigures()],
                                 ),
                               ),
@@ -165,7 +163,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                   ? Icons.keyboard_arrow_up_rounded
                                   : Icons.keyboard_arrow_down_rounded,
                               size: 21,
-                              color: OxroColors.muted,
+                              color: BagStyle.slate500,
                             ),
                           ],
                         ),
@@ -182,10 +180,10 @@ class _BagBillCardState extends State<BagBillCard> {
                         vertical: 5,
                       ),
                       decoration: BoxDecoration(
-                        color: OxroColors.green.withValues(alpha: 0.09),
+                        color: BagStyle.emerald.withValues(alpha: 0.09),
                         borderRadius: BorderRadius.circular(8),
                         border: Border.all(
-                          color: OxroColors.green.withValues(alpha: 0.18),
+                          color: BagStyle.emerald.withValues(alpha: 0.18),
                         ),
                       ),
                       child: Text(
@@ -195,7 +193,7 @@ class _BagBillCardState extends State<BagBillCard> {
                         style: const TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
-                          color: OxroColors.green,
+                          color: BagStyle.emerald,
                         ),
                       ),
                     ),
@@ -219,7 +217,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                 ),
                                 const Divider(
                                   height: 14,
-                                  color: OxroColors.border,
+                                  color: BagStyle.lineSoft,
                                 ),
                                 _billRow(
                                   context,
@@ -234,7 +232,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                     context,
                                     'Product discount',
                                     '-${Product.inr(store.savings)}',
-                                    Colors.green,
+                                    BagStyle.emerald,
                                     'productdisc_${store.savings}',
                                   ),
                                 ],
@@ -256,7 +254,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                       ? 'FREE'
                                       : Money.inr(quote.deliveryFeePaise),
                                   quote.deliveryFeePaise == 0
-                                      ? Colors.green
+                                      ? BagStyle.emerald
                                       : null,
                                   'delivery_${quote.deliveryFeePaise}',
                                 ),
@@ -268,7 +266,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                       ? 'FREE'
                                       : Money.inr(quote.smallCartFeePaise),
                                   quote.smallCartFeePaise == 0
-                                      ? Colors.green
+                                      ? BagStyle.emerald
                                       : null,
                                   'smallcart_${quote.smallCartFeePaise}',
                                 ),
@@ -280,7 +278,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                       ? 'FREE'
                                       : Money.inr(quote.platformFeePaise),
                                   quote.platformFeePaise == 0
-                                      ? Colors.green
+                                      ? BagStyle.emerald
                                       : null,
                                   'platform_${quote.platformFeePaise}',
                                 ),
@@ -300,7 +298,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                     context,
                                     'Coupon',
                                     '-${Money.inr(quote.discountPaise)}',
-                                    Colors.green,
+                                    BagStyle.emerald,
                                     'coupon_${quote.discountPaise}',
                                   ),
                                 ],
@@ -308,7 +306,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                   padding: EdgeInsets.symmetric(vertical: 12),
                                   child: Divider(
                                     height: 1,
-                                    color: OxroColors.border,
+                                    color: BagStyle.lineSoft,
                                   ),
                                 ),
                                 SizedBox(
@@ -322,7 +320,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                         style: TextStyle(
                                           fontSize: 15,
                                           fontWeight: FontWeight.w800,
-                                          color: OxroColors.charcoal,
+                                          color: BagStyle.ink,
                                         ),
                                       ),
                                       const Spacer(),
@@ -345,7 +343,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                           style: const TextStyle(
                                             fontSize: 18,
                                             fontWeight: FontWeight.w800,
-                                            color: OxroColors.charcoal,
+                                            color: BagStyle.ink,
                                             fontFeatures: [
                                               FontFeature.tabularFigures(),
                                             ],
@@ -385,7 +383,7 @@ class _BagBillCardState extends State<BagBillCard> {
             style: const TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
-              color: OxroColors.muted,
+              color: BagStyle.slate500,
             ),
           ),
         ),
@@ -397,7 +395,7 @@ class _BagBillCardState extends State<BagBillCard> {
           style: const TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w800,
-            color: OxroColors.charcoal,
+            color: BagStyle.ink,
             fontFeatures: [FontFeature.tabularFigures()],
           ),
         ),
@@ -425,7 +423,7 @@ class _BagBillCardState extends State<BagBillCard> {
               style: const TextStyle(
                 fontSize: 13,
                 fontWeight: FontWeight.w600,
-                color: OxroColors.muted,
+                color: BagStyle.slate500,
               ),
             ),
           ),
@@ -439,7 +437,7 @@ class _BagBillCardState extends State<BagBillCard> {
               builder: (context, v, _) => Container(
                 padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
                 decoration: BoxDecoration(
-                  color: OxroColors.primary.withValues(alpha: 0.16 * (1 - v)),
+                  color: BagStyle.navy800.withValues(alpha: 0.16 * (1 - v)),
                   borderRadius: BorderRadius.circular(6),
                 ),
                 child: AnimatedSwitcher(
@@ -454,7 +452,7 @@ class _BagBillCardState extends State<BagBillCard> {
                     style: TextStyle(
                       fontSize: 13.5,
                       fontWeight: FontWeight.w800,
-                      color: color ?? OxroColors.charcoal,
+                      color: color ?? BagStyle.ink,
                       fontFeatures: const [FontFeature.tabularFigures()],
                     ),
                   ),

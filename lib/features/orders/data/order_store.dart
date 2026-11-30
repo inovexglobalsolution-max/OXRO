@@ -370,7 +370,6 @@ class OrderStore extends ChangeNotifier {
       ),
     ];
   }
-
   void _seed() => _orders.addAll(_seedDemoOrders());
 
   /// Server orders win on id match; seeded past history is appended so the

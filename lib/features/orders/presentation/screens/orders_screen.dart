@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:speech_to_text/speech_to_text.dart';
 
 import 'package:oxro_pricing/oxro_pricing.dart';
 
@@ -7,14 +8,19 @@ import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/food_image.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
 import 'package:oxro/app/widgets/press_scale.dart';
+import 'package:oxro/app/widgets/veg_mark.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/orders/data/order_rating_store.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
+import 'package:oxro/features/orders/presentation/screens/order_delivered_rating_screen.dart';
 import 'package:oxro/features/orders/presentation/screens/order_details_screen.dart';
 import 'package:oxro/features/orders/presentation/screens/tracking_screen.dart';
+import 'package:oxro/features/orders/presentation/widgets/order_history_style.dart';
 import 'package:oxro/features/orders/presentation/widgets/quick_review_sheet.dart';
 import 'package:oxro/features/orders/presentation/widgets/rating_palette.dart';
+import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
+import 'package:oxro/features/restaurants/presentation/screens/restaurant_screen.dart';
 
 /// My Orders — Stitch "Unified Single Page".
 /// Active now card + Recent orders (last 7 days) in one feed.
@@ -28,8 +34,83 @@ class OrdersScreen extends StatefulWidget {
   State<OrdersScreen> createState() => _OrdersScreenState();
 }
 
+enum _HistoryFilter { all, delivered, unrated }
+
 class _OrdersScreenState extends State<OrdersScreen> {
   static const _steps = ['Confirmed', 'Preparing', 'On the way'];
+
+  final _search = TextEditingController();
+  final _stt = SpeechToText();
+  String _query = '';
+  _HistoryFilter _filter = _HistoryFilter.all;
+  bool _voiceBusy = false;
+
+  @override
+  void dispose() {
+    _search.dispose();
+    super.dispose();
+  }
+
+  bool _matches(MockOrder o) {
+    final q = _query.trim().toLowerCase();
+    final text =
+        '${o.kitchenName ?? ''} '
+                '${o.products.map((p) => p.name).join(' ')} '
+                '${o.date}'
+            .toLowerCase();
+    final statusOk = switch (_filter) {
+      _HistoryFilter.all => true,
+      _HistoryFilter.delivered => o.status == OrderStatus.delivered,
+      _HistoryFilter.unrated =>
+        o.status == OrderStatus.delivered &&
+            !OrderRatingStore.instance.hasPartnerRated(o.id),
+    };
+    return statusOk && text.contains(q);
+  }
+
+  Future<void> _voiceSearch() async {
+    if (_voiceBusy) return;
+    setState(() => _voiceBusy = true);
+    try {
+      final available = await _stt.initialize(
+        onStatus: (status) {
+          if (status == 'done' || status == 'notListening') {
+            if (mounted) setState(() => _voiceBusy = false);
+          }
+        },
+        onError: (_) {
+          if (mounted) setState(() => _voiceBusy = false);
+        },
+      );
+      if (!available || !mounted) {
+        if (mounted) {
+          setState(() => _voiceBusy = false);
+          showOxroSnack(context, 'Voice search unavailable');
+        }
+        return;
+      }
+      await _stt.listen(
+        onResult: (result) {
+          if (!result.finalResult || !mounted) return;
+          setState(() {
+            _search.text = result.recognizedWords;
+            _query = result.recognizedWords;
+          });
+        },
+        listenOptions: SpeechListenOptions(
+          partialResults: false,
+          listenFor: const Duration(seconds: 20),
+          pauseFor: const Duration(seconds: 3),
+          cancelOnError: true,
+        ),
+      );
+    } catch (_) {
+      if (mounted) {
+        setState(() => _voiceBusy = false);
+        showOxroSnack(context, 'Voice search failed');
+      }
+    }
+  }
 
   void _handleBack(BuildContext context) {
     final nav = Navigator.of(context);
@@ -43,96 +124,30 @@ class _OrdersScreenState extends State<OrdersScreen> {
   @override
   Widget build(BuildContext context) {
     return Scaffold(
-      backgroundColor: RatingPalette.surface,
+      backgroundColor: OrderHistoryStyle.surface,
       body: SafeArea(
         bottom: false,
         child: Column(
           children: [
-            Padding(
-              padding: EdgeInsets.fromLTRB(context.padX, 12, context.padX, 8),
-              child: Row(
-                children: [
-                  PressScale(
-                    key: const ValueKey('orders_back'),
-                    onTap: () => _handleBack(context),
-                    child: Container(
-                      width: 40,
-                      height: 40,
-                      decoration: BoxDecoration(
-                        color: Colors.white,
-                        shape: BoxShape.circle,
-                        boxShadow: [
-                          BoxShadow(
-                            color: Colors.black.withValues(alpha: 0.06),
-                            blurRadius: 12,
-                            offset: const Offset(0, 3),
-                          ),
-                        ],
-                      ),
-                      child: const Icon(
-                        Icons.arrow_back_rounded,
-                        size: 20,
-                        color: RatingPalette.onSurface,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(width: 12),
-                  const Expanded(
-                    child: Text(
-                      'My Orders',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontFamily: 'Epilogue',
-                        fontSize: 24,
-                        fontWeight: FontWeight.w700,
-                        color: RatingPalette.onSurface,
-                      ),
-                    ),
-                  ),
-                  Container(
-                    key: const ValueKey('orders_last7_pill'),
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 12,
-                      vertical: 6,
-                    ),
-                    decoration: BoxDecoration(
-                      color: RatingPalette.surfaceLow,
-                      borderRadius: BorderRadius.circular(999),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.calendar_today_rounded,
-                          size: 14,
-                          color: RatingPalette.primary,
-                        ),
-                        const SizedBox(width: 6),
-                        Text(
-                          'Last 7 Days',
-                          style: RatingPalette.label.copyWith(
-                            color: RatingPalette.onSurfaceVariant,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
+            _header(),
             Expanded(
               child: ListenableBuilder(
-                listenable: OrderStore.instance,
+                listenable: Listenable.merge([
+                  OrderStore.instance,
+                  OrderRatingStore.instance,
+                ]),
                 builder: (context, _) {
                   final store = OrderStore.instance;
-                  final active = store.active;
-                  final recent = store.pastWithin7Days;
-                  if (active.isEmpty && store.past.isEmpty) {
-                    return _empty();
+                  final active = store.active.where(_matches).toList();
+                  final recent = store.pastWithin7Days.where(_matches).toList();
+                  if (active.isEmpty && recent.isEmpty) {
+                    return _empty(
+                      filtered:
+                          _query.isNotEmpty || _filter != _HistoryFilter.all,
+                    );
                   }
                   final reduced = MediaQuery.disableAnimationsOf(context);
-                  return ListView(
+                  return SingleChildScrollView(
                     key: const ValueKey('orders_list'),
                     padding: EdgeInsets.fromLTRB(
                       context.padX,
@@ -140,55 +155,278 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       context.padX,
                       24,
                     ),
-                    children: [
-                      if (active.isNotEmpty) ...[
-                        _sectionLabel(
-                          key: const ValueKey('orders_active_now'),
-                          label: 'Active Now',
-                          pulse: true,
-                          reduced: reduced,
-                        ),
-                        const SizedBox(height: 8),
-                        for (var i = 0; i < active.length; i++)
-                          _stagger(i, _activeCard(active[i]), reduced),
-                        const SizedBox(height: 20),
-                      ],
-                      Row(
-                        key: const ValueKey('orders_recent'),
-                        children: [
-                          Expanded(
-                            child: Text(
-                              'Recent Orders (Last 7 Days)',
-                              style: RatingPalette.headline,
-                            ),
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                      children: [
+                        if (active.isNotEmpty) ...[
+                          _sectionLabel(
+                            key: const ValueKey('orders_active_now'),
+                            label: 'Active Now',
+                            pulse: true,
+                            reduced: reduced,
                           ),
-                          Text(
-                            '${recent.length} orders',
-                            style: RatingPalette.label.copyWith(
-                              color: RatingPalette.onSurfaceVariant,
-                            ),
-                          ),
+                          const SizedBox(height: 8),
+                          for (var i = 0; i < active.length; i++)
+                            _stagger(i, _activeCard(active[i]), reduced),
+                          const SizedBox(height: 20),
                         ],
-                      ),
-                      const SizedBox(height: 12),
-                      if (recent.isEmpty)
-                        Padding(
-                          padding: const EdgeInsets.symmetric(vertical: 32),
-                          child: Text(
-                            'No past orders yet',
-                            textAlign: TextAlign.center,
-                            style: RatingPalette.bodySm,
-                          ),
-                        )
-                      else
-                        for (var i = 0; i < recent.length; i++)
-                          _stagger(i, _recentCard(recent[i]), reduced),
-                    ],
+                        Row(
+                          key: const ValueKey('orders_recent'),
+                          children: [
+                            Expanded(
+                              child: Text(
+                                'Recent Orders (Last 7 Days)',
+                                style: OrderHistoryStyle.text(
+                                  16,
+                                  color: OrderHistoryStyle.navy,
+                                  bold: true,
+                                ),
+                              ),
+                            ),
+                            Text(
+                              '${recent.length} orders',
+                              style: OrderHistoryStyle.text(
+                                12,
+                                color: OrderHistoryStyle.muted,
+                              ),
+                            ),
+                          ],
+                        ),
+                        const SizedBox(height: 12),
+                        if (recent.isEmpty)
+                          Padding(
+                            padding: const EdgeInsets.symmetric(vertical: 32),
+                            child: Text(
+                              'No past orders yet',
+                              textAlign: TextAlign.center,
+                              style: RatingPalette.bodySm,
+                            ),
+                          )
+                        else
+                          for (var i = 0; i < recent.length; i++)
+                            _stagger(i, _recentCard(recent[i]), reduced),
+                      ],
+                    ),
                   );
                 },
               ),
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _header() {
+    final count = OrderStore.instance.all.length;
+    final reduced = MediaQuery.disableAnimationsOf(context);
+    return Container(
+      padding: EdgeInsets.fromLTRB(context.padX, 12, context.padX, 12),
+      decoration: OrderHistoryStyle.headerDecoration,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              PressScale(
+                key: const ValueKey('orders_back'),
+                onTap: () => _handleBack(context),
+                child: Container(
+                  width: 36,
+                  height: 36,
+                  decoration: BoxDecoration(
+                    color: Colors.white,
+                    shape: BoxShape.circle,
+                    border: Border.all(color: OrderHistoryStyle.border),
+                    boxShadow: OrderHistoryStyle.shadows,
+                  ),
+                  child: const Icon(
+                    Icons.arrow_back_rounded,
+                    size: 18,
+                    color: OrderHistoryStyle.navy,
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      'Order History',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: OrderHistoryStyle.text(
+                        20,
+                        color: OrderHistoryStyle.navy,
+                        bold: true,
+                        height: 28 / 20,
+                      ),
+                    ),
+                    Text(
+                      'Your past meals & quick reorders',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: OrderHistoryStyle.text(
+                        12,
+                        color: OrderHistoryStyle.muted,
+                        height: 17 / 12,
+                      ),
+                    ),
+                    Opacity(
+                      opacity: 0,
+                      child: IgnorePointer(
+                        child: Align(
+                          widthFactor: 0,
+                          heightFactor: 0,
+                          child: Text(
+                            'My Orders',
+                            style: OrderHistoryStyle.text(12),
+                          ),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: 6),
+              Container(
+                key: const ValueKey('orders_last7_pill'),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 12,
+                  vertical: 4,
+                ),
+                decoration: BoxDecoration(
+                  color: Colors.white,
+                  borderRadius: BorderRadius.circular(99),
+                  border: Border.all(color: OrderHistoryStyle.border),
+                ),
+                child: Text(
+                  '$count ${count == 1 ? 'order' : 'orders'}',
+                  style: OrderHistoryStyle.text(
+                    12,
+                    color: OrderHistoryStyle.navy,
+                    bold: true,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Container(
+            decoration: OrderHistoryStyle.searchDecoration,
+            child: TextField(
+              key: const ValueKey('orders_search'),
+              controller: _search,
+              onChanged: (value) => setState(() => _query = value),
+              style: OrderHistoryStyle.text(13),
+              decoration: InputDecoration(
+                isDense: true,
+                hintText: 'Search by restaurant or dish...',
+                hintStyle: OrderHistoryStyle.text(
+                  13,
+                  color: OrderHistoryStyle.muted,
+                ),
+                prefixIcon: const Icon(
+                  Icons.search,
+                  size: 18,
+                  color: OrderHistoryStyle.navy,
+                ),
+                prefixIconConstraints: const BoxConstraints(minWidth: 42),
+                suffixIcon: IconButton(
+                  key: const ValueKey('orders_voice'),
+                  tooltip: 'Voice search',
+                  onPressed: _voiceSearch,
+                  icon: Icon(
+                    _voiceBusy ? Icons.mic : Icons.mic_none,
+                    size: 18,
+                    color: OrderHistoryStyle.navy,
+                  ),
+                ),
+                suffixIconConstraints: const BoxConstraints(
+                  minWidth: 42,
+                  minHeight: 36,
+                ),
+                contentPadding: const EdgeInsets.symmetric(vertical: 10),
+                border: InputBorder.none,
+                focusedBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(12),
+                  borderSide: const BorderSide(color: OrderHistoryStyle.navy),
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(height: 12),
+          Wrap(
+            spacing: 8,
+            runSpacing: 8,
+            children: [
+              _filterChip(
+                _HistoryFilter.all,
+                'All',
+                const ValueKey('orders_filter_all'),
+                reduced,
+              ),
+              _filterChip(
+                _HistoryFilter.delivered,
+                'Delivered',
+                const ValueKey('orders_filter_delivered'),
+                reduced,
+              ),
+              _filterChip(
+                _HistoryFilter.unrated,
+                'Unrated',
+                const ValueKey('orders_filter_unrated'),
+                reduced,
+              ),
+            ],
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _filterChip(
+    _HistoryFilter filter,
+    String label,
+    Key key,
+    bool reduced,
+  ) {
+    final selected = _filter == filter;
+    return Semantics(
+      button: true,
+      selected: selected,
+      child: GestureDetector(
+        key: key,
+        onTap: () => setState(() => _filter = filter),
+        child: AnimatedContainer(
+          duration: reduced ? Duration.zero : const Duration(milliseconds: 120),
+          padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 4),
+          decoration: OrderHistoryStyle.chip(selected),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              if (selected) ...[
+                const Icon(
+                  Icons.check,
+                  size: 13,
+                  color: OrderHistoryStyle.navy,
+                ),
+                const SizedBox(width: 4),
+              ],
+              Text(
+                label,
+                style: OrderHistoryStyle.text(
+                  12,
+                  color: selected
+                      ? OrderHistoryStyle.navy
+                      : OrderHistoryStyle.ink,
+                  bold: true,
+                  height: 16 / 12,
+                ),
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -207,15 +445,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
           width: 10,
           height: 10,
           decoration: BoxDecoration(
-            color: RatingPalette.primaryContainer,
-            borderRadius: BorderRadius.circular(999),
+            color: OrderHistoryStyle.navy,
+            borderRadius: BorderRadius.circular(99),
             boxShadow: reduced
                 ? null
                 : [
                     BoxShadow(
-                      color: RatingPalette.primaryContainer.withValues(
-                        alpha: 0.5,
-                      ),
+                      color: OrderHistoryStyle.navy.withValues(alpha: 0.35),
                       blurRadius: 8,
                     ),
                   ],
@@ -224,9 +460,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
         const SizedBox(width: 8),
         Text(
           label.toUpperCase(),
-          style: RatingPalette.label.copyWith(
-            color: RatingPalette.onSurface,
-            fontWeight: FontWeight.w700,
+          style: OrderHistoryStyle.text(
+            12,
+            color: OrderHistoryStyle.navy,
+            bold: true,
           ),
         ),
       ],
@@ -263,10 +500,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
               imageUrl: products[i].imageUrl,
               colors: products[i].colors.length >= 2
                   ? [products[i].colors[0], products[i].colors[1]]
-                  : const [
-                      RatingPalette.primary,
-                      RatingPalette.primaryContainer,
-                    ],
+                  : const [OrderHistoryStyle.navy, OrderHistoryStyle.blueTint],
               icon: Icons.restaurant_rounded,
               width: size,
               height: size,
@@ -297,8 +531,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
       decoration: BoxDecoration(
-        color: RatingPalette.primaryFixed,
-        borderRadius: BorderRadius.circular(999),
+        color: OrderHistoryStyle.blueTint,
+        borderRadius: BorderRadius.circular(99),
+        border: Border.all(color: OrderHistoryStyle.border),
       ),
       child: Row(
         mainAxisSize: MainAxisSize.min,
@@ -308,14 +543,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
             height: 8,
             decoration: BoxDecoration(
               shape: BoxShape.circle,
-              color: RatingPalette.primaryContainer,
+              color: OrderHistoryStyle.navy,
               boxShadow: reduced
                   ? null
                   : [
                       BoxShadow(
-                        color: RatingPalette.primaryContainer.withValues(
-                          alpha: 0.6,
-                        ),
+                        color: OrderHistoryStyle.navy.withValues(alpha: 0.35),
                         blurRadius: 6,
                       ),
                     ],
@@ -324,8 +557,10 @@ class _OrdersScreenState extends State<OrdersScreen> {
           const SizedBox(width: 6),
           Text(
             label,
-            style: RatingPalette.label.copyWith(
-              color: RatingPalette.onPrimaryFixed,
+            style: OrderHistoryStyle.text(
+              12,
+              color: OrderHistoryStyle.navy,
+              bold: true,
             ),
           ),
         ],
@@ -348,17 +583,7 @@ class _OrdersScreenState extends State<OrdersScreen> {
         key: ValueKey('order_card_${o.id}'),
         margin: const EdgeInsets.only(bottom: 10),
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(32),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.06),
-              blurRadius: 18,
-              offset: const Offset(0, 6),
-            ),
-          ],
-        ),
+        decoration: OrderHistoryStyle.cardDecoration,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -369,8 +594,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
                     'Order #${o.id}',
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
-                    style: RatingPalette.label.copyWith(
-                      color: RatingPalette.onSurfaceVariant,
+                    style: OrderHistoryStyle.text(
+                      12,
+                      color: OrderHistoryStyle.muted,
                     ),
                   ),
                 ),
@@ -390,18 +616,34 @@ class _OrdersScreenState extends State<OrdersScreen> {
                         key: ValueKey('order_kitchen_${o.id}'),
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: RatingPalette.headlineMd,
+                        style: OrderHistoryStyle.text(
+                          16,
+                          color: OrderHistoryStyle.ink,
+                          bold: true,
+                          height: 22 / 16,
+                        ),
                       ),
                       const SizedBox(height: 2),
                       Text(
                         '${o.date} · ${o.products.length} items · '
                         '${OrderStore.instance.etaFor(o.id)}',
-                        style: RatingPalette.bodySm,
+                        style: OrderHistoryStyle.text(
+                          12,
+                          color: OrderHistoryStyle.muted,
+                          height: 17 / 12,
+                        ),
                       ),
                     ],
                   ),
                 ),
-                Text(Money.inr(o.payablePaise), style: RatingPalette.headline),
+                Text(
+                  Money.inr(o.payablePaise),
+                  style: OrderHistoryStyle.text(
+                    15,
+                    color: OrderHistoryStyle.ink,
+                    bold: true,
+                  ),
+                ),
               ],
             ),
             const SizedBox(height: 12),
@@ -410,9 +652,9 @@ class _OrdersScreenState extends State<OrdersScreen> {
               child: LinearProgressIndicator(
                 value: fill,
                 minHeight: 8,
-                backgroundColor: RatingPalette.surfaceLow,
+                backgroundColor: OrderHistoryStyle.blueTint,
                 valueColor: const AlwaysStoppedAnimation<Color>(
-                  RatingPalette.primaryContainer,
+                  OrderHistoryStyle.navy,
                 ),
               ),
             ),
@@ -425,10 +667,12 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       _steps[i],
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
-                      style: RatingPalette.labelSm.copyWith(
+                      style: OrderHistoryStyle.text(
+                        10,
                         color: i == 0
-                            ? RatingPalette.primary
-                            : RatingPalette.onSurfaceVariant,
+                            ? OrderHistoryStyle.navy
+                            : OrderHistoryStyle.muted,
+                        bold: true,
                       ),
                     ),
                   ),
@@ -456,17 +700,18 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       vertical: 10,
                     ),
                     decoration: const BoxDecoration(
-                      color: RatingPalette.primaryContainer,
-                      borderRadius: BorderRadius.all(Radius.circular(999)),
+                      color: OrderHistoryStyle.navy,
+                      borderRadius: BorderRadius.all(Radius.circular(12)),
                     ),
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text(
                           'Track Order',
-                          style: RatingPalette.label.copyWith(
+                          style: OrderHistoryStyle.text(
+                            12,
                             color: Colors.white,
-                            fontWeight: FontWeight.w700,
+                            bold: true,
                           ),
                         ),
                         const SizedBox(width: 6),
@@ -489,26 +734,48 @@ class _OrdersScreenState extends State<OrdersScreen> {
 
   Widget _recentCard(MockOrder o) {
     final imageUrl = o.products.isEmpty ? null : o.products.first.imageUrl;
-    final dish = o.products.isEmpty ? 'Order' : o.products.first.name;
-    final rated = OrderRatingStore.instance.hasPartnerRated(o.id);
+    final product = o.products.isEmpty ? null : o.products.first;
+    final dish = product == null
+        ? 'Order'
+        : o.products.map((p) => p.name).join(', ');
+    final area = RestaurantRepo.byId(o.restaurantId ?? '')?.locality;
+    final delivered = o.status == OrderStatus.delivered;
+
+    void openDetails() =>
+        pushScreen(context, OrderDetailsScreen(orderId: o.id));
+    void openMenu() {
+      final id = o.restaurantId;
+      if (id == null || id.isEmpty) {
+        openDetails();
+      } else {
+        pushScreen(context, RestaurantScreen(restaurantId: id));
+      }
+    }
+
+    void rate(int stars) => pushScreen(
+      context,
+      OrderDeliveredRatingScreen(
+        orderId: o.id,
+        restaurantName: o.kitchenName ?? 'Restaurant',
+        restaurantId: o.restaurantId,
+        locality: area ?? '',
+        dish: o.products.map((p) => p.name).join(', '),
+        imageUrl: imageUrl,
+        time: o.date,
+        addressSnapshot: o.deliveryAddressSnapshot,
+        flow: OrderRatingFlow.quick,
+        initialFoodStars: stars,
+      ),
+    );
+
     return GestureDetector(
-      onTap: () => pushScreen(context, OrderDetailsScreen(orderId: o.id)),
+      onTap: openDetails,
       behavior: HitTestBehavior.opaque,
       child: Container(
         key: ValueKey('order_card_${o.id}'),
-        margin: const EdgeInsets.only(bottom: 12),
+        margin: const EdgeInsets.only(bottom: 14),
         padding: const EdgeInsets.all(16),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          borderRadius: BorderRadius.circular(32),
-          boxShadow: [
-            BoxShadow(
-              color: Colors.black.withValues(alpha: 0.04),
-              blurRadius: 12,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
+        decoration: OrderHistoryStyle.cardDecoration,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
@@ -518,13 +785,13 @@ class _OrdersScreenState extends State<OrdersScreen> {
                 FoodImage(
                   imageUrl: imageUrl,
                   colors: const [
-                    RatingPalette.primary,
-                    RatingPalette.primaryContainer,
+                    OrderHistoryStyle.navy,
+                    OrderHistoryStyle.blueTint,
                   ],
                   icon: Icons.restaurant_rounded,
-                  width: 56,
-                  height: 56,
-                  radius: 16,
+                  width: 48,
+                  height: 48,
+                  radius: 12,
                 ),
                 const SizedBox(width: 12),
                 Expanded(
@@ -534,52 +801,146 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       Text(
                         o.kitchenName ?? 'Restaurant',
                         key: ValueKey('order_kitchen_${o.id}'),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
-                        style: RatingPalette.label.copyWith(
-                          color: RatingPalette.onSurface,
-                          fontWeight: FontWeight.w700,
+                        style: OrderHistoryStyle.text(
+                          16,
+                          color: OrderHistoryStyle.ink,
+                          bold: true,
+                          height: 22 / 16,
                         ),
                       ),
                       Text(
-                        dish,
+                        area ?? o.date,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: RatingPalette.body,
+                        style: OrderHistoryStyle.text(
+                          12,
+                          color: OrderHistoryStyle.muted,
+                          height: 17 / 12,
+                        ),
                       ),
-                      Text(o.date, style: RatingPalette.bodySm),
+                      GestureDetector(
+                        onTap: openMenu,
+                        behavior: HitTestBehavior.opaque,
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'View menu',
+                              style: OrderHistoryStyle.text(
+                                11,
+                                color: OrderHistoryStyle.navy,
+                              ),
+                            ),
+                            const Icon(
+                              Icons.chevron_right,
+                              size: 13,
+                              color: OrderHistoryStyle.navy,
+                            ),
+                          ],
+                        ),
+                      ),
                     ],
                   ),
                 ),
-                Column(
-                  crossAxisAlignment: CrossAxisAlignment.end,
-                  children: [
-                    Text(
-                      Money.inr(o.payablePaise),
-                      style: RatingPalette.headline,
-                    ),
-                    const SizedBox(height: 4),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 10,
-                        vertical: 3,
-                      ),
-                      decoration: BoxDecoration(
-                        color: RatingPalette.secondaryContainer,
-                        borderRadius: BorderRadius.circular(999),
-                      ),
-                      child: Text(
-                        o.status.label,
-                        style: RatingPalette.labelSm.copyWith(
-                          color: RatingPalette.onSecondaryContainer,
-                        ),
-                      ),
-                    ),
-                  ],
+                GestureDetector(
+                  key: ValueKey('order_menu_${o.id}'),
+                  onTap: openDetails,
+                  behavior: HitTestBehavior.opaque,
+                  child: const Icon(
+                    Icons.more_vert,
+                    size: 18,
+                    color: OrderHistoryStyle.muted,
+                  ),
                 ),
               ],
             ),
             const SizedBox(height: 12),
+            const Divider(color: OrderHistoryStyle.border, height: 1),
+            const SizedBox(height: 8),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                if (product != null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 1),
+                    child: VegMark(
+                      veg: product.veg,
+                      egg: product.egg,
+                      size: 14,
+                    ),
+                  ),
+                if (product != null) const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    dish,
+                    maxLines: 2,
+                    overflow: TextOverflow.ellipsis,
+                    style: OrderHistoryStyle.text(13, height: 19 / 13),
+                  ),
+                ),
+              ],
+            ),
+            const SizedBox(height: 12),
+            GestureDetector(
+              onTap: openDetails,
+              behavior: HitTestBehavior.opaque,
+              child: CustomPaint(
+                painter: const HistoryDashedBorder(),
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(vertical: 8),
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              'Order placed on ${o.date}',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: OrderHistoryStyle.text(
+                                12,
+                                color: OrderHistoryStyle.muted,
+                                height: 17 / 12,
+                              ),
+                            ),
+                            Text(
+                              o.status.label,
+                              style: OrderHistoryStyle.text(
+                                11,
+                                color: delivered
+                                    ? OrderHistoryStyle.green
+                                    : OrderHistoryStyle.muted,
+                                height: 14 / 11,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        Money.inr(o.payablePaise),
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: OrderHistoryStyle.text(
+                          15,
+                          color: OrderHistoryStyle.ink,
+                          bold: true,
+                        ),
+                      ),
+                      const Icon(
+                        Icons.chevron_right,
+                        size: 17,
+                        color: OrderHistoryStyle.ink,
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+            const SizedBox(height: 16),
             Row(
               children: [
                 Expanded(
@@ -589,103 +950,108 @@ class _OrdersScreenState extends State<OrdersScreen> {
                       final done = OrderRatingStore.instance.hasPartnerRated(
                         o.id,
                       );
-                      return Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          FittedBox(
-                            fit: BoxFit.scaleDown,
-                            alignment: Alignment.centerLeft,
-                            child: ReviewStarRow(
-                              keyPrefix: 'rate_star_${o.id}',
-                              stars: done ? 5 : 0,
-                              size: 20,
-                              onTap: (stars) => showQuickReviewSheet(
-                                context,
-                                orderId: o.id,
-                                restaurantId: o.restaurantId,
-                                restaurantName: o.kitchenName ?? '',
-                                imageUrl: imageUrl,
-                                products: o.products,
-                                initialStars: stars,
+                      return GestureDetector(
+                        key: ValueKey('rate_now_${o.id}'),
+                        behavior: HitTestBehavior.opaque,
+                        onTap: () => rate(done ? 5 : 0),
+                        child: done
+                            ? FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 8,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: OrderHistoryStyle.gold.withValues(
+                                      alpha: 0.15,
+                                    ),
+                                    borderRadius: BorderRadius.circular(99),
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'You rated',
+                                        style: OrderHistoryStyle.text(
+                                          11,
+                                          color: OrderHistoryStyle.amberInk,
+                                        ),
+                                      ),
+                                      const SizedBox(width: 4),
+                                      const Icon(
+                                        Icons.star_rounded,
+                                        size: 13,
+                                        color: OrderHistoryStyle.gold,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '5.0',
+                                        style: OrderHistoryStyle.text(
+                                          11,
+                                          color: OrderHistoryStyle.amberInk,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              )
+                            : FittedBox(
+                                fit: BoxFit.scaleDown,
+                                alignment: Alignment.centerLeft,
+                                child: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Text(
+                                      'Rate',
+                                      style: OrderHistoryStyle.text(
+                                        12,
+                                        color: OrderHistoryStyle.ink,
+                                        bold: true,
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    ReviewStarRow(
+                                      keyPrefix: 'rate_star_${o.id}',
+                                      stars: 0,
+                                      size: 19,
+                                      onTap: rate,
+                                    ),
+                                  ],
+                                ),
                               ),
-                            ),
-                          ),
-                          const SizedBox(height: 2),
-                          Text(
-                            done
-                                ? 'Tap to edit rating'
-                                : 'Tap any star to rate',
-                            style: RatingPalette.labelSm.copyWith(
-                              color: RatingPalette.onSurfaceVariant,
-                            ),
-                          ),
-                        ],
                       );
                     },
                   ),
                 ),
-                GestureDetector(
-                  key: ValueKey('rate_now_${o.id}'),
-                  onTap: () => showQuickReviewSheet(
-                    context,
-                    orderId: o.id,
-                    restaurantId: o.restaurantId,
-                    restaurantName: o.kitchenName ?? '',
-                    imageUrl: imageUrl,
-                    products: o.products,
-                    initialStars: 5,
-                  ),
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
+                const SizedBox(width: 8),
+                if (o.products.isEmpty)
+                  Container(
                     padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
+                      horizontal: 12,
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: RatingPalette.primaryFixed,
-                      borderRadius: BorderRadius.circular(999),
+                      color: OrderHistoryStyle.palePeach,
+                      borderRadius: BorderRadius.circular(12),
                     ),
                     child: Text(
-                      rated ? 'Rated ★' : 'Rate',
-                      style: RatingPalette.label.copyWith(
-                        color: RatingPalette.onPrimaryFixed,
+                      'Unavailable',
+                      style: OrderHistoryStyle.text(
+                        11,
+                        color: OrderHistoryStyle.muted,
                       ),
                     ),
+                  )
+                else
+                  FilledButton.icon(
+                    key: ValueKey('reorder_${o.id}'),
+                    style: OrderHistoryStyle.navyButton,
+                    onPressed: () => _reorder(o),
+                    icon: const Icon(Icons.replay_rounded, size: 15),
+                    label: const Text('Reorder'),
                   ),
-                ),
-                const SizedBox(width: 8),
-                GestureDetector(
-                  key: ValueKey('reorder_${o.id}'),
-                  onTap: () => _reorder(o),
-                  behavior: HitTestBehavior.opaque,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 14,
-                      vertical: 8,
-                    ),
-                    decoration: const BoxDecoration(
-                      color: RatingPalette.primaryContainer,
-                      borderRadius: BorderRadius.all(Radius.circular(999)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        const Icon(
-                          Icons.replay_rounded,
-                          size: 16,
-                          color: Colors.white,
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Reorder',
-                          style: RatingPalette.label.copyWith(
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
               ],
             ),
           ],
@@ -734,60 +1100,91 @@ class _OrdersScreenState extends State<OrdersScreen> {
     );
   }
 
-  Widget _empty() {
+  Widget _empty({bool filtered = false}) {
     return Center(
       key: const ValueKey('orders_empty'),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          Container(
-            width: 72,
-            height: 72,
-            alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: RatingPalette.surfaceLow,
-              shape: BoxShape.circle,
-            ),
-            child: const Icon(
-              Icons.delivery_dining,
-              size: 36,
-              color: RatingPalette.primary,
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'No orders yet',
-            style: TextStyle(
-              fontFamily: 'Epilogue',
-              fontSize: 16,
-              fontWeight: FontWeight.w700,
-              color: RatingPalette.onSurface,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text('Track your orders here', style: RatingPalette.bodySm),
-          const SizedBox(height: 16),
-          GestureDetector(
-            key: const ValueKey('orders_shop_now'),
-            onTap: widget.onShopNow,
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
-              decoration: const BoxDecoration(
-                color: RatingPalette.primaryContainer,
-                borderRadius: BorderRadius.all(Radius.circular(22)),
+      child: Container(
+        margin: EdgeInsets.symmetric(horizontal: context.padX),
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: OrderHistoryStyle.peach,
+          borderRadius: BorderRadius.circular(16),
+          border: Border.all(color: OrderHistoryStyle.border),
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Container(
+              width: 48,
+              height: 48,
+              alignment: Alignment.center,
+              decoration: BoxDecoration(
+                color: Colors.white,
+                shape: BoxShape.circle,
+                border: Border.all(color: OrderHistoryStyle.border),
               ),
-              child: const Text(
-                'Shop Now',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
+              child: Icon(
+                filtered ? Icons.receipt_long_outlined : Icons.delivery_dining,
+                size: 24,
+                color: OrderHistoryStyle.muted,
+              ),
+            ),
+            const SizedBox(height: 12),
+            Text(
+              filtered ? 'No matching orders' : 'No orders yet',
+              style: OrderHistoryStyle.text(
+                16,
+                color: OrderHistoryStyle.ink,
+                bold: true,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Text(
+              filtered
+                  ? 'Try a different restaurant name or reset your active filters.'
+                  : 'Track your orders here',
+              textAlign: TextAlign.center,
+              style: OrderHistoryStyle.text(12, color: OrderHistoryStyle.muted),
+            ),
+            const SizedBox(height: 12),
+            if (filtered)
+              FilledButton(
+                style: OrderHistoryStyle.navyButton,
+                onPressed: () {
+                  _search.clear();
+                  setState(() {
+                    _query = '';
+                    _filter = _HistoryFilter.all;
+                  });
+                },
+                child: const Text('Clear filters'),
+              )
+            else
+              GestureDetector(
+                key: const ValueKey('orders_shop_now'),
+                onTap: widget.onShopNow,
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 28,
+                    vertical: 12,
+                  ),
+                  decoration: const BoxDecoration(
+                    color: OrderHistoryStyle.navy,
+                    borderRadius: BorderRadius.all(Radius.circular(12)),
+                  ),
+                  child: Text(
+                    'Shop Now',
+                    style: OrderHistoryStyle.text(
+                      14,
+                      color: Colors.white,
+                      bold: true,
+                    ),
+                  ),
                 ),
               ),
-            ),
-          ),
-        ],
+          ],
+        ),
       ),
     );
   }

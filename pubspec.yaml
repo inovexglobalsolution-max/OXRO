@@ -88,6 +88,8 @@ flutter:
     - assets/icons/
     - assets/food/
     - assets/order_status/
+    - assets/orders/
+    - assets/checkout/
     - assets/images/
     - assets/banners/
     - assets/images/payment_methods/google_pay.svg

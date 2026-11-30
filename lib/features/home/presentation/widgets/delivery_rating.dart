@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import 'package:oxro/features/address/data/address_store.dart';
+import 'package:oxro/features/orders/presentation/screens/order_delivered_rating_screen.dart';
+
 const _primary = Color(0xFF9B2F00);
 const _ink = Color(0xFF261814);
 const _muted = Color(0xFF59413A);
@@ -114,28 +117,51 @@ class _DeliveryRatingOverlayState extends State<DeliveryRatingOverlay> {
     if (_sheetOpen) return;
     setState(() => _sheetOpen = true);
     try {
-      await showModalBottomSheet<void>(
-        context: context,
-        isScrollControlled: true,
-        useSafeArea: true,
-        backgroundColor: Colors.transparent,
-        barrierColor: Colors.black54,
-        isDismissible: false,
-        enableDrag: false,
-        builder: (ctx) => DeliveryRatingSheet(
-          order: order,
-          initialStars: stars,
-          initialStep: restaurant ? RatingStep.restaurant : RatingStep.delivery,
-          previous: _ratings[order.orderId],
-          onSubmit: widget.onSubmit,
-          onSaved: (feedback) {
-            if (!mounted) return;
-            setState(() {
-              _ratings[order.orderId] = feedback;
-              _draftStars[order.orderId] = feedback.stars;
-            });
-            widget.onRated?.call(feedback);
-          },
+      await Navigator.of(context).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => OrderDeliveredRatingScreen(
+            orderId: order.orderId,
+            restaurantName: order.restaurant,
+            dish: order.dish,
+            partnerName: order.partnerName,
+            partnerShortName: order.partnerShortName,
+            partnerScore: order.partnerRating,
+            deliveryCountLabel: order.deliveryCountLabel,
+            time: order.deliveryTimeLabel,
+            addressSnapshot: AddressStore.instance.address?.toOrderSnapshot(),
+            flow: OrderRatingFlow.delivery,
+            initialStep: restaurant
+                ? OrderRatingStep.restaurant
+                : OrderRatingStep.delivery,
+            initialFoodStars: stars,
+            onSubmit: (value, isRestaurant) async {
+              final feedback = DeliveryFeedback(
+                orderId: order.orderId,
+                stars: value,
+                compliments: const [],
+                note: '',
+                restaurant: isRestaurant,
+              );
+              if (widget.onSubmit != null) {
+                await widget.onSubmit!(feedback);
+              }
+            },
+            onSaved: (result) {
+              if (!mounted) return;
+              final feedback = DeliveryFeedback(
+                orderId: result.orderId,
+                stars: result.stars,
+                compliments: result.tags,
+                note: '',
+                restaurant: result.restaurant,
+              );
+              setState(() {
+                _ratings[order.orderId] = feedback;
+                _draftStars[order.orderId] = feedback.stars;
+              });
+              widget.onRated?.call(feedback);
+            },
+          ),
         ),
       );
     } finally {
