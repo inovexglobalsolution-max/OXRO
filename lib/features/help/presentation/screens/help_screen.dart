@@ -6,6 +6,7 @@ import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
 import 'package:oxro/features/help/data/support_store.dart';
 import 'package:oxro/features/help/presentation/screens/support_request_screen.dart';
+import 'package:oxro/features/help/presentation/screens/voice_call_screen.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/orders/presentation/screens/tracking_screen.dart';
 
@@ -141,6 +142,8 @@ class HelpScreen extends StatelessWidget {
                   else
                     _generalHero(context),
                   SizedBox(height: context.rs(10)),
+                  _voiceSupportCard(context, order),
+                  SizedBox(height: context.rs(10)),
                   if (!isOrderContext && !bagContext)
                     _reportCard(context)
                   else if (bagContext)
@@ -195,6 +198,156 @@ class HelpScreen extends StatelessWidget {
                 ],
               ),
             ),
+          ],
+        ),
+      ),
+    );
+  }
+
+  Widget _voiceSupportCard(BuildContext context, MockOrder? order) {
+    return Container(
+      key: const ValueKey('voice_support_card'),
+      padding: EdgeInsets.all(context.rs(14)),
+      decoration: BoxDecoration(
+        color: OxroColors.premiumCream,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: OxroColors.premiumChampagne),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Container(
+                width: 34,
+                height: 34,
+                decoration: const BoxDecoration(
+                  color: Colors.white,
+                  shape: BoxShape.circle,
+                ),
+                child: const Icon(
+                  Icons.record_voice_over_rounded,
+                  size: 18,
+                  color: OxroColors.primary,
+                ),
+              ),
+              SizedBox(width: context.rs(9)),
+              Expanded(
+                child: Text(
+                  'OXRO AI Voice Support',
+                  style: TextStyle(
+                    fontSize: context.font(14),
+                    fontWeight: FontWeight.w800,
+                    color: OxroColors.charcoal,
+                  ),
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: context.rs(6)),
+          const Text(
+            'Talk to our AI support assistant in Tamil, Tanglish or English.',
+            style: TextStyle(
+              fontSize: 12,
+              color: OxroColors.muted,
+              height: 1.35,
+            ),
+          ),
+          SizedBox(height: context.rs(10)),
+          _voiceOption(
+            context,
+            key: 'voice_call_button',
+            icon: Icons.call_rounded,
+            label: 'Call AI Support',
+            sub: 'We call you on your registered number',
+            onTap: () => pushScreen(
+              context,
+              VoiceCallScreen(kind: 'ai', orderId: order?.id),
+            ),
+          ),
+          _voiceOption(
+            context,
+            key: 'voice_complaint_button',
+            icon: Icons.edit_note_rounded,
+            label: 'Submit a Complaint',
+            sub: 'Tell us what happened',
+            onTap: () {
+              final id = orderId;
+              if (id != null) {
+                _openOrderIssue(context, id);
+              } else if (bagContext) {
+                _openBagIssue(context);
+              } else {
+                _pickOrder(context);
+              }
+            },
+          ),
+          _voiceOption(
+            context,
+            key: 'voice_human_button',
+            icon: Icons.support_agent_rounded,
+            label: 'Human Support',
+            sub: 'Request a support executive',
+            onTap: () => pushScreen(
+              context,
+              VoiceCallScreen(kind: 'human', orderId: order?.id),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _voiceOption(
+    BuildContext context, {
+    required String key,
+    required IconData icon,
+    required String label,
+    required String sub,
+    required VoidCallback onTap,
+  }) {
+    return GestureDetector(
+      key: ValueKey(key),
+      onTap: onTap,
+      behavior: HitTestBehavior.opaque,
+      child: Container(
+        margin: EdgeInsets.only(bottom: context.rs(7)),
+        padding: EdgeInsets.symmetric(
+          horizontal: context.rs(10),
+          vertical: context.rs(9),
+        ),
+        decoration: BoxDecoration(
+          color: Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(color: OxroColors.border),
+        ),
+        child: Row(
+          children: [
+            Icon(icon, size: 18, color: OxroColors.primary),
+            SizedBox(width: context.rs(10)),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    label,
+                    style: TextStyle(
+                      fontSize: context.font(12),
+                      fontWeight: FontWeight.w800,
+                      color: OxroColors.charcoal,
+                    ),
+                  ),
+                  Text(
+                    sub,
+                    style: const TextStyle(
+                      fontSize: 10,
+                      color: OxroColors.muted,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const Icon(Icons.chevron_right, color: OxroColors.muted, size: 18),
           ],
         ),
       ),

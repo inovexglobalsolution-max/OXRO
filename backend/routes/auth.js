@@ -5,6 +5,7 @@ const jwt = require('jsonwebtoken');
 const emailAuth = require('../services/emailAuth');
 const googleAuth = require('../services/googleAuth');
 const profileStore = require('../services/profileStore');
+const { issueCustomerToken } = require('../utils/customerToken');
 
 const router = express.Router();
 
@@ -19,7 +20,8 @@ router.post('/google', async (req, res, next) => {
   try {
     const idToken = (req.body || {}).idToken;
     const result = await googleAuth.GoogleAuth(idToken);
-    res.json(result);
+    const tokens = result && result.email ? issueCustomerToken(`cust-${result.email}`) : null;
+    res.json({ ...result, ...(tokens || {}) });
   } catch (err) {
     next(err);
   }
@@ -45,7 +47,8 @@ router.post('/verify-otp', async (req, res, next) => {
       email: result.email,
       ...(name ? { name } : {}),
     });
-    res.json({ ...result, customerId });
+    const tokens = issueCustomerToken(customerId);
+    res.json({ ...result, customerId, ...tokens });
   } catch (err) {
     next(err);
   }

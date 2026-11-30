@@ -15,6 +15,7 @@ app.use(cors());
 // Razorpay webhook needs the raw body for signature verification.
 app.use('/wallet/razorpay-webhook', express.raw({ type: '*/*' }));
 app.use('/api/wallet/razorpay-webhook', express.raw({ type: '*/*' }));
+app.use('/voice/webhook', express.raw({ type: '*/*' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
 
@@ -46,6 +47,8 @@ const dineoutRoutes = require('./routes/dineout');
 const offerRoutes = require('./routes/offers');
 const partnerOfferRoutes = require('./routes/partnerOffers');
 const aiRoutes = require('./routes/ai');
+const aiToolRoutes = require('./routes/aiTools');
+const voiceRoutes = require('./routes/voice');
 const assistantRoutes = require('./routes/assistant');
 const errorHandler = require('./middleware/errorHandler');
 const partnerAuthRoutes = require('./routes/partnerAuth');
@@ -71,6 +74,8 @@ app.use('/coupons', couponRoutes);
 app.use('/dineout', dineoutRoutes);
 app.use('/offers', offerRoutes);
 app.use('/ai', aiRoutes);
+app.use('/ai', aiToolRoutes);
+app.use('/voice', voiceRoutes);
 app.use('/assistant', assistantRoutes);
 // Restaurant Partner App auth (additive; existing customer auth untouched)
 app.use('/partner/v1/auth', partnerAuthRoutes);

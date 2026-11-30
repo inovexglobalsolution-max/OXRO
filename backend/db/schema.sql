@@ -584,3 +584,38 @@ create table if not exists offer_reads (
 );
 create index if not exists idx_offer_reads_customer on offer_reads (customer_id);
 alter table offer_reads enable row level security;
+
+-- ============================================================ AI voice support
+alter table support_tickets add column if not exists request_callback boolean not null default false;
+alter table support_tickets add column if not exists callback_state text not null default 'none';
+alter table support_tickets add column if not exists callback_attempts integer not null default 0;
+alter table support_tickets add column if not exists voice_call_id text;
+
+create table if not exists support_calls (
+  id text primary key,
+  customer_id text not null references customers (customer_id) on delete cascade,
+  order_id text,
+  ticket_id text,
+  attempt_id text unique,
+  direction text not null default 'outbound' check (direction in ('inbound', 'outbound')),
+  status text not null default 'initiating',
+  outcome text,
+  escalation_status text,
+  callback_required boolean not null default false,
+  callback_state text not null default 'none',
+  agent_phone_number text,
+  app_id text,
+  app_version integer,
+  duration_seconds double precision,
+  started_at timestamptz,
+  ended_at timestamptz,
+  failure_reason text,
+  transcript jsonb,
+  final_variables jsonb,
+  phone_masked text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_support_calls_customer on support_calls (customer_id, created_at desc);
+create index if not exists idx_support_calls_ticket on support_calls (ticket_id);
+alter table support_calls enable row level security;

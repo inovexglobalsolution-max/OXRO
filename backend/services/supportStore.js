@@ -8,6 +8,10 @@ const faqsFallback = new Map(); // id -> faq (fallback)
 const SOURCES = new Set(['order', 'bag']);
 const ROLES = new Set(['customer', 'restaurant', 'delivery']);
 const STATUSES = new Set(['Open', 'In Progress', 'Waiting for User', 'Escalated', 'Resolved', 'Submitted']);
+const CALLBACK_STATES = new Set([
+  'none', 'pending', 'initiating', 'calling', 'completed', 'failed',
+  'escalated', 'callback_required',
+]);
 
 // Escalation routing (spec section 8).
 const TEAM_BY_CATEGORY = {
@@ -44,6 +48,10 @@ function fromRow(r) {
     priority: r.priority || 'normal',
     assignedTeam: r.assigned_team || null,
     resolutionNotes: r.resolution_notes || null,
+    requestCallback: Boolean(r.request_callback),
+    callbackState: r.callback_state || 'none',
+    callbackAttempts: r.callback_attempts || 0,
+    voiceCallId: r.voice_call_id || null,
   };
 }
 
@@ -99,6 +107,10 @@ async function create(customerId, data = {}) {
     priority,
     assignedTeam: routeTeam(categoryId, role),
     resolutionNotes: null,
+    requestCallback: data.requestCallback === true,
+    callbackState: data.requestCallback === true ? 'pending' : 'none',
+    callbackAttempts: 0,
+    voiceCallId: null,
     createdAt: nowIso(),
     updatedAt: nowIso(),
   };
@@ -127,6 +139,8 @@ async function create(customerId, data = {}) {
       role: record.role,
       priority: record.priority,
       assigned_team: record.assignedTeam,
+      request_callback: record.requestCallback,
+      callback_state: record.callbackState,
     })
     .select('*')
     .single();
@@ -174,9 +188,69 @@ async function listFaqs({ role = 'customer' } = {}) {
   return (data || []).map(fromFaqRow);
 }
 
+async function findById(customerId, ticketId) {
+  const sb = getSupabase();
+  if (!sb) {
+    return (tickets.get(customerId) || []).find((t) => t.id === ticketId) || null;
+  }
+  const { data, error } = await sb
+    .from('support_tickets')
+    .select('*')
+    .eq('id', ticketId)
+    .eq('customer_id', customerId)
+    .maybeSingle();
+  if (error) throw dbError(error, 'support.findById');
+  return data ? fromRow(data) : null;
+}
+
+async function setCallbackState(customerId, ticketId, changes = {}) {
+  const state = changes.callbackState;
+  if (state !== undefined && !CALLBACK_STATES.has(state)) {
+    return { error: 'invalid callback state', code: 400 };
+  }
+  const patch = { updated_at: nowIso() };
+  if (state !== undefined) patch.callback_state = state;
+  if (changes.callbackAttempts !== undefined) {
+    patch.callback_attempts = Math.max(0, Number(changes.callbackAttempts) || 0);
+  }
+  if (changes.voiceCallId !== undefined) patch.voice_call_id = changes.voiceCallId || null;
+  if (changes.status !== undefined && STATUSES.has(changes.status)) patch.status = changes.status;
+  const sb = getSupabase();
+  if (!sb) {
+    const ticket = (tickets.get(customerId) || []).find((t) => t.id === ticketId);
+    if (!ticket) return { error: 'ticket not found', code: 404 };
+    if (state !== undefined) ticket.callbackState = state;
+    if (changes.callbackAttempts !== undefined) ticket.callbackAttempts = patch.callback_attempts;
+    if (changes.voiceCallId !== undefined) ticket.voiceCallId = changes.voiceCallId || null;
+    if (changes.status !== undefined && STATUSES.has(changes.status)) ticket.status = changes.status;
+    ticket.updatedAt = nowIso();
+    return { ticket };
+  }
+  const { data, error } = await sb
+    .from('support_tickets')
+    .update(patch)
+    .eq('id', ticketId)
+    .eq('customer_id', customerId)
+    .select('*')
+    .maybeSingle();
+  if (error) throw dbError(error, 'support.setCallbackState');
+  if (!data) return { error: 'ticket not found', code: 404 };
+  return { ticket: fromRow(data) };
+}
+
 function resetForTests() {
   tickets.clear();
   faqsFallback.clear();
 }
 
-module.exports = { list, create, setStatus, listFaqs, resetForTests, routeTeam };
+module.exports = {
+  list,
+  create,
+  findById,
+  setStatus,
+  setCallbackState,
+  listFaqs,
+  resetForTests,
+  routeTeam,
+};
+

@@ -47,6 +47,8 @@ class _SupportRequestScreenState extends State<SupportRequestScreen> {
   SupportTicket? _ticket;
   List<Map<String, dynamic>> _faqs = const [];
   int? _openFaq;
+  bool _callback = false;
+  bool _submitting = false;
 
   @override
   void initState() {
@@ -189,9 +191,10 @@ class _SupportRequestScreenState extends State<SupportRequestScreen> {
     });
   }
 
-  void _submit() {
+  Future<void> _submit() async {
     final selected = _selected;
-    if (!_canSubmit || selected == null) return;
+    if (!_canSubmit || selected == null || _submitting) return;
+    setState(() => _submitting = true);
     final ticket = SupportStore.instance.submit(
       source: widget.source,
       categoryId: selected.id,
@@ -200,9 +203,23 @@ class _SupportRequestScreenState extends State<SupportRequestScreen> {
       restaurantName: _restaurant,
       items: _items.toList(),
       note: _note.text,
+      requestCallback: _callback,
     );
+    final ok = await SupportStore.instance.confirmOnline(ticket);
+    if (!mounted) return;
     FocusScope.of(context).unfocus();
-    setState(() => _ticket = ticket);
+    if (!ok) {
+      SupportStore.instance.remove(ticket);
+      setState(() => _submitting = false);
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(content: Text('Could not submit — try again')),
+      );
+      return;
+    }
+    setState(() {
+      _submitting = false;
+      _ticket = ticket;
+    });
   }
 
   @override
@@ -410,6 +427,36 @@ class _SupportRequestScreenState extends State<SupportRequestScreen> {
                 ),
                 style: const TextStyle(fontSize: 13.5),
               ),
+              SizedBox(height: context.rs(12)),
+              Material(
+                color: OxroColors.premiumCream,
+                borderRadius: BorderRadius.circular(12),
+                child: Container(
+                  key: const ValueKey('issue_callback_toggle'),
+                  decoration: BoxDecoration(
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(color: OxroColors.premiumChampagne),
+                  ),
+                  child: SwitchListTile(
+                    value: _callback,
+                    onChanged: (value) => setState(() => _callback = value),
+                    activeThumbColor: OxroColors.primary,
+                    title: const Text(
+                      'Request a callback',
+                      style: TextStyle(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w800,
+                        color: OxroColors.charcoal,
+                      ),
+                    ),
+                    subtitle: const Text(
+                      'An OXRO support executive will call your registered number.',
+                      style: TextStyle(fontSize: 11, color: OxroColors.muted),
+                    ),
+                  ),
+                ),
+              ),
+              SizedBox(height: context.rs(10)),
               Text(
                 'Our support team reviews every request. Refunds and '
                 'compensations are subject to verification.',
@@ -431,7 +478,7 @@ class _SupportRequestScreenState extends State<SupportRequestScreen> {
             ),
             child: GestureDetector(
               key: const ValueKey('issue_submit'),
-              onTap: _canSubmit ? _submit : null,
+              onTap: _canSubmit && !_submitting ? _submit : null,
               behavior: HitTestBehavior.opaque,
               child: Container(
                 alignment: Alignment.center,
@@ -440,13 +487,22 @@ class _SupportRequestScreenState extends State<SupportRequestScreen> {
                   color: _canSubmit ? OxroColors.primary : OxroColors.border,
                   borderRadius: BorderRadius.circular(12),
                 ),
-                child: Text(
-                  'Submit request',
-                  style: TextStyle(
-                    color: _canSubmit ? Colors.white : OxroColors.muted,
-                    fontWeight: FontWeight.w800,
-                  ),
-                ),
+                child: _submitting
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          color: Colors.white,
+                          strokeWidth: 2,
+                        ),
+                      )
+                    : Text(
+                        'Submit request',
+                        style: TextStyle(
+                          color: _canSubmit ? Colors.white : OxroColors.muted,
+                          fontWeight: FontWeight.w800,
+                        ),
+                      ),
               ),
             ),
           ),
@@ -685,6 +741,21 @@ class _SupportRequestScreenState extends State<SupportRequestScreen> {
                         color: OxroColors.primary,
                       ),
                     ),
+                    if (ticket.requestCallback) ...[
+                      const SizedBox(height: 10),
+                      const Text(
+                        'Callback requested — an OXRO support executive will '
+                        'call you on your registered number.',
+                        key: ValueKey('issue_callback_note'),
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontSize: 12,
+                          height: 1.4,
+                          color: OxroColors.primary,
+                          fontWeight: FontWeight.w700,
+                        ),
+                      ),
+                    ],
                     const SizedBox(height: 10),
                     const Text(
                       'Our support team will review this and get back '

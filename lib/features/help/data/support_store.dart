@@ -21,6 +21,7 @@ class SupportTicket {
     this.items = const [],
     this.note = '',
     this.status = 'Submitted',
+    this.requestCallback = false,
   });
 
   final String id;
@@ -33,6 +34,7 @@ class SupportTicket {
   final List<String> items;
   final String note;
   final String status;
+  final bool requestCallback;
 
   Map<String, dynamic> toJson() => {
     'id': id,
@@ -45,6 +47,7 @@ class SupportTicket {
     'items': items,
     'note': note,
     'status': status,
+    'requestCallback': requestCallback,
   };
 
   factory SupportTicket.fromJson(Map<String, dynamic> m) {
@@ -69,6 +72,7 @@ class SupportTicket {
       ],
       note: (m['note'] as String?) ?? '',
       status: (m['status'] as String?) ?? 'Submitted',
+      requestCallback: m['requestCallback'] == true,
     );
   }
 }
@@ -84,8 +88,12 @@ class SupportStore extends ChangeNotifier {
   bool _serverEmpty = false;
 
   @visibleForTesting
+  static bool? debugOnlineResult;
+
+  @visibleForTesting
   static void resetForTests() {
     instance._tickets.clear();
+    debugOnlineResult = null;
     instance.notifyListeners();
   }
 
@@ -191,6 +199,7 @@ class SupportStore extends ChangeNotifier {
     String? restaurantName,
     List<String> items = const [],
     String note = '',
+    bool requestCallback = false,
   }) {
     final ticket = SupportTicket(
       id: 'OXR-${DateTime.now().microsecondsSinceEpoch.toRadixString(36).toUpperCase()}',
@@ -202,29 +211,50 @@ class SupportStore extends ChangeNotifier {
       restaurantName: restaurantName,
       items: List.unmodifiable(items),
       note: note.trim(),
+      requestCallback: requestCallback,
     );
     _tickets.insert(0, ticket);
     notifyListeners();
     _persist();
-    if (CustomerIdentity.networkEnabled) {
-      unawaited(() async {
-        try {
-          await SupportRepo().create({
-            'id': ticket.id,
-            'source': ticket.source.name,
-            'categoryId': ticket.categoryId,
-            'categoryLabel': ticket.categoryLabel,
-            'orderId': ticket.orderId,
-            'restaurantName': ticket.restaurantName,
-            'items': ticket.items,
-            'note': ticket.note,
-          });
-        } catch (_) {
-          // Best-effort sync only.
-        }
-      }());
+    if (CustomerIdentity.networkEnabled && !requestCallback) {
+      unawaited(_sync(ticket));
     }
     return ticket;
+  }
+
+  Future<void> _sync(SupportTicket ticket) async {
+    try {
+      await SupportRepo().create(_payload(ticket));
+    } catch (_) {}
+  }
+
+  Map<String, dynamic> _payload(SupportTicket ticket) => {
+    'id': ticket.id,
+    'source': ticket.source.name,
+    'categoryId': ticket.categoryId,
+    'categoryLabel': ticket.categoryLabel,
+    'orderId': ticket.orderId,
+    'restaurantName': ticket.restaurantName,
+    'items': ticket.items,
+    'note': ticket.note,
+    'requestCallback': ticket.requestCallback,
+  };
+
+  Future<bool> confirmOnline(SupportTicket ticket) async {
+    final forced = debugOnlineResult;
+    if (forced != null) return forced;
+    if (!CustomerIdentity.networkEnabled) return true;
+    try {
+      return await SupportRepo().create(_payload(ticket));
+    } catch (_) {
+      return false;
+    }
+  }
+
+  void remove(SupportTicket ticket) {
+    _tickets.removeWhere((t) => t.id == ticket.id);
+    notifyListeners();
+    _persist();
   }
 
   List<SupportTicket> get recent => List.unmodifiable(_tickets);

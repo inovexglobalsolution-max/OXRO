@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 
 import 'package:oxro/app/api/api_client.dart';
 import 'package:oxro/app/api/customer_identity.dart';
+import 'package:oxro/app/security/token_manager.dart';
 
 class AuthRepo {
   final ApiClient _client = ApiClient();
@@ -43,7 +44,10 @@ class AuthRepo {
           if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
         },
       );
-      if (res.statusCode == 200) return null;
+      if (res.statusCode == 200) {
+        await _saveTokens(res.body);
+        return null;
+      }
       return _errorFrom(res, 'Invalid or expired code');
     } on TimeoutException {
       return 'Server is taking too long — try again';
@@ -52,8 +56,9 @@ class AuthRepo {
     }
   }
 
-  static const _googleServerClientId =
-      String.fromEnvironment('GOOGLE_SERVER_CLIENT_ID');
+  static const _googleServerClientId = String.fromEnvironment(
+    'GOOGLE_SERVER_CLIENT_ID',
+  );
   bool _googleReady = false;
 
   /// Interactive Google sign-in. Returns `(error, email, name)` — exactly one
@@ -85,6 +90,7 @@ class AuthRepo {
         return (_errorFrom(res, 'Google sign-in failed'), null, null);
       }
       final decoded = jsonDecode(res.body) as Map<String, dynamic>;
+      await _saveTokens(res.body);
       final email = decoded['email'] as String?;
       final name = decoded['name'] as String?;
       return (null, email, name);
@@ -98,6 +104,18 @@ class AuthRepo {
     } catch (_) {
       return ('Could not reach server — check connection', null, null);
     }
+  }
+
+  Future<void> _saveTokens(String body) async {
+    try {
+      final decoded = jsonDecode(body);
+      if (decoded is! Map<String, dynamic>) return;
+      final access = decoded['accessToken'] as String?;
+      final refresh = decoded['refreshToken'] as String?;
+      if ((access ?? '').isNotEmpty || (refresh ?? '').isNotEmpty) {
+        await TokenManager().saveTokens(access: access, refresh: refresh);
+      }
+    } catch (_) {}
   }
 
   String _errorFrom(http.Response res, String fallback) {

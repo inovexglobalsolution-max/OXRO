@@ -2,6 +2,7 @@
 
 const store = require('../services/profileStore');
 const { customerIdFrom } = require('../utils/request');
+const { optionalCustomerId } = require('../middleware/customerAuth');
 
 const profileController = {
   get: async (req, res) => {
@@ -10,9 +11,16 @@ const profileController = {
   },
 
   put: async (req, res) => {
-    const customerId = customerIdFrom(req);
-    const { name, email, phone } = req.body || {};
+    const body = req.body || {};
+    const customerId = optionalCustomerId(req) || customerIdFrom(req);
+    const { name, email, phone } = body;
     const profile = await store.upsert(customerId, { name, email, phone });
+    if (typeof email === 'string' && email.includes('@')) {
+      const emailCustomerId = `cust-${email.trim().toLowerCase()}`;
+      if (emailCustomerId !== customerId) {
+        await store.upsert(emailCustomerId, { name, email, phone });
+      }
+    }
     res.json({ profile });
   },
 

@@ -2,6 +2,8 @@
 
 const store = require('../services/supportStore');
 const { customerIdFrom } = require('../utils/request');
+const { optionalCustomerId } = require('../middleware/customerAuth');
+const callbackService = require('../services/callbackService');
 
 const supportController = {
   list: async (req, res) => {
@@ -10,9 +12,41 @@ const supportController = {
   },
 
   create: async (req, res) => {
-    const out = await store.create(customerIdFrom(req), req.body || {});
+    const body = req.body || {};
+    const verified = optionalCustomerId(req);
+    const wantsCallback = body.requestCallback === true;
+    if (wantsCallback && !verified) {
+      return res.status(401).json({ error: 'Sign in to request a callback', code: 'auth_required' });
+    }
+    const customerId = verified || customerIdFrom(req);
+    const out = await store.create(customerId, body);
     if (out.error) return res.status(out.code || 400).json({ error: out.error });
-    res.status(201).json({ ticket: out.ticket });
+    const response = { ticket: out.ticket };
+    if (wantsCallback) {
+      try {
+        const result = await callbackService.initiate({
+          customerId,
+          ticketId: out.ticket.id,
+          orderId: out.ticket.orderId,
+          kind: 'ai',
+          consent: true,
+        });
+        response.callback = {
+          state: result.ok ? 'initiating' : 'failed',
+          code: result.ok ? null : result.code,
+          message: result.ok
+            ? 'Our support team will call you shortly'
+            : 'Request saved — callback is unavailable right now',
+        };
+      } catch (_) {
+        response.callback = {
+          state: 'failed',
+          code: 'callback_error',
+          message: 'Request saved — callback is unavailable right now',
+        };
+      }
+    }
+    res.status(201).json(response);
   },
 
   update: async (req, res) => {
