@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -74,12 +76,54 @@ void main() {
     expect(CardNetworkDetector.luhnValid('4111111111111112'), isFalse);
   });
 
-  test('Card save error maps backend 404 to friendly message', () {
-    final notFound = _FakeResponse(404, '{"error":"Not found"}');
-    final fail = _FakeResponse(500, '{"error":"Could not save card"}');
-    expect(CardTokenService.errorMessageFor(notFound), contains('unavailable'));
-    expect(CardTokenService.errorMessageFor(fail), 'Could not save card');
-  });
+  test(
+    'Card save errors distinguish backend, auth, validation and gateway',
+    () {
+      expect(
+        CardTokenService.errorMessageFor(
+          _FakeResponse(400, '{"error":"Card number is invalid"}'),
+        ),
+        'Card number is invalid',
+      );
+      expect(
+        CardTokenService.errorMessageFor(
+          _FakeResponse(401, '{"error":"Unauthorized"}'),
+        ),
+        contains('Authentication failed'),
+      );
+      expect(
+        CardTokenService.errorMessageFor(
+          _FakeResponse(404, '{"error":"Not found"}'),
+        ),
+        contains('backend needs an update'),
+      );
+      expect(
+        CardTokenService.errorMessageFor(
+          _FakeResponse(
+            503,
+            '{"error":"Card saving is not configured on the server"}',
+          ),
+        ),
+        contains('not configured'),
+      );
+      expect(
+        CardTokenService.errorMessageFor(
+          _FakeResponse(502, '{"error":"Bad gateway"}'),
+        ),
+        contains('payment gateway'),
+      );
+      expect(
+        CardTokenService.errorMessageFor(
+          _FakeResponse(500, '{"error":"boom"}'),
+        ),
+        'boom',
+      );
+      expect(
+        CardTokenService.errorMessageForException(SocketException('offline')),
+        contains('Backend unavailable'),
+      );
+    },
+  );
 
   testWidgets('Case 1: Visa detected and saves masked card', (tester) async {
     await _openDebit(tester);
@@ -225,6 +269,36 @@ void main() {
     await _settle(tester);
     expect(PaymentStore.instance.method.name, 'card');
     expect(PaymentStore.instance.paymentLabel, contains('•••• 1111'));
+  });
+
+  testWidgets('Case 10: backend failure shows real error, no fake saved card', (
+    tester,
+  ) async {
+    CardTokenService.debugTokenize =
+        ({
+          required String number,
+          required String expiryMonth,
+          required String expiryYear,
+          required String cvv,
+          required String holderName,
+          required String cardType,
+        }) async {
+          throw Exception(
+            CardTokenService.errorMessageFor(
+              _FakeResponse(404, '{"error":"Not found"}'),
+            ),
+          );
+        };
+    addTearDown(CardTokenService.resetForTests);
+    await _openDebit(tester);
+    await _enterValidCard(tester, number: '5555555555554444');
+    await tester.tap(find.byKey(const ValueKey('card_save_button')));
+    await _settle(tester);
+
+    expect(find.text('Debit Card Details'), findsOneWidget);
+    expect(find.textContaining('backend needs an update'), findsOneWidget);
+    expect(PaymentStore.instance.savedCards, isEmpty);
+    expect(PaymentStore.instance.selectedCard, isNull);
   });
 }
 
