@@ -578,8 +578,8 @@ class _SearchScreenState extends State<SearchScreen>
                   const Icon(
                     Icons.auto_awesome_rounded,
                     size: 16,
-                    color: OxroColors.primary,
-                  ),
+                         color: OxroColors.buttonBlue,
+                       ),
                   const SizedBox(width: 7),
                   Text(
                     'Dish suggestions',
@@ -719,7 +719,7 @@ class _SearchScreenState extends State<SearchScreen>
         margin: const EdgeInsets.only(right: 8, bottom: 6),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-          color: active ? OxroColors.primary : OxroColors.lightGrey,
+           color: active ? OxroColors.buttonBlue : OxroColors.lightGrey,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
@@ -764,10 +764,10 @@ class _SearchScreenState extends State<SearchScreen>
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                      color: OxroColors.primary.withValues(alpha: 0.08),
+                       color: OxroColors.buttonBlue.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                        color: OxroColors.primary.withValues(alpha: 0.25),
+                         color: OxroColors.buttonBlue.withValues(alpha: 0.25),
                       ),
                     ),
                     child: Text(
@@ -930,7 +930,7 @@ class _SearchScreenState extends State<SearchScreen>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               decoration: BoxDecoration(
-                gradient: OxroColors.gradient,
+                 gradient: OxroColors.buttonBlueGradient,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: const Text(

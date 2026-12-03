@@ -496,7 +496,7 @@ class _SelectionMark extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    const accent = OxroColors.primary;
+    const accent = OxroColors.buttonBlue;
     if (multi) {
       return AnimatedContainer(
         duration: const Duration(milliseconds: 160),
@@ -596,14 +596,14 @@ class _BottomBar extends StatelessWidget {
                 padding: const EdgeInsets.symmetric(horizontal: 12),
                 decoration: BoxDecoration(
                   gradient: const LinearGradient(
-                    colors: [OxroColors.orangeTop, OxroColors.orangeBottom],
+                    colors: [OxroColors.buttonBlue, OxroColors.buttonBlueLight],
                     begin: Alignment.topLeft,
                     end: Alignment.bottomRight,
                   ),
                   borderRadius: BorderRadius.circular(12),
                   boxShadow: [
                     BoxShadow(
-                      color: OxroColors.primary.withValues(alpha: 0.28),
+                       color: OxroColors.buttonBlue.withValues(alpha: 0.28),
                       blurRadius: 14,
                       offset: const Offset(0, 6),
                     ),
@@ -689,7 +689,7 @@ class _QtyStepper extends StatelessWidget {
         color: Colors.white,
         borderRadius: BorderRadius.circular(12),
         border: Border.all(
-          color: OxroColors.primary.withValues(alpha: 0.55),
+           color: OxroColors.buttonBlue.withValues(alpha: 0.55),
           width: 1.4,
         ),
       ),
@@ -751,7 +751,7 @@ class _QtyTap extends StatelessWidget {
           icon,
           size: 18,
           color: enabled
-              ? OxroColors.primary
+               ? OxroColors.buttonBlue
               : OxroColors.muted.withValues(alpha: 0.35),
         ),
       ),

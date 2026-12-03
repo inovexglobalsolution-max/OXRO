@@ -69,10 +69,11 @@ class _FloatingCartBarState extends State<FloatingCartBar>
             child: show
                 ? Padding(
                     padding: EdgeInsets.fromLTRB(
-                        context.padX,
-                        0,
-                        context.padX,
-                        widget.bottomPadding),
+                      context.padX,
+                      0,
+                      context.padX,
+                      widget.bottomPadding,
+                    ),
                     child: GestureDetector(
                       key: const ValueKey('cart_bar'),
                       onTap: widget.onTap,
@@ -80,74 +81,55 @@ class _FloatingCartBarState extends State<FloatingCartBar>
                       child: AnimatedBuilder(
                         animation: _ambient,
                         builder: (context, _) => Container(
-                          padding:
-                              const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 8),
+                          padding: const EdgeInsets.symmetric(
+                            horizontal: 10,
+                            vertical: 8,
+                          ),
                           decoration: BoxDecoration(
-                            gradient:
-                                const LinearGradient(colors: [
-                              Color(0xFFFFE3CB),
-                              Color(0xFFFFC79B)
-                            ], begin: Alignment.topLeft, end: Alignment.bottomRight),
-                            borderRadius:
-                                BorderRadius.circular(18),
+                            gradient: const LinearGradient(
+                              colors: [Color(0xFFFFE3CB), Color(0xFFFFC79B)],
+                              begin: Alignment.topLeft,
+                              end: Alignment.bottomRight,
+                            ),
+                            borderRadius: BorderRadius.circular(18),
                             border: Border.all(
-                                color: OxroColors.primary,
-                                width: 1.5),
+                              color: OxroColors.primary,
+                              width: 1.5,
+                            ),
                             boxShadow: [
                               BoxShadow(
-                                color: OxroColors.primary
-                                    .withValues(
-                                        alpha: 0.22 +
-                                            0.08 *
-                                                _ambient
-                                                    .value),
+                                color: OxroColors.primary.withValues(
+                                  alpha: 0.22 + 0.08 * _ambient.value,
+                                ),
                                 blurRadius: 16,
-                                offset:
-                                    const Offset(0, 8),
+                                offset: const Offset(0, 8),
                               ),
                             ],
                           ),
                           child: Row(
                             children: [
                               TweenAnimationBuilder<double>(
-                                key: ValueKey(
-                                    'cart_bounce_${store.count}'),
-                                tween: Tween(
-                                    begin: 0.5, end: 1.0),
-                                duration:
-                                    const Duration(
-                                        milliseconds:
-                                            280),
-                                curve:
-                                    Curves.easeOutBack,
-                                builder:
-                                    (context, v, _) =>
-                                        Transform.scale(
+                                key: ValueKey('cart_bounce_${store.count}'),
+                                tween: Tween(begin: 0.5, end: 1.0),
+                                duration: const Duration(milliseconds: 280),
+                                curve: Curves.easeOutBack,
+                                builder: (context, v, _) => Transform.scale(
                                   scale: v,
                                   child: Container(
                                     width: 40,
                                     height: 40,
-                                    alignment:
-                                        Alignment.center,
+                                    alignment: Alignment.center,
                                     decoration: BoxDecoration(
-                                      color: OxroColors
-                                          .primary
-                                          .withValues(
-                                              alpha:
-                                                  0.14),
-                                      borderRadius:
-                                          BorderRadius
-                                              .circular(
-                                                  12),
+                                      color: OxroColors.primary.withValues(
+                                        alpha: 0.14,
+                                      ),
+                                      borderRadius: BorderRadius.circular(12),
                                     ),
                                     child: const Icon(
-                                        Icons
-                                            .shopping_cart_outlined,
-                                        size: 22,
-                                        color: OxroColors
-                                            .primary),
+                                      Icons.shopping_cart_outlined,
+                                      size: 22,
+                                      color: OxroColors.primary,
+                                    ),
                                   ),
                                 ),
                               ),
@@ -156,143 +138,112 @@ class _FloatingCartBarState extends State<FloatingCartBar>
                                 Expanded(
                                   flex: 2,
                                   child: Column(
-                                  crossAxisAlignment:
-                                      CrossAxisAlignment
-                                          .start,
-                                  mainAxisSize:
-                                      MainAxisSize.min,
-                                  children: [
-                                    AnimatedSwitcher(
-                                      duration:
-                                          const Duration(
-                                              milliseconds:
-                                                  200),
-                                      transitionBuilder:
-                                          (child,
-                                                  anim) =>
-                                              ScaleTransition(
-                                                  scale:
-                                                      anim,
-                                                  child:
-                                                      child),
-                                      child: Text(
-                                        '${store.count} items',
-                                        key: ValueKey(
-                                            'bar_${store.count}'),
-                                        maxLines: 1,
-                                        overflow:
-                                            TextOverflow
-                                                .ellipsis,
-                                        style:
-                                            const TextStyle(
-                                                fontSize:
-                                                    13,
-                                                fontWeight:
-                                                    FontWeight
-                                                        .w800,
-                                                color: OxroColors
-                                                    .charcoal),
+                                    crossAxisAlignment:
+                                        CrossAxisAlignment.start,
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      AnimatedSwitcher(
+                                        duration: const Duration(
+                                          milliseconds: 200,
+                                        ),
+                                        transitionBuilder: (child, anim) =>
+                                            ScaleTransition(
+                                              scale: anim,
+                                              child: child,
+                                            ),
+                                        child: Text(
+                                          '${store.count} items',
+                                          key: ValueKey('bar_${store.count}'),
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(
+                                            fontSize: 13,
+                                            fontWeight: FontWeight.w800,
+                                            color: OxroColors.charcoal,
+                                          ),
+                                        ),
                                       ),
-                                    ),
-                                    Text(
+                                      Text(
                                         store.savings > 0
                                             ? '${Product.inr(store.savings)} savings'
                                             : 'Cart ready',
                                         key: ValueKey(
-                                            'bar_sub_${store.savings}'),
+                                          'bar_sub_${store.savings}',
+                                        ),
                                         maxLines: 1,
-                                        overflow:
-                                            TextOverflow
-                                                .ellipsis,
+                                        overflow: TextOverflow.ellipsis,
                                         style: const TextStyle(
-                                            fontSize: 11,
-                                            color: OxroColors
-                                                .muted)),
-                                  ],
+                                          fontSize: 11,
+                                          color: OxroColors.muted,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
                               Container(
                                 width: 1,
                                 height: 34,
-                                margin:
-                                    const EdgeInsets
-                                        .symmetric(
-                                        horizontal: 4),
-                                color: OxroColors.primary
-                                    .withValues(
-                                        alpha: 0.35),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 4,
+                                ),
+                                color: OxroColors.primary.withValues(
+                                  alpha: 0.35,
+                                ),
                               ),
                               Flexible(
                                 child: AnimatedSwitcher(
-                                  duration:
-                                      const Duration(
-                                          milliseconds:
-                                              200),
+                                  duration: const Duration(milliseconds: 200),
                                   // FittedBox shrinks the font
                                   // instead of cutting the amount.
                                   child: FittedBox(
                                     fit: BoxFit.scaleDown,
-                                    alignment:
-                                        Alignment.centerLeft,
+                                    alignment: Alignment.centerLeft,
                                     child: Text(
-                                      Product.inr(store
-                                          .totalPrice),
+                                      Product.inr(store.totalPrice),
                                       key: ValueKey(
-                                          'cart_bar_total_${store.totalPrice}'),
+                                        'cart_bar_total_${store.totalPrice}',
+                                      ),
                                       maxLines: 1,
-                                      style:
-                                          const TextStyle(
-                                              fontSize:
-                                                  13,
-                                              fontWeight:
-                                                  FontWeight
-                                                      .w800,
-                                              color:
-                                                  OxroColors
-                                                      .charcoal),
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        fontWeight: FontWeight.w800,
+                                        color: OxroColors.charcoal,
+                                      ),
                                     ),
                                   ),
                                 ),
                               ),
                               const SizedBox(width: 8),
                               GestureDetector(
-                                key: const ValueKey(
-                                    'cart_bar_go'),
+                                key: const ValueKey('cart_bar_go'),
                                 onTap: widget.onTap,
-                                behavior:
-                                    HitTestBehavior.opaque,
+                                behavior: HitTestBehavior.opaque,
                                 child: Container(
-                                  padding:
-                                      const EdgeInsets
-                                          .symmetric(
-                                          horizontal: 14,
-                                          vertical: 10),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 14,
+                                    vertical: 10,
+                                  ),
                                   decoration: BoxDecoration(
-                                    color:
-                                        OxroColors.primary,
-                                    borderRadius:
-                                        BorderRadius.circular(
-                                            12),
+                                    color: OxroColors.buttonBlue,
+                                    borderRadius: BorderRadius.circular(12),
                                   ),
                                   child: const Row(
-                                    mainAxisSize:
-                                        MainAxisSize.min,
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
-                                      Text('Proceed',
-                                          style: TextStyle(
-                                              color: Colors
-                                                  .white,
-                                              fontWeight:
-                                                  FontWeight
-                                                      .w800,
-                                              fontSize:
-                                                  13)),
+                                      Text(
+                                        'Proceed',
+                                        style: TextStyle(
+                                          color: Colors.white,
+                                          fontWeight: FontWeight.w800,
+                                          fontSize: 13,
+                                        ),
+                                      ),
                                       SizedBox(width: 2),
                                       Icon(
-                                          Icons.chevron_right,
-                                          size: 16,
-                                          color:
-                                              Colors.white),
+                                        Icons.chevron_right,
+                                        size: 16,
+                                        color: Colors.white,
+                                      ),
                                     ],
                                   ),
                                 ),

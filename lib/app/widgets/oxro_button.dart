@@ -19,7 +19,7 @@ class OxroButton extends StatelessWidget {
         constraints: const BoxConstraints(minHeight: 48),
         alignment: Alignment.center,
         decoration: BoxDecoration(
-          gradient: OxroColors.gradient,
+          gradient: OxroColors.buttonBlueGradient,
           borderRadius: BorderRadius.circular(context.rs(12)),
         ),
         child: Text(

@@ -86,7 +86,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
               Navigator.pop(context, _selected ?? 'upi_google');
             },
             style: ElevatedButton.styleFrom(
-              backgroundColor: OxroColors.primary,
+               backgroundColor: OxroColors.buttonBlue,
               foregroundColor: Colors.white,
               minimumSize: const Size.fromHeight(52),
               shape: RoundedRectangleBorder(
@@ -151,7 +151,7 @@ class _PaymentMethodsScreenState extends State<PaymentMethodsScreen> {
                   : OxroColors.pageBg,
               child: Icon(
                 icon,
-                color: selected ? OxroColors.green : OxroColors.primary,
+                 color: selected ? OxroColors.green : OxroColors.buttonBlue,
                 size: 20,
               ),
             ),

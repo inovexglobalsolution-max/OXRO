@@ -307,15 +307,10 @@ class FoodHomeTabState extends State<FoodHomeTab>
 
   void _openPromo(OxroPromo promo) {
     switch (promo.id) {
-      case 'gourmet':
-      case 'party':
+      case 'biryani_video':
+      case 'feast':
+      case 'prime':
         _openOffers();
-      case 'biryani':
-        _openListing(cuisine: 'Biryani');
-      case 'breakfast':
-        _openListing(cuisine: 'South Indian');
-      case 'healthy':
-        _openListing(cuisine: 'Healthy & Salads');
     }
   }
 

@@ -8,7 +8,7 @@ import 'package:oxro/features/orders/data/order_rating.dart';
 import 'package:oxro/features/orders/data/order_rating_store.dart';
 import 'package:oxro/features/orders/presentation/widgets/rating_palette.dart';
 
-const _amber = Color(0xFFF59E0B);
+const _amber = Color(0xFF002E69);
 const _amberDeep = Color(0xFFB45309);
 const _amberPale = Color(0xFFFFF7ED);
 const _starIdle = Color(0xFFCBD5E1);

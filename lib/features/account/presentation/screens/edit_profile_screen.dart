@@ -241,7 +241,7 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                   width: 72,
                                   height: 72,
                                   decoration: const BoxDecoration(
-                                    gradient: OxroColors.gradient,
+                                     gradient: OxroColors.buttonBlueGradient,
                                     shape: BoxShape.circle,
                                   ),
                                   child: ProfileAvatar(
@@ -371,12 +371,12 @@ class _EditProfileScreenState extends State<EditProfileScreen> {
                                 ? const LinearGradient(
                                     colors: [Colors.green, Color(0xFF16A34A)],
                                   )
-                                : OxroColors.gradient,
+                                 : OxroColors.buttonBlueGradient,
                             borderRadius: BorderRadius.circular(context.rs(12)),
                             boxShadow: [
                               BoxShadow(
                                 color:
-                                    (_saved ? Colors.green : OxroColors.primary)
+                                    (_saved ? Colors.green : OxroColors.buttonBlue)
                                         .withValues(alpha: 0.35),
                                 blurRadius: 14,
                                 offset: const Offset(0, 6),

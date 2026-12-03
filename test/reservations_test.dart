@@ -47,11 +47,11 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: ReservationsScreen()));
     await _settle(tester);
 
+    expect(find.byKey(const ValueKey('reservations_empty')), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('reservations_empty')),
-      findsOneWidget,
+      find.byKey(const ValueKey('reservations_list_scroll')),
+      findsNothing,
     );
-    expect(find.byKey(const ValueKey('reservations_list_scroll')), findsNothing);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
@@ -71,8 +71,14 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: ReservationsScreen()));
     await _settle(tester);
 
-    expect(find.byKey(const ValueKey('reservation_item_bkg_older')), findsOneWidget);
-    expect(find.byKey(const ValueKey('reservation_item_bkg_newer')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('reservation_item_bkg_older')),
+      findsOneWidget,
+    );
+    expect(
+      find.byKey(const ValueKey('reservation_item_bkg_newer')),
+      findsOneWidget,
+    );
     expect(find.text('CONFIRMED'), findsNWidgets(2));
     expect(find.text('4 guests'), findsOneWidget);
     expect(find.textContaining('8:30 PM'), findsWidgets);
@@ -111,9 +117,7 @@ void main() {
       find.byKey(const ValueKey('reservation_list_cancel_go')),
       findsOneWidget,
     );
-    await tester.tap(
-      find.byKey(const ValueKey('reservation_list_cancel_go')),
-    );
+    await tester.tap(find.byKey(const ValueKey('reservation_list_cancel_go')));
     await _settle(tester);
 
     expect(find.text('CANCELLED'), findsOneWidget);
@@ -121,8 +125,10 @@ void main() {
       find.byKey(const ValueKey('reservation_list_cancel_bkg_cancel')),
       findsNothing,
     );
-    expect(ReservationStore.instance.all.single.status,
-        ReservationStatus.cancelled);
+    expect(
+      ReservationStore.instance.all.single.status,
+      ReservationStatus.cancelled,
+    );
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
@@ -138,20 +144,47 @@ void main() {
     await _settle(tester);
 
     expect(find.text('CONFIRMED'), findsOneWidget);
-    expect(find.byKey(const ValueKey('reservation_cancel')), findsOneWidget);
+    final cancelFinder = find.byKey(
+      const ValueKey('reservation_cancel_with_reason'),
+    );
+    await tester.scrollUntilVisible(
+      cancelFinder,
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await _settle(tester);
+    expect(cancelFinder, findsOneWidget);
+    expect(find.byKey(const ValueKey('reservation_cancel')), findsNothing);
 
-    await tester.tap(find.byKey(const ValueKey('reservation_cancel')));
+    await tester.tap(cancelFinder);
     await _settle(tester);
     expect(
-      find.byKey(const ValueKey('reservation_cancel_go')),
+      find.byKey(const ValueKey('cancel_reservation_screen')),
       findsOneWidget,
     );
-    await tester.tap(find.byKey(const ValueKey('reservation_cancel_go')));
+
+    final confirmFinder = find.byKey(
+      const ValueKey('cancel_reservation_confirm'),
+    );
+    await tester.scrollUntilVisible(
+      confirmFinder,
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await _settle(tester);
+    await tester.tap(confirmFinder);
+    await _settle(tester);
+    expect(
+      find.byKey(const ValueKey('cancel_confirmed_screen')),
+      findsOneWidget,
+    );
+
+    Navigator.of(tester.element(find.byType(Scaffold).last)).pop();
     await _settle(tester);
 
     expect(find.text('CANCELLED'), findsOneWidget);
     expect(
-      find.byKey(const ValueKey('reservation_cancel')),
+      find.byKey(const ValueKey('reservation_cancel_with_reason')),
       findsNothing,
     );
     expect(

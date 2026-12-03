@@ -1,5 +1,3 @@
-import 'dart:math' as math;
-
 import 'package:flutter/material.dart';
 import 'package:flutter_svg/flutter_svg.dart';
 
@@ -45,10 +43,16 @@ class PaymentBrandIcon extends StatelessWidget {
   );
 
   Widget _content(String kind) => switch (kind) {
-    'gpay' => SizedBox(
+    'gpay' => SvgPicture.asset(
+      'assets/images/payment_methods/google_pay_mark.svg',
       width: 34,
       height: 34,
-      child: CustomPaint(painter: GoogleLogoPainter()),
+      fit: BoxFit.contain,
+      placeholderBuilder: (_) => const Icon(
+        Icons.account_balance_wallet_rounded,
+        size: 22,
+        color: _ink,
+      ),
     ),
     'phonepe' => Container(
       width: 40,
@@ -225,50 +229,4 @@ class PaymentBrandIcon extends StatelessWidget {
             ),
           );
   }
-}
-
-/// Four-colour Google "G" from the Stitch payment design.
-class GoogleLogoPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final r = math.min(size.width, size.height) / 2;
-    final center = Offset(size.width / 2, size.height / 2);
-    final circle = Rect.fromCircle(center: center, radius: r);
-    final paint = Paint()..style = PaintingStyle.fill;
-
-    // Four coloured quarters of the Google ring.
-    paint.color = const Color(0xFF4285F4);
-    canvas.drawArc(circle, -math.pi / 2, math.pi / 2, true, paint);
-    paint.color = const Color(0xFFEA4335);
-    canvas.drawArc(circle, math.pi, math.pi / 2, true, paint);
-    paint.color = const Color(0xFFFBBC05);
-    canvas.drawArc(circle, math.pi / 2, math.pi / 2, true, paint);
-    paint.color = const Color(0xFF34A853);
-    canvas.drawArc(circle, 0, math.pi / 2, true, paint);
-
-    // Hollow middle.
-    paint.color = Colors.white;
-    canvas.drawCircle(center, r * 0.55, paint);
-
-    // Blue crossbar that makes it a "G".
-    final bar = (r * 0.22).clamp(2.0, 5.0).toDouble();
-    paint.color = const Color(0xFF4285F4);
-    canvas.drawRect(
-      Rect.fromLTWH(center.dx, center.dy - bar / 2, r, bar),
-      paint,
-    );
-
-    // Thin white gap above the crossbar opens the G.
-    paint.color = Colors.white;
-    final gap = Path()
-      ..moveTo(center.dx, center.dy - bar / 2)
-      ..lineTo(size.width, center.dy - bar / 2)
-      ..lineTo(size.width, center.dy - bar)
-      ..lineTo(center.dx, center.dy - bar)
-      ..close();
-    canvas.drawPath(gap, paint);
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }

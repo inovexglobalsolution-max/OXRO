@@ -117,4 +117,39 @@ void main() {
     expect(find.byKey(const ValueKey('track_map_unavailable')), findsWidgets);
     expect(tester.takeException(), isNull);
   });
+
+  testWidgets('header uses navy blue and shows live order card', (
+    tester,
+  ) async {
+    TrackingScreen.debugTrackingOverride = const LiveTracking(
+      status: 'outForDelivery',
+      estimatedArrivalMinutes: 12,
+      etaLabel: 'On the way',
+      partnerName: 'Rahul Kumar',
+      partnerPhone: '9876543210',
+      partnerLat: 13.05,
+      partnerLng: 80.25,
+      customerLat: 13.0827,
+      customerLng: 80.2707,
+      restaurantId: 'r_paradise',
+      restaurantName: 'Paradise Biryani',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(home: TrackingScreen(orderId: 'OXRO123457')),
+    );
+    await tester.pump();
+    await tester.pump();
+
+    final header = tester.widget<Container>(
+      find.byKey(const ValueKey('track_header')),
+    );
+    final deco = header.decoration! as BoxDecoration;
+    expect(deco.color, const Color(0xFF0A2472));
+    final gradient = deco.gradient! as LinearGradient;
+    expect(gradient.colors.first, const Color(0xFF0A2472));
+
+    expect(find.byKey(const ValueKey('track_live_order_card')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
 }

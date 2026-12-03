@@ -7,7 +7,7 @@ import 'package:oxro_pricing/oxro_pricing.dart';
 
 import 'package:oxro/app/repositories/smart_change_repo.dart';
 
-const Color _ckAccent = Color(0xFFFF6A00);
+const Color _ckAccent = Color(0xFF002E69);
 const Color _ckInk = Color(0xFF102A43);
 const Color _ckLine = Color(0xFFE5EBF2);
 const Color _ckTint = Color(0xFFFFF7F1);

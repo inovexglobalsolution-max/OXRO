@@ -305,7 +305,7 @@ class _ProfileScreenState extends State<ProfileScreen>
                     label: 'OXRO Money',
                     sub: bal <= 0 ? 'Add money, pay faster' : Product.inr(bal),
                     trailing: bal <= 0
-                        ? _countPill('+ Add', OxroColors.primary)
+                        ? _countPill('+ Add', OxroColors.buttonBlue)
                         : null,
                     onTap: widget.onWallet,
                   );

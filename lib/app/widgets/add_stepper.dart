@@ -28,17 +28,14 @@ class AddStepper extends StatelessWidget {
               ? _AddButton(
                   key: ValueKey('food_add_${product.id}'),
                   width: width,
-                  onTap: onAdd ??
-                      () => CartStore.instance.add(product),
+                  onTap: onAdd ?? () => CartStore.instance.add(product),
                 )
               : _Stepper(
                   key: ValueKey('food_stepper_${product.id}'),
                   width: width,
                   qty: qty,
-                  onMinus: () =>
-                      CartStore.instance.decrement(product.id),
-                  onPlus: () =>
-                      CartStore.instance.increment(product.id),
+                  onMinus: () => CartStore.instance.decrement(product.id),
+                  onPlus: () => CartStore.instance.increment(product.id),
                 ),
         );
       },
@@ -47,11 +44,7 @@ class AddStepper extends StatelessWidget {
 }
 
 class _AddButton extends StatelessWidget {
-  const _AddButton({
-    super.key,
-    required this.width,
-    required this.onTap,
-  });
+  const _AddButton({super.key, required this.width, required this.onTap});
 
   final double width;
   final VoidCallback onTap;
@@ -68,8 +61,7 @@ class _AddButton extends StatelessWidget {
         decoration: BoxDecoration(
           color: Colors.white,
           borderRadius: BorderRadius.circular(8),
-          border: Border.all(
-              color: OxroColors.coral, width: 1.2),
+          border: Border.all(color: OxroColors.buttonBlue, width: 1.2),
           boxShadow: const [
             BoxShadow(
               color: Color(0x22051D47),
@@ -85,7 +77,7 @@ class _AddButton extends StatelessWidget {
             const Text(
               'ADD',
               style: TextStyle(
-                color: OxroColors.coral,
+                color: OxroColors.buttonBlue,
                 fontSize: 19,
                 fontWeight: FontWeight.w900,
                 letterSpacing: 0.4,
@@ -96,7 +88,7 @@ class _AddButton extends StatelessWidget {
               child: const Text(
                 '+',
                 style: TextStyle(
-                  color: OxroColors.coral,
+                  color: OxroColors.buttonBlue,
                   fontSize: 12,
                   height: 1.1,
                   fontWeight: FontWeight.w900,
@@ -132,8 +124,7 @@ class _Stepper extends StatelessWidget {
       decoration: BoxDecoration(
         color: Colors.white,
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-            color: OxroColors.coral, width: 1.2),
+        border: Border.all(color: OxroColors.buttonBlue, width: 1.2),
         boxShadow: const [
           BoxShadow(
             color: Color(0x22051D47),
@@ -149,12 +140,11 @@ class _Stepper extends StatelessWidget {
             onTap: onMinus,
             behavior: HitTestBehavior.opaque,
             child: const Padding(
-              padding:
-                  EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: Text(
                 '−',
                 style: TextStyle(
-                  color: OxroColors.coral,
+                  color: OxroColors.buttonBlue,
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                 ),
@@ -164,7 +154,7 @@ class _Stepper extends StatelessWidget {
           Text(
             '$qty',
             style: const TextStyle(
-              color: OxroColors.coral,
+              color: OxroColors.buttonBlue,
               fontSize: 17,
               fontWeight: FontWeight.w800,
             ),
@@ -173,12 +163,11 @@ class _Stepper extends StatelessWidget {
             onTap: onPlus,
             behavior: HitTestBehavior.opaque,
             child: const Padding(
-              padding:
-                  EdgeInsets.symmetric(horizontal: 12, vertical: 6),
+              padding: EdgeInsets.symmetric(horizontal: 12, vertical: 6),
               child: Text(
                 '+',
                 style: TextStyle(
-                  color: OxroColors.coral,
+                  color: OxroColors.buttonBlue,
                   fontSize: 20,
                   fontWeight: FontWeight.w800,
                 ),

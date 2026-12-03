@@ -176,8 +176,8 @@ class _NotificationPermissionScreenState
                         decoration: BoxDecoration(
                           gradient: const LinearGradient(
                             colors: [
-                              OxroColors.orangeTop,
-                              OxroColors.orangeBottom,
+                               OxroColors.buttonBlue,
+                               OxroColors.buttonBlueLight,
                             ],
                             begin: Alignment.topCenter,
                             end: Alignment.bottomCenter,

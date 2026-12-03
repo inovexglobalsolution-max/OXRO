@@ -116,18 +116,18 @@ class _AddressSelectionScreenState extends State<AddressSelectionScreen> {
                           padding: const EdgeInsets.symmetric(vertical: 14),
                           decoration: BoxDecoration(
                             borderRadius: BorderRadius.circular(14),
-                            border: Border.all(color: OxroColors.primary),
+                            border: Border.all(color: OxroColors.buttonBlue),
                           ),
                           child: const Row(
                             mainAxisAlignment: MainAxisAlignment.center,
                             children: [
-                              Icon(Icons.add, color: OxroColors.primary),
+                              Icon(Icons.add, color: OxroColors.buttonBlue),
                               SizedBox(width: 6),
                               Text(
                                 'Add New Address',
                                 style: TextStyle(
                                   fontWeight: FontWeight.w700,
-                                  color: OxroColors.primary,
+                                  color: OxroColors.buttonBlue,
                                 ),
                               ),
                             ],
@@ -157,7 +157,7 @@ class _AddressSelectionScreenState extends State<AddressSelectionScreen> {
                       constraints: const BoxConstraints(minHeight: 48),
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
-                        color: OxroColors.primary,
+                        color: OxroColors.buttonBlue,
                         borderRadius: BorderRadius.circular(context.rs(12)),
                       ),
                       child: Text(
@@ -207,11 +207,11 @@ class _AddressSelectionScreenState extends State<AddressSelectionScreen> {
                 padding: EdgeInsets.all(context.rs(12)),
                 decoration: BoxDecoration(
                   color: sel
-                      ? OxroColors.primary.withValues(alpha: 0.05)
+                      ? OxroColors.buttonBlue.withValues(alpha: 0.05)
                       : Colors.white,
                   borderRadius: BorderRadius.circular(14),
                   border: Border.all(
-                    color: sel ? OxroColors.primary : OxroColors.border,
+                    color: sel ? OxroColors.buttonBlue : OxroColors.border,
                     width: sel ? 1.8 : 1,
                   ),
                 ),
@@ -221,7 +221,7 @@ class _AddressSelectionScreenState extends State<AddressSelectionScreen> {
                     Icon(
                       sel ? Icons.radio_button_checked : Icons.radio_button_off,
                       key: ValueKey('addr_radio_${a.id}'),
-                      color: sel ? OxroColors.primary : OxroColors.muted,
+                      color: sel ? OxroColors.buttonBlue : OxroColors.muted,
                     ),
                     const SizedBox(width: 10),
                     Expanded(

@@ -137,7 +137,7 @@ class DishRow extends StatelessWidget {
                                 ? Icons.bookmark
                                 : Icons.bookmark_border,
                             color: saved
-                                ? OxroColors.coral
+                                ? OxroColors.buttonBlue
                                 : OxroColors.muted,
                             onTap: () => WishlistStore.instance.toggle(dish),
                           );

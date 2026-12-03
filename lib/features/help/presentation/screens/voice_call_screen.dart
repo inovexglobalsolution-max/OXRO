@@ -195,8 +195,8 @@ class _VoiceCallScreenState extends State<VoiceCallScreen> {
                   icon: const Icon(Icons.refresh),
                   label: const Text('Try again'),
                   style: OutlinedButton.styleFrom(
-                    foregroundColor: OxroColors.primary,
-                    side: const BorderSide(color: OxroColors.primary),
+                    foregroundColor: OxroColors.buttonBlue,
+                    side: const BorderSide(color: OxroColors.buttonBlue),
                     shape: RoundedRectangleBorder(
                       borderRadius: BorderRadius.circular(12),
                     ),

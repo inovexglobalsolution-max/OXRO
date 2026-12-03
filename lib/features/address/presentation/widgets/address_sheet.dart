@@ -212,11 +212,11 @@ class _AddressSheetState extends State<AddressSheet> {
         decoration: BoxDecoration(
           color: const Color(0xFFFFF6EC),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: OxroColors.primary.withValues(alpha: 0.55)),
+          border: Border.all(color: OxroColors.buttonBlue.withValues(alpha: 0.55)),
         ),
         child: Row(
           children: [
-            const Icon(Icons.map_rounded, color: OxroColors.primary, size: 18),
+            const Icon(Icons.map_rounded, color: OxroColors.buttonBlue, size: 18),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -284,10 +284,10 @@ class _AddressSheetState extends State<AddressSheet> {
                   right: l == AddressStore.labels.last ? 0 : 8,
                 ),
                 decoration: BoxDecoration(
-                  color: _label == l ? OxroColors.primary : Colors.white,
+                   color: _label == l ? OxroColors.buttonBlue : Colors.white,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                    color: _label == l ? OxroColors.primary : OxroColors.border,
+                     color: _label == l ? OxroColors.buttonBlue : OxroColors.border,
                   ),
                 ),
                 child: Text(
@@ -359,8 +359,8 @@ class _AddressSheetState extends State<AddressSheet> {
                         const Icon(
                           Icons.pin_drop_rounded,
                           size: 14,
-                          color: OxroColors.primary,
-                        ),
+              color: OxroColors.buttonBlue,
+            ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
@@ -490,8 +490,8 @@ class _AddressSheetState extends State<AddressSheet> {
                     constraints: const BoxConstraints(minHeight: 48),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: OxroColors.primary,
-                      borderRadius: BorderRadius.circular(context.rs(12)),
+                       color: OxroColors.buttonBlue,
+                       borderRadius: BorderRadius.circular(context.rs(12)),
                     ),
                     child: Text(
                       'Save & Continue',

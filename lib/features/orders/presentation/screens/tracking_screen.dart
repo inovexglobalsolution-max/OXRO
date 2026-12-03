@@ -31,6 +31,7 @@ import 'package:oxro/features/orders/data/delivery_instructions_store.dart';
 import 'package:oxro/features/orders/data/order_pricing.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/orders/presentation/screens/order_chat_screen.dart';
+import 'package:oxro/features/orders/presentation/widgets/live_order_card.dart';
 import 'package:oxro/features/orders/presentation/screens/order_details_screen.dart';
 import 'package:oxro/features/premium/presentation/screens/premium_screen.dart';
 import 'package:oxro/features/restaurants/data/restaurant.dart';
@@ -38,11 +39,12 @@ import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 import 'package:oxro/features/restaurants/presentation/screens/restaurant_screen.dart';
 
 const _blue = Color(0xFF1769FF);
-const _blueDeep = Color(0xFF0D47C9);
+const _headerBlue = Color(0xFF0A2472);
+const _headerBlueDeep = Color(0xFF061A4D);
 
 const _diNavy = Color(0xFF0A2472);
 const _diTint = Color(0xFFEDF1FB);
-const _diOrange = Color(0xFFFF5A1F);
+const _diOrange = Color(0xFF002E69);
 const _diRed = Color(0xFFDC2626);
 const _diGreen = Color(0xFF10B981);
 const _diInk = Color(0xFF1B1B20);
@@ -96,7 +98,6 @@ class _TrackingScreenState extends State<TrackingScreen>
   bool _savingInstructions = false;
   bool _instructionsSaved = false;
   String? _instructionError;
-  final ValueNotifier<double> _collapse = ValueNotifier(0);
   late final AnimationController _entry;
 
   @override
@@ -106,7 +107,6 @@ class _TrackingScreenState extends State<TrackingScreen>
       vsync: this,
       duration: const Duration(milliseconds: 900),
     )..forward();
-    _scroll.addListener(_onScroll);
     unawaited(DeliveryInstructionsStore.instance.load());
     _watchConnectivity();
     _poll = Timer.periodic(const Duration(seconds: 15), (_) => _refreshLive());
@@ -121,10 +121,7 @@ class _TrackingScreenState extends State<TrackingScreen>
     _connSub?.cancel();
     _customInstructionController.dispose();
     _entry.dispose();
-    _scroll
-      ..removeListener(_onScroll)
-      ..dispose();
-    _collapse.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -161,12 +158,6 @@ class _TrackingScreenState extends State<TrackingScreen>
     if (!mounted || online == _mapOnline) return;
     setState(() => _mapOnline = online);
     if (online) _refreshLive(force: true);
-  }
-
-  void _onScroll() {
-    if (!_scroll.hasClients) return;
-    final t = (_scroll.offset / 72).clamp(0.0, 1.0);
-    if ((_collapse.value - t).abs() > 0.01) _collapse.value = t;
   }
 
   Future<void> _refreshLive({bool force = false}) async {
@@ -447,7 +438,7 @@ class _TrackingScreenState extends State<TrackingScreen>
         ? order!.products.first.name
         : 'Order items';
     final savings = _savingsText(order?.bill);
-    final headerHeight = context.rs(150);
+    final headerHeight = context.rs(230);
     final live = _live;
 
     return Scaffold(
@@ -598,6 +589,15 @@ class _TrackingScreenState extends State<TrackingScreen>
   String _liveBigHeadline(OrderStatus status, String headline) =>
       _withHeadlineEmoji(headline);
 
+  OrderStage _liveOrderStage(OrderStatus status, int eta) => switch (status) {
+    OrderStatus.processing => OrderStage.preparing,
+    OrderStatus.shipped => OrderStage.ready,
+    OrderStatus.outForDelivery =>
+      eta <= 3 ? OrderStage.arriving : OrderStage.pickedup,
+    OrderStatus.delivered => OrderStage.delivered,
+    OrderStatus.cancelled => OrderStage.delivered,
+  };
+
   Widget _header(
     BuildContext context, {
     required OrderStatus status,
@@ -605,179 +605,170 @@ class _TrackingScreenState extends State<TrackingScreen>
     required double progress,
     required double height,
   }) {
-    return ValueListenableBuilder<double>(
-      valueListenable: _collapse,
-      builder: (context, t, _) {
-        final collapsed = t > 0.02;
-        final headline = _liveStatusText(status);
-        final statusLine = '$eta Mins left • $headline';
-        final bigHeadline = _liveBigHeadline(status, headline);
-        final contentWidth = (context.maxContentW - context.rs(96))
-            .clamp(140.0, context.maxContentW)
-            .toDouble();
-        return Container(
-          key: const ValueKey('track_header'),
-          height: height,
-          decoration: const BoxDecoration(
-            color: _blue,
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [_blue, _blueDeep],
+    final headline = _liveStatusText(status);
+    final bigHeadline = _liveBigHeadline(status, headline);
+    final contentWidth = (context.maxContentW - context.rs(96))
+        .clamp(140.0, context.maxContentW)
+        .toDouble();
+    return Container(
+      key: const ValueKey('track_header'),
+      height: height,
+      decoration: const BoxDecoration(
+        color: _headerBlue,
+        gradient: LinearGradient(
+          begin: Alignment.topLeft,
+          end: Alignment.bottomRight,
+          colors: [_headerBlue, _headerBlueDeep],
+        ),
+      ),
+      child: SafeArea(
+        bottom: false,
+        child: Stack(
+          children: [
+            Positioned(
+              right: 0,
+              top: -40,
+              child: Container(
+                width: height * 0.8,
+                height: height * 0.6,
+                decoration: BoxDecoration(
+                  color: Colors.white.withValues(alpha: 0.07),
+                  shape: BoxShape.circle,
+                ),
+              ),
             ),
-          ),
-          child: SafeArea(
-            bottom: false,
-            child: Stack(
-              children: [
-                Positioned(
-                  right: 0,
-                  top: -40,
-                  child: Container(
-                    width: height * 0.8,
-                    height: height * 0.6,
-                    decoration: BoxDecoration(
-                      color: Colors.white.withValues(alpha: 0.07),
-                      shape: BoxShape.circle,
+            Positioned(
+              left: context.rs(2),
+              top: context.rs(2),
+              child: IconButton(
+                key: const ValueKey('track_back'),
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.arrow_back, color: Colors.white),
+              ),
+            ),
+            Positioned(
+              right: context.rs(2),
+              top: context.rs(2),
+              child: IconButton(
+                key: const ValueKey('track_help'),
+                tooltip: 'Help',
+                onPressed: _openHelp,
+                icon: const Icon(
+                  Icons.help_outline_rounded,
+                  color: Colors.white,
+                  size: 20,
+                ),
+              ),
+            ),
+            Center(
+              child: ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: contentWidth),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    SizedBox(height: context.rs(16)),
+                    Text(
+                      'OXRO',
+                      key: const ValueKey('track_brand'),
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: context.font(12),
+                        fontWeight: FontWeight.w800,
+                        color: Colors.white.withValues(alpha: 0.85),
+                        letterSpacing: 1.6,
+                      ),
                     ),
-                  ),
-                ),
-                Positioned(
-                  left: context.rs(2),
-                  top: context.rs(2),
-                  child: IconButton(
-                    key: const ValueKey('track_back'),
-                    onPressed: () => Navigator.of(context).maybePop(),
-                    icon: const Icon(Icons.arrow_back, color: Colors.white),
-                  ),
-                ),
-                Positioned(
-                  right: context.rs(2),
-                  top: context.rs(2),
-                  child: IconButton(
-                    key: const ValueKey('track_help'),
-                    tooltip: 'Help',
-                    onPressed: _openHelp,
-                    icon: const Icon(
-                      Icons.help_outline_rounded,
-                      color: Colors.white,
-                      size: 20,
+                    SizedBox(height: context.rs(10)),
+                    Text(
+                      bigHeadline,
+                      key: const ValueKey('track_status_visible'),
+                      textAlign: TextAlign.center,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: context.font(22),
+                        fontWeight: FontWeight.w900,
+                        color: Colors.white,
+                      ),
                     ),
-                  ),
-                ),
-                Center(
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(maxWidth: contentWidth),
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.center,
-                      children: [
-                        SizedBox(height: context.rs(16)),
-                        if (!collapsed) ...[
-                          Text(
-                            'OXRO',
-                            key: const ValueKey('track_brand'),
-                            textAlign: TextAlign.center,
-                            style: TextStyle(
-                              fontSize: context.font(12),
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white.withValues(alpha: 0.85),
-                              letterSpacing: 1.6,
-                            ),
+                    SizedBox(height: context.rs(12)),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 12,
+                        vertical: 7,
+                      ),
+                      decoration: BoxDecoration(
+                        color: Colors.white.withValues(alpha: 0.12),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.fromBorderSide(
+                          BorderSide(
+                            color: Colors.white.withValues(alpha: 0.30),
                           ),
-                          SizedBox(height: context.rs(10)),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(
+                            _loading
+                                ? Icons.sync_rounded
+                                : Icons.refresh_rounded,
+                            size: 13,
+                            color: Colors.white,
+                          ),
+                          const SizedBox(width: 6),
                           Text(
-                            bigHeadline,
-                            key: const ValueKey('track_status_visible'),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: context.font(22),
+                            'Arriving in $eta min',
+                            key: const ValueKey('track_eta_top'),
+                            style: const TextStyle(
+                              fontSize: 12,
                               fontWeight: FontWeight.w900,
                               color: Colors.white,
                             ),
                           ),
-                          SizedBox(height: context.rs(12)),
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                              horizontal: 12,
-                              vertical: 7,
-                            ),
-                            decoration: BoxDecoration(
-                              color: Colors.white.withValues(alpha: 0.12),
-                              borderRadius: BorderRadius.circular(999),
-                              border: Border.fromBorderSide(
-                                BorderSide(
-                                  color: Colors.white.withValues(alpha: 0.30),
-                                ),
-                              ),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Icon(
-                                  _loading
-                                      ? Icons.sync_rounded
-                                      : Icons.refresh_rounded,
-                                  size: 13,
-                                  color: Colors.white,
-                                ),
-                                const SizedBox(width: 6),
-                                Text(
-                                  'Arriving in $eta min',
-                                  key: const ValueKey('track_eta_top'),
-                                  style: const TextStyle(
-                                    fontSize: 12,
-                                    fontWeight: FontWeight.w900,
-                                    color: Colors.white,
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
                         ],
-                        if (collapsed)
-                          Text(
-                            statusLine,
-                            key: const ValueKey('track_status'),
-                            textAlign: TextAlign.center,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: TextStyle(
-                              fontSize: context.font(14),
-                              fontWeight: FontWeight.w900,
-                              color: Colors.white.withValues(alpha: 0.92),
-                            ),
-                          ),
-                      ],
-                    ),
-                  ),
-                ),
-                Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: Opacity(
-                    opacity: (0.4 + 0.6 * t).clamp(0.0, 1.0),
-                    child: LinearProgressIndicator(
-                      key: const ValueKey('track_header_progress'),
-                      value: progress,
-                      minHeight: 3,
-                      backgroundColor: Colors.white.withValues(alpha: 0.25),
-                      valueColor: AlwaysStoppedAnimation<Color>(
-                        status == OrderStatus.outForDelivery
-                            ? const Color(0xFFFFF7CC)
-                            : Colors.white,
                       ),
                     ),
-                  ),
+                    SizedBox(height: context.rs(12)),
+                    LiveOrderCard(
+                      key: const ValueKey('track_live_order_card'),
+                      stage: _liveOrderStage(status, eta),
+                      title: headline,
+                      subtitle: _live?.etaLabel ?? _headline(status),
+                      eta: status == OrderStatus.delivered
+                          ? 'Done'
+                          : '$eta min',
+                      etaLabel: status == OrderStatus.delivered
+                          ? 'status'
+                          : 'arriving in',
+                      animateIcons: true,
+                      margin: EdgeInsets.zero,
+                      maxWidth: contentWidth,
+                    ),
+                  ],
                 ),
-              ],
+              ),
             ),
-          ),
-        );
-      },
+            Positioned(
+              left: 0,
+              right: 0,
+              bottom: 0,
+              child: LinearProgressIndicator(
+                key: const ValueKey('track_header_progress'),
+                value: progress,
+                minHeight: 3,
+                backgroundColor: Colors.white.withValues(alpha: 0.25),
+                valueColor: AlwaysStoppedAnimation<Color>(
+                  status == OrderStatus.outForDelivery
+                      ? const Color(0xFFFFF7CC)
+                      : Colors.white,
+                ),
+              ),
+            ),
+          ],
+        ),
+      ),
     );
   }
 

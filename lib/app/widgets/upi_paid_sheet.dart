@@ -163,7 +163,7 @@ class _UpiPaidSheetState extends State<_UpiPaidSheet> {
               FilledButton(
                 key: const ValueKey('upi_paid_confirm'),
                 style: FilledButton.styleFrom(
-                  backgroundColor: OxroColors.orangeTop,
+                  backgroundColor: OxroColors.buttonBlue,
                   foregroundColor: Colors.white,
                   minimumSize: const Size.fromHeight(50),
                   shape: RoundedRectangleBorder(

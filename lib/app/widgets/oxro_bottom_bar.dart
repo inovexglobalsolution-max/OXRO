@@ -15,21 +15,21 @@ const _navKeys = [
 const _defaultAiIcon = 'assets/icons/oxro_ai.png';
 const _iconAssets = 'assets/icons/';
 const _accents = [
-  Color(0xFFFF7A45),
+  Color(0xFF002E69),
   Color(0xFF60A5FA),
   Color(0xFF34D399),
   Color(0xFFC084FC),
   Color(0xFF38BDF8),
 ];
 const _pills = [
-  Color(0x38FF5A1F),
+  Color(0x380131F3),
   Color(0x3360A5FA),
   Color(0x3334D399),
   Color(0x33C084FC),
   Color(0x3338BDF8),
 ];
 const _washes = [
-  Color(0x24FF5A1F),
+  Color(0x240131F3),
   Color(0x2460A5FA),
   Color(0x2434D399),
   Color(0x24C084FC),

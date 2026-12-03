@@ -9,10 +9,17 @@ import 'package:oxro/features/home/presentation/widgets/schedule_sheet.dart';
 /// Premium, animated whole-bag schedule box (per-dish chips removed).
 /// User picks one delivery slot for the complete meal via schedule_sheet.
 class BagScheduleCard extends StatefulWidget {
-  const BagScheduleCard({super.key, this.schedule});
+  const BagScheduleCard({
+    super.key,
+    this.schedule,
+    this.referenceStyle = false,
+  });
 
   /// Whole-bag delivery slot; null = not yet scheduled.
   final DeliverySchedule? schedule;
+
+  /// Checkout uses the reference row-tile look; Bag keeps the compact tile.
+  final bool referenceStyle;
 
   @override
   State<BagScheduleCard> createState() => _BagScheduleCardState();
@@ -96,6 +103,7 @@ class _BagScheduleCardState extends State<BagScheduleCard>
   Widget build(BuildContext context) {
     final reduce = MediaQuery.disableAnimationsOf(context);
     final s = widget.schedule;
+    final ref = widget.referenceStyle;
 
     final label = s?.chipLabel ?? 'Schedule time';
 
@@ -122,33 +130,46 @@ class _BagScheduleCardState extends State<BagScheduleCard>
               key: const ValueKey('bag_schedule_card'),
               width: double.infinity,
               padding: EdgeInsets.symmetric(
-                horizontal: context.rs(10),
-                vertical: context.rs(6),
+                horizontal: context.rs(ref ? 12 : 10),
+                vertical: context.rs(ref ? 12 : 6),
               ),
               decoration: BoxDecoration(
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(16),
-                border: Border.all(color: BagStyle.lineSoft),
-                boxShadow: [
-                  BoxShadow(
-                    color: BagStyle.navy950.withValues(alpha: 0.07),
-                    blurRadius: 14,
-                    offset: const Offset(0, 6),
-                  ),
-                ],
+                border: Border.all(
+                  color: ref
+                      ? const Color(0xFFADC6FF).withValues(alpha: 0.6)
+                      : BagStyle.lineSoft,
+                ),
+                boxShadow: ref
+                    ? const [
+                        BoxShadow(
+                          color: Color(0x10002E69),
+                          blurRadius: 24,
+                          spreadRadius: -8,
+                          offset: Offset(0, 8),
+                        ),
+                      ]
+                    : [
+                        BoxShadow(
+                          color: BagStyle.navy950.withValues(alpha: 0.07),
+                          blurRadius: 14,
+                          offset: const Offset(0, 6),
+                        ),
+                      ],
               ),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  // Smaller clock icon for compact appearance.
                   Container(
-                    width: context.rs(22),
-                    height: context.rs(22),
+                    width: context.rs(ref ? 36 : 22),
+                    height: context.rs(ref ? 36 : 22),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                      color: BagStyle.navy50,
-                      borderRadius: BorderRadius.circular(7),
-                      border: Border.all(color: BagStyle.navy200),
+                      color: ref ? const Color(0xFFECF0FF) : BagStyle.navy50,
+                      shape: ref ? BoxShape.circle : BoxShape.rectangle,
+                      borderRadius: ref ? null : BorderRadius.circular(7),
+                      border: ref ? null : Border.all(color: BagStyle.navy200),
                     ),
                     child: AnimatedBuilder(
                       animation: _pulse,
@@ -160,29 +181,35 @@ class _BagScheduleCardState extends State<BagScheduleCard>
                           child: Transform.scale(scale: scale, child: child),
                         );
                       },
-                      child: const Icon(
+                      child: Icon(
                         Icons.schedule_outlined,
-                        size: 13,
-                        color: BagStyle.navy700,
+                        size: ref ? 19 : 13,
+                        color: ref ? const Color(0xFF0051AF) : BagStyle.navy700,
                       ),
                     ),
                   ),
-                  const SizedBox(width: 12),
+                  SizedBox(width: context.rs(ref ? 10 : 12)),
                   Expanded(
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Text(
+                        Text(
                           'Meal Delivery Time',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 10,
-                            fontWeight: FontWeight.w800,
-                            color: BagStyle.ink,
-                            letterSpacing: 0.4,
-                          ),
+                          style: ref
+                              ? const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w400,
+                                  color: Color(0xFF59413A),
+                                )
+                              : const TextStyle(
+                                  fontSize: 10,
+                                  fontWeight: FontWeight.w800,
+                                  color: BagStyle.ink,
+                                  letterSpacing: 0.4,
+                                ),
                         ),
                         const SizedBox(height: 2),
                         AnimatedSwitcher(
@@ -196,12 +223,20 @@ class _BagScheduleCardState extends State<BagScheduleCard>
                             key: ValueKey('bag_schedule_time_$label'),
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 14,
-                              fontWeight: FontWeight.w900,
-                              color: BagStyle.navy700,
-                              fontFeatures: [FontFeature.tabularFigures()],
-                            ),
+                            style: ref
+                                ? const TextStyle(
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w600,
+                                    color: Color(0xFF002E69),
+                                  )
+                                : const TextStyle(
+                                    fontSize: 14,
+                                    fontWeight: FontWeight.w900,
+                                    color: BagStyle.navy700,
+                                    fontFeatures: [
+                                      FontFeature.tabularFigures(),
+                                    ],
+                                  ),
                           ),
                         ),
                         const SizedBox(height: 0),
@@ -209,11 +244,17 @@ class _BagScheduleCardState extends State<BagScheduleCard>
                           'Complete your meal · Tap to set delivery time',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
-                          style: TextStyle(
-                            fontSize: 8,
-                            fontWeight: FontWeight.w600,
-                            color: BagStyle.slate500,
-                          ),
+                          style: ref
+                              ? const TextStyle(
+                                  fontSize: 12,
+                                  fontWeight: FontWeight.w400,
+                                  color: Color(0xFF59413A),
+                                )
+                              : TextStyle(
+                                  fontSize: 8,
+                                  fontWeight: FontWeight.w600,
+                                  color: BagStyle.slate500,
+                                ),
                         ),
                       ],
                     ),
@@ -246,6 +287,15 @@ class _BagScheduleCardState extends State<BagScheduleCard>
                             ),
                           ),
                         ),
+                      ),
+                    ),
+                  if (ref)
+                    const Padding(
+                      padding: EdgeInsets.only(left: 4),
+                      child: Icon(
+                        Icons.chevron_right,
+                        color: Color(0xFF002E69),
+                        size: 20,
                       ),
                     ),
                 ],

@@ -5,6 +5,7 @@ import 'package:oxro/features/address/data/address_store.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
 import 'package:oxro/features/checkout/presentation/screens/checkout_screen.dart';
+import 'package:oxro/features/checkout/presentation/screens/payment_method_screen.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 
@@ -124,5 +125,28 @@ void main() {
     expect(find.text('Select Payment Method'), findsNothing);
     expect(PaymentStore.instance.paymentLabel, 'PhonePe');
     expect(find.textContaining('PhonePe'), findsOneWidget);
+  });
+
+  testWidgets('Payment method header readable at 320', (tester) async {
+    tester.view.physicalSize = const Size(320, 568);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    PaymentStore.resetForTests();
+
+    await tester.pumpWidget(const MaterialApp(home: PaymentMethodScreen()));
+    await _frames(tester);
+
+    final title = tester.widget<Text>(
+      find.byKey(const ValueKey('payment_method_title')),
+    );
+    expect(title.data, 'Select Payment Method');
+    expect(title.maxLines, 2);
+
+    final orderId = tester.widget<Text>(
+      find.byKey(const ValueKey('payment_method_order_id')),
+    );
+    expect(orderId.style?.fontSize, greaterThanOrEqualTo(12));
+    expect(tester.takeException(), isNull);
   });
 }

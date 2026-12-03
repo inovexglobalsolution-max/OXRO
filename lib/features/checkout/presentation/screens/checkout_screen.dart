@@ -34,16 +34,19 @@ import 'package:oxro/features/pricing/data/pricing_config_store.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 import 'package:oxro/features/wallet/data/wallet_store.dart';
 
-// OXRO checkout palette — navy + ice with a warm ink for body copy.
+// Reference checkout palette — navy + ice with a warm ink for body copy.
 const _ckCanvas = Color(0xFFF6F8FF);
 const _ckSurface = Colors.white;
 const _ckInk = Color(0xFF002E69);
+const _ckBody = Color(0xFF261814);
 const _ckMuted = Color(0xFF59413A);
 const _ckAccent = Color(0xFF0051AF);
 const _ckAccentDeep = Color(0xFF002E69);
 const _ckTint = Color(0xFFECF0FF);
 const _ckLine = Color(0xFFADC6FF);
-
+const _ckGreen = Color(0xFF15803D);
+const _ckGold = Color(0xFFFF9E0B);
+const _ckRust = Color(0xFF9B2F00);
 
 /// 15 Checkout — warm-white premium shell: orange stays an accent on the
 /// CTA, selected states and key numbers. Collapsible payment methods,
@@ -501,6 +504,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                                   SizedBox(height: context.rs(12)),
                                   BagScheduleCard(
                                     schedule: CartStore.instance.bagSchedule,
+                                    referenceStyle: true,
                                   ),
                                 ],
                                 SizedBox(height: context.rs(12)),
@@ -544,7 +548,6 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                   style: IconButton.styleFrom(
                     backgroundColor: _ckTint,
                     foregroundColor: _ckInk,
-                    side: const BorderSide(color: _ckLine),
                   ),
                   icon: const Icon(Icons.arrow_back_rounded),
                 ),
@@ -560,9 +563,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 10,
-                          fontWeight: FontWeight.w600,
-                          letterSpacing: 1.6,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
                           color: _ckAccent,
                         ),
                       ),
@@ -574,8 +576,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                         style: TextStyle(
                           fontSize: context.font(22),
                           height: 1.1,
-                          fontWeight: FontWeight.w900,
-                          letterSpacing: -0.4,
+                          fontWeight: FontWeight.w600,
                           color: _ckInk,
                         ),
                       ),
@@ -596,18 +597,13 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                   child: const Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.lock_outline_rounded,
-                        size: 12,
-                        color: _ckInk,
-                      ),
+                      Icon(Icons.lock_outline_rounded, size: 12, color: _ckInk),
                       SizedBox(width: 4),
                       Text(
                         'SECURE',
                         style: TextStyle(
-                          fontSize: 9,
-                          fontWeight: FontWeight.w700,
-                          letterSpacing: 0.8,
+                          fontSize: 11,
+                          fontWeight: FontWeight.w500,
                           color: _ckInk,
                         ),
                       ),
@@ -629,98 +625,58 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       key: const ValueKey('checkout_progress'),
       width: double.infinity,
       padding: EdgeInsets.symmetric(
-        horizontal: context.rs(14),
-        vertical: context.rs(10),
+        horizontal: context.rs(12),
+        vertical: context.rs(6),
       ),
       decoration: BoxDecoration(
         color: _ckSurface,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: _ckLine),
+        borderRadius: BorderRadius.circular(30),
+        border: Border.all(color: _ckLine.withValues(alpha: 0.4)),
       ),
       child: Row(
         children: [
-          _progressStep('ADDRESS', Icons.check_rounded, done: true),
-          const SizedBox(width: 10),
-          Expanded(
-            child: TweenAnimationBuilder<double>(
-              tween: Tween<double>(begin: 0.0, end: 0.6),
-              duration: _reduceMotion
-                  ? Duration.zero
-                  : const Duration(milliseconds: 700),
-              curve: Curves.easeOutCubic,
-              builder: (context, t, _) {
-                return ClipRRect(
-                  borderRadius: BorderRadius.circular(999),
-                  child: Stack(
-                    alignment: Alignment.centerLeft,
-                    children: [
-                      Container(height: 4, color: _ckLine),
-                      FractionallySizedBox(
-                        widthFactor: t,
-                        child: Container(
-                          height: 4,
-                          decoration: const BoxDecoration(
-                            gradient: LinearGradient(
-                              colors: [_ckAccent, OxroColors.orangeBottom],
-                            ),
-                          ),
-                        ),
-                      ),
-                    ],
-                  ),
-                );
-              },
+          const Icon(Icons.check_circle, color: _ckGreen, size: 15),
+          const SizedBox(width: 4),
+          const Text(
+            'ADDRESS',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: _ckInk,
             ),
           ),
-          const SizedBox(width: 10),
-          _progressStep('PAYMENT', Icons.lock_outline_rounded, active: true),
+          const SizedBox(width: 8),
+          Expanded(
+            child: ClipRRect(
+              borderRadius: BorderRadius.circular(10),
+              child: TweenAnimationBuilder<double>(
+                tween: Tween<double>(begin: 0.0, end: 0.6),
+                duration: _reduceMotion
+                    ? Duration.zero
+                    : const Duration(milliseconds: 700),
+                curve: Curves.easeOutCubic,
+                builder: (context, t, _) => LinearProgressIndicator(
+                  value: t,
+                  minHeight: 6,
+                  backgroundColor: _ckTint,
+                  color: _ckInk,
+                ),
+              ),
+            ),
+          ),
+          const SizedBox(width: 8),
+          const Icon(Icons.lock_outline, color: _ckAccent, size: 15),
+          const SizedBox(width: 4),
+          const Text(
+            'PAYMENT',
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
+              color: _ckInk,
+            ),
+          ),
         ],
       ),
-    );
-  }
-
-  Widget _progressStep(
-    String label,
-    IconData icon, {
-    bool done = false,
-    bool active = false,
-  }) {
-    return Row(
-      mainAxisSize: MainAxisSize.min,
-      children: [
-        Container(
-          width: context.rs(18),
-          height: context.rs(18),
-          decoration: BoxDecoration(
-            color: done
-                ? _ckAccent.withValues(alpha: 0.12)
-                : active
-                ? _ckTint
-                : _ckSurface,
-            shape: BoxShape.circle,
-            border: Border.all(color: done || active ? _ckAccent : _ckLine),
-          ),
-          child: Icon(
-            icon,
-            size: 11,
-            color: done || active ? _ckAccentDeep : _ckMuted,
-          ),
-        ),
-        const SizedBox(width: 6),
-        Text(
-          label,
-          style: TextStyle(
-            fontSize: 9,
-            fontWeight: FontWeight.w900,
-            letterSpacing: 1,
-            color: done
-                ? _ckMuted
-                : active
-                ? _ckInk
-                : _ckMuted,
-          ),
-        ),
-      ],
     );
   }
 
@@ -729,24 +685,15 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       padding: const EdgeInsets.only(left: 2, bottom: 8),
       child: Row(
         children: [
-          Container(
-            width: 24,
-            height: 24,
-            decoration: const BoxDecoration(
-              color: _ckTint,
-              shape: BoxShape.circle,
-            ),
-            child: Icon(icon, size: 13, color: _ckAccentDeep),
-          ),
-          const SizedBox(width: 8),
+          Icon(icon, color: _ckRust, size: 16),
+          const SizedBox(width: 4),
           Text(
             label,
             maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: const TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 1.6,
+              fontSize: 11,
+              fontWeight: FontWeight.w500,
               color: _ckInk,
             ),
           ),
@@ -758,16 +705,17 @@ class _CheckoutScreenState extends State<CheckoutScreen>
   Widget _surfaceCard({Key? key, required Widget child, EdgeInsets? padding}) {
     return Container(
       key: key,
-      padding: padding ?? EdgeInsets.all(context.rs(14)),
+      padding: padding ?? EdgeInsets.all(context.rs(16)),
       decoration: BoxDecoration(
         color: _ckSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _ckLine),
-        boxShadow: [
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _ckLine.withValues(alpha: 0.6)),
+        boxShadow: const [
           BoxShadow(
-            color: _ckInk.withValues(alpha: 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            color: Color(0x10002E69),
+            blurRadius: 24,
+            spreadRadius: -8,
+            offset: Offset(0, 8),
           ),
         ],
       ),
@@ -792,18 +740,19 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       key: const ValueKey('checkout_summary'),
       decoration: BoxDecoration(
         color: _ckSurface,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: _ckLine),
-        boxShadow: [
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _ckLine.withValues(alpha: 0.6)),
+        boxShadow: const [
           BoxShadow(
-            color: _ckInk.withValues(alpha: 0.05),
-            blurRadius: 18,
-            offset: const Offset(0, 8),
+            color: Color(0x10002E69),
+            blurRadius: 24,
+            spreadRadius: -8,
+            offset: Offset(0, 8),
           ),
         ],
       ),
       child: ClipRRect(
-        borderRadius: BorderRadius.circular(18),
+        borderRadius: BorderRadius.circular(16),
         child: Column(
           children: [
             Container(
@@ -828,7 +777,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                         ),
                         child: const Icon(
                           Icons.receipt_long_rounded,
-                          size: 18,
+                          size: 19,
                           color: _ckAccentDeep,
                         ),
                       ),
@@ -847,9 +796,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: TextStyle(
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: -0.2,
+                                    fontSize: 18,
+                                    fontWeight: FontWeight.w600,
                                     color: _ckInk,
                                   ),
                                 ),
@@ -884,9 +832,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                         child: Text(
                           itemLabel,
                           style: const TextStyle(
-                            fontSize: 8.5,
-                            fontWeight: FontWeight.w900,
-                            letterSpacing: 0.4,
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
                             color: _ckAccentDeep,
                           ),
                         ),
@@ -969,20 +916,15 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                                   '-${Money.inr(quote.discountPaise)}',
                                   valueColor: OxroColors.green,
                                 ),
-                              Padding(
-                                padding: const EdgeInsets.symmetric(
-                                  vertical: 8,
-                                ),
-                                child: Divider(
-                                  height: 1,
-                                  thickness: 1,
-                                  color: _ckLine,
-                                ),
+                              const Padding(
+                                padding: EdgeInsets.symmetric(vertical: 8),
+                                child: _DashedLine(),
                               ),
                               _billRow(
                                 'Total amount',
                                 Money.inr(pay.toPayPaise),
                                 valueColor: _ckAccent,
+                                bold: true,
                               ),
                             ],
                           )
@@ -1019,13 +961,13 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                   width: context.rs(42),
                   height: context.rs(42),
                   decoration: const BoxDecoration(
-                    color: _ckTint,
+                    color: Color(0xFFFFECE7),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
-                    Icons.location_on_rounded,
+                    Icons.location_on,
                     size: 20,
-                    color: _ckAccentDeep,
+                    color: _ckRust,
                   ),
                 ),
                 const SizedBox(width: 11),
@@ -1038,9 +980,9 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: context.font(13),
-                          fontWeight: FontWeight.w800,
-                          color: _ckInk,
+                          fontSize: context.font(15),
+                          fontWeight: FontWeight.w600,
+                          color: _ckBody,
                         ),
                       ),
                       const SizedBox(height: 3),
@@ -1051,30 +993,23 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                         maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
-                          fontSize: 11.5,
+                          fontSize: 12,
                           height: 1.35,
-                          color: OxroColors.muted,
+                          color: _ckMuted,
                         ),
                       ),
                     ],
                   ),
                 ),
                 const SizedBox(width: 8),
-                Container(
-                  width: context.rs(30),
-                  height: context.rs(30),
-                  decoration: BoxDecoration(
-                    color: _ckTint,
-                    shape: BoxShape.circle,
-                  ),
-                  child: Icon(
-                    addr.hasValid
-                        ? Icons.check_rounded
-                        : Icons.chevron_right_rounded,
-                    size: 17,
+                if (addr.hasValid)
+                  const Icon(Icons.check_circle, color: _ckGreen, size: 18)
+                else
+                  const Icon(
+                    Icons.chevron_right_rounded,
                     color: _ckAccentDeep,
+                    size: 20,
                   ),
-                ),
               ],
             ),
           ),
@@ -1106,13 +1041,13 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                   width: context.rs(36),
                   height: context.rs(36),
                   decoration: const BoxDecoration(
-                    color: _ckTint,
+                    color: Color(0xFFE7F2E9),
                     shape: BoxShape.circle,
                   ),
                   child: const Icon(
                     Icons.local_offer_rounded,
                     size: 17,
-                    color: _ckAccentDeep,
+                    color: _ckGreen,
                   ),
                 ),
                 const SizedBox(width: 10),
@@ -1125,9 +1060,9 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
-                          fontSize: 13.5,
-                          fontWeight: FontWeight.w900,
-                          color: _ckInk,
+                          fontSize: 15,
+                          fontWeight: FontWeight.w600,
+                          color: _ckBody,
                         ),
                       ),
                       const SizedBox(height: 2),
@@ -1137,10 +1072,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                             : 'Tap to see coupons for this order',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          color: OxroColors.muted,
-                        ),
+                        style: const TextStyle(fontSize: 12, color: _ckMuted),
                       ),
                     ],
                   ),
@@ -1251,250 +1183,224 @@ class _CheckoutScreenState extends State<CheckoutScreen>
   Widget _bottomBar(BuildContext context) {
     return _in(
       0.7,
-      Padding(
+      Container(
+        decoration: const BoxDecoration(
+          color: _ckSurface,
+          border: Border(top: BorderSide(color: Color(0x66ADC6FF))),
+        ),
         padding: EdgeInsets.fromLTRB(
           context.padX,
-          context.rs(6),
+          context.rs(12),
           context.padX,
-          context.rs(6),
+          context.rs(12),
         ),
         child: SafeArea(
           top: false,
-          child: Container(
-            padding: EdgeInsets.all(context.rs(10)),
-            decoration: BoxDecoration(
-              color: _ckSurface,
-              borderRadius: BorderRadius.circular(20),
-              boxShadow: [
-                BoxShadow(
-                  color: _ckInk.withValues(alpha: 0.10),
-                  blurRadius: 24,
-                  offset: const Offset(0, 8),
-                ),
-              ],
-            ),
-            child: Row(
-              children: [
-                Expanded(
-                  flex: 5,
-                  child: GestureDetector(
-                    key: const ValueKey('checkout_pay_using_row'),
-                    onTap: _openPaymentMethods,
-                    behavior: HitTestBehavior.opaque,
-                    child: ListenableBuilder(
-                      listenable: PaymentStore.instance,
-                      builder: (context, _) {
-                        final pay = PaymentStore.instance;
-                        final sub = switch (pay.method) {
-                          PaymentMethod.upi => 'Pay via UPI apps',
-                          PaymentMethod.card => 'Pay with a card',
-                          PaymentMethod.wallet => 'Pay from OXRO Money',
-                          PaymentMethod.cod => 'Pay with cash',
-                        };
-                        return FittedBox(
-                          fit: BoxFit.scaleDown,
-                          alignment: Alignment.centerLeft,
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  const Text(
-                                    'Payment Method',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w800,
-                                      letterSpacing: 0.1,
-                                      color: _ckMuted,
-                                    ),
-                                  ),
-                                  const SizedBox(width: 4),
-                                  const Icon(
-                                    Icons.keyboard_arrow_up_rounded,
-                                    size: 15,
+          child: Row(
+            children: [
+              Expanded(
+                flex: 5,
+                child: GestureDetector(
+                  key: const ValueKey('checkout_pay_using_row'),
+                  onTap: _openPaymentMethods,
+                  behavior: HitTestBehavior.opaque,
+                  child: ListenableBuilder(
+                    listenable: PaymentStore.instance,
+                    builder: (context, _) {
+                      final pay = PaymentStore.instance;
+                      return FittedBox(
+                        fit: BoxFit.scaleDown,
+                        alignment: Alignment.centerLeft,
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Text(
+                                  'Payment Method',
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w400,
                                     color: _ckMuted,
                                   ),
-                                ],
-                              ),
-                              const SizedBox(height: 3),
-                              Text(
-                                '${pay.paymentLabel} - $sub',
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 15.5,
-                                  fontWeight: FontWeight.w900,
-                                  letterSpacing: -0.2,
-                                  color: _ckInk,
                                 ),
+                                const SizedBox(width: 4),
+                                const Icon(
+                                  Icons.keyboard_arrow_up_rounded,
+                                  size: 15,
+                                  color: _ckMuted,
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 3),
+                            Text(
+                              pay.paymentLabel,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: _ckBody,
                               ),
-                              const SizedBox(height: 6),
-                              Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  Container(
-                                    padding: const EdgeInsets.symmetric(
-                                      horizontal: 12,
-                                      vertical: 4,
-                                    ),
-                                    decoration: BoxDecoration(
-                                      color: _ckTint,
-                                      borderRadius: BorderRadius.circular(999),
-                                    ),
-                                    child: const Row(
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          'CHANGE',
-                                          style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w900,
-                                            letterSpacing: 1.1,
-                                            color: _ckAccentDeep,
-                                          ),
-                                        ),
-                                        SizedBox(width: 2),
-                                        Icon(
-                                          Icons.chevron_right_rounded,
-                                          size: 14,
+                            ),
+                            const SizedBox(height: 6),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 12,
+                                    vertical: 4,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: _ckTint,
+                                    borderRadius: BorderRadius.circular(999),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Text(
+                                        'CHANGE',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w500,
                                           color: _ckAccentDeep,
                                         ),
-                                      ],
-                                    ),
+                                      ),
+                                      SizedBox(width: 2),
+                                      Icon(
+                                        Icons.chevron_right_rounded,
+                                        size: 14,
+                                        color: _ckAccentDeep,
+                                      ),
+                                    ],
                                   ),
-                                ],
-                              ),
-                            ],
-                          ),
-                        );
-                      },
-                    ),
-                  ),
-                ),
-                const SizedBox(width: 8),
-                ListenableBuilder(
-                  listenable: WalletStore.instance,
-                  builder: (context, _) {
-                    final balance = WalletStore.instance.balancePaise;
-                    if (balance <= 0) return const SizedBox.shrink();
-                    return Container(
-                      key: const ValueKey('pay_wallet'),
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        color: _ckTint,
-                        borderRadius: BorderRadius.circular(10),
-                      ),
-                      child: Text(
-                        Money.inr(balance),
-                        maxLines: 1,
-                        style: const TextStyle(
-                          fontSize: 11,
-                          fontWeight: FontWeight.w800,
-                          color: _ckAccentDeep,
-                        ),
-                      ),
-                    );
-                  },
-                ),
-                const SizedBox(width: 10),
-                Container(width: 1, height: context.rs(52), color: _ckLine),
-                const SizedBox(width: 10),
-                Expanded(
-                  flex: 6,
-                  child: GestureDetector(
-                    key: const ValueKey('checkout_place_order'),
-                    onTapDown: (_) => _press.value = 0.96,
-                    onTapUp: (_) => _press.value = 1.0,
-                    onTapCancel: () => _press.value = 1.0,
-                    onTap: () {
-                      _press.value = 1.0;
-                      HapticFeedback.mediumImpact();
-                      _placeOrder();
-                    },
-                    behavior: HitTestBehavior.opaque,
-                    child: ScaleTransition(
-                      scale: _press,
-                      child: Container(
-                        alignment: Alignment.center,
-                        padding: EdgeInsets.symmetric(
-                          horizontal: context.rs(10),
-                          vertical: context.rs(13),
-                        ),
-                        decoration: BoxDecoration(
-                          gradient: const LinearGradient(
-                            begin: Alignment.topCenter,
-                            end: Alignment.bottomCenter,
-                            colors: [_ckAccent, OxroColors.orangeBottom],
-                          ),
-                          borderRadius: BorderRadius.circular(999),
-                          boxShadow: [
-                            BoxShadow(
-                              color: _ckAccent.withValues(alpha: 0.35),
-                              blurRadius: 18,
-                              offset: const Offset(0, 6),
+                                ),
+                              ],
                             ),
                           ],
                         ),
-                        child: _placing
-                            ? const SizedBox(
-                                width: 22,
-                                height: 22,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2.5,
-                                  color: Colors.white,
-                                ),
-                              )
-                            : FittedBox(
-                                fit: BoxFit.scaleDown,
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.shopping_cart_outlined,
-                                      size: 21,
-                                      color: Colors.white,
-                                    ),
-                                    const SizedBox(width: 9),
-                                    Container(
-                                      width: 1,
-                                      height: 24,
-                                      color: Colors.white.withValues(
-                                        alpha: 0.55,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 10),
-                                    const Text(
-                                      'Confirm Order',
-                                      maxLines: 1,
-                                      style: TextStyle(
-                                        fontSize: 14.5,
-                                        fontWeight: FontWeight.w900,
-                                        letterSpacing: 0.1,
-                                        color: Colors.white,
-                                      ),
-                                    ),
-                                    const SizedBox(width: 7),
-                                    const Icon(
-                                      Icons.arrow_forward_rounded,
-                                      size: 17,
-                                      color: Colors.white,
-                                    ),
-                                  ],
-                                ),
-                              ),
+                      );
+                    },
+                  ),
+                ),
+              ),
+              const SizedBox(width: 8),
+              ListenableBuilder(
+                listenable: WalletStore.instance,
+                builder: (context, _) {
+                  final balance = WalletStore.instance.balancePaise;
+                  if (balance <= 0) return const SizedBox.shrink();
+                  return Container(
+                    key: const ValueKey('pay_wallet'),
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 8,
+                      vertical: 4,
+                    ),
+                    decoration: BoxDecoration(
+                      color: _ckTint,
+                      borderRadius: BorderRadius.circular(10),
+                    ),
+                    child: Text(
+                      Money.inr(balance),
+                      maxLines: 1,
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w800,
+                        color: _ckAccentDeep,
                       ),
+                    ),
+                  );
+                },
+              ),
+              const SizedBox(width: 10),
+              Container(width: 1, height: context.rs(52), color: _ckLine),
+              const SizedBox(width: 10),
+              Expanded(
+                flex: 6,
+                child: GestureDetector(
+                  key: const ValueKey('checkout_place_order'),
+                  onTapDown: (_) => _press.value = 0.96,
+                  onTapUp: (_) => _press.value = 1.0,
+                  onTapCancel: () => _press.value = 1.0,
+                  onTap: () {
+                    _press.value = 1.0;
+                    HapticFeedback.mediumImpact();
+                    _placeOrder();
+                  },
+                  behavior: HitTestBehavior.opaque,
+                  child: ScaleTransition(
+                    scale: _press,
+                    child: Container(
+                      alignment: Alignment.center,
+                      padding: EdgeInsets.symmetric(
+                        horizontal: context.rs(10),
+                        vertical: context.rs(13),
+                      ),
+                      decoration: BoxDecoration(
+                        color: _ckInk,
+                        borderRadius: BorderRadius.circular(999),
+                        boxShadow: [
+                          BoxShadow(
+                            color: _ckInk.withValues(alpha: 0.20),
+                            blurRadius: 12,
+                            offset: const Offset(0, 5),
+                          ),
+                        ],
+                      ),
+                      child: _placing
+                          ? const SizedBox(
+                              width: 22,
+                              height: 22,
+                              child: CircularProgressIndicator(
+                                strokeWidth: 2.5,
+                                color: Colors.white,
+                              ),
+                            )
+                          : FittedBox(
+                              fit: BoxFit.scaleDown,
+                              child: Row(
+                                mainAxisSize: MainAxisSize.min,
+                                children: [
+                                  const Icon(
+                                    Icons.shopping_cart_outlined,
+                                    size: 21,
+                                    color: _ckGold,
+                                  ),
+                                  const SizedBox(width: 9),
+                                  Container(
+                                    width: 1,
+                                    height: 24,
+                                    color: Colors.white.withValues(alpha: 0.55),
+                                  ),
+                                  const SizedBox(width: 10),
+                                  const Text(
+                                    'Confirm Order',
+                                    maxLines: 1,
+                                    style: TextStyle(
+                                      fontSize: 14,
+                                      fontWeight: FontWeight.w600,
+                                      color: Colors.white,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 7),
+                                  const Icon(
+                                    Icons.arrow_forward_rounded,
+                                    size: 17,
+                                    color: Colors.white,
+                                  ),
+                                ],
+                              ),
+                            ),
                     ),
                   ),
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
         ),
       ),
@@ -1506,7 +1412,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     final custom = pay.tip != 0 && !presets.contains(pay.tip);
     return _surfaceCard(
       key: const ValueKey('checkout_tip_card'),
-      padding: EdgeInsets.all(context.rs(10)),
+      padding: EdgeInsets.all(context.rs(16)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -1518,10 +1424,9 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w900,
-                    color: _ckAccentDeep,
-                    letterSpacing: 1.3,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
+                    color: _ckAccent,
                   ),
                 ),
               ),
@@ -1535,9 +1440,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                 child: const Text(
                   'OPTIONAL',
                   style: TextStyle(
-                    fontSize: 8,
-                    fontWeight: FontWeight.w900,
-                    letterSpacing: 0.5,
+                    fontSize: 11,
+                    fontWeight: FontWeight.w500,
                     color: _ckAccentDeep,
                   ),
                 ),
@@ -1555,9 +1459,9 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                     const Text(
                       'Tip your delivery partner',
                       style: TextStyle(
-                        fontSize: 14.5,
-                        fontWeight: FontWeight.w800,
-                        color: _ckInk,
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        color: _ckBody,
                       ),
                     ),
                     const SizedBox(height: 3),
@@ -1565,8 +1469,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                       "They'll get notified instantly. The full tip is "
                       'sent after delivery.',
                       style: TextStyle(
-                        fontSize: 10,
-                        height: 1.2,
+                        fontSize: 12,
+                        height: 1.35,
                         color: _ckMuted,
                       ),
                     ),
@@ -1649,24 +1553,19 @@ class _CheckoutScreenState extends State<CheckoutScreen>
             ? Duration.zero
             : const Duration(milliseconds: 160),
         constraints: const BoxConstraints(minWidth: 52, minHeight: 38),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 8),
+        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
         decoration: BoxDecoration(
-          gradient: selected
-              ? const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [_ckAccent, OxroColors.orangeBottom],
-                )
-              : null,
-          color: selected ? null : _ckSurface,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(color: selected ? _ckAccent : _ckLine),
+          color: selected ? _ckInk : _ckSurface,
+          borderRadius: BorderRadius.circular(100),
+          border: Border.all(
+            color: selected ? _ckInk : _ckLine.withValues(alpha: 0.65),
+          ),
         ),
         child: Text(
           label,
           style: TextStyle(
-            fontSize: 12,
-            fontWeight: FontWeight.w800,
+            fontSize: label.length > 5 ? 11 : 12,
+            fontWeight: FontWeight.w600,
             color: selected ? Colors.white : _ckInk,
           ),
         ),
@@ -1722,6 +1621,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     String value, {
     String? note,
     Color? valueColor,
+    bool bold = false,
   }) {
     return Padding(
       padding: const EdgeInsets.only(top: 9),
@@ -1734,10 +1634,10 @@ class _CheckoutScreenState extends State<CheckoutScreen>
               children: [
                 Text(
                   label,
-                  style: const TextStyle(
-                    fontSize: 12.5,
-                    fontWeight: FontWeight.w600,
-                    color: _ckInk,
+                  style: TextStyle(
+                    fontSize: bold ? 16 : 13,
+                    fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
+                    color: _ckBody,
                   ),
                 ),
                 if (note != null) ...[
@@ -1745,8 +1645,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                   Text(
                     note,
                     style: const TextStyle(
-                      fontSize: 10.5,
-                      height: 1.3,
+                      fontSize: 12,
+                      height: 1.35,
                       color: _ckMuted,
                     ),
                   ),
@@ -1761,8 +1661,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>
             overflow: TextOverflow.ellipsis,
             textAlign: TextAlign.right,
             style: TextStyle(
-              fontSize: 12.5,
-              fontWeight: FontWeight.w800,
+              fontSize: bold ? 18 : 15,
+              fontWeight: FontWeight.w600,
               color: valueColor ?? _ckInk,
             ),
           ),
@@ -2198,8 +2098,8 @@ class _ShineBtnState extends State<_ShineBtn>
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(vertical: 14),
             decoration: BoxDecoration(
-              color: OxroColors.primary,
-              borderRadius: BorderRadius.circular(12),
+               color: OxroColors.buttonBlue,
+               borderRadius: BorderRadius.circular(12),
               boxShadow: const [
                 BoxShadow(
                   color: Color(0x40051D47),
@@ -2434,15 +2334,15 @@ class _GratitudeArtState extends State<_GratitudeArt>
   @override
   Widget build(BuildContext context) {
     final reduceMotion = MediaQuery.disableAnimationsOf(context);
-    final radius = BorderRadius.circular(context.rs(14));
+    final radius = BorderRadius.circular(context.rs(16));
     return Semantics(
       image: true,
       label: 'Delivery partner illustration',
       child: RepaintBoundary(
         child: SizedBox(
           key: const ValueKey('gratitude_art'),
-          width: context.rs(50),
-          height: context.rs(60),
+          width: context.rs(56),
+          height: context.rs(56),
           child: AnimatedBuilder(
             animation: _idle,
             builder: (context, child) {
@@ -2479,7 +2379,7 @@ class _GratitudeArtState extends State<_GratitudeArt>
                 fit: StackFit.expand,
                 children: [
                   Image.asset(
-                    'assets/images/delivery_boy_icon.png',
+                    'assets/checkout/delivery_partner.png',
                     width: double.infinity,
                     height: double.infinity,
                     fit: BoxFit.cover,
@@ -2537,4 +2437,34 @@ class _SheenPainter extends CustomPainter {
 
   @override
   bool shouldRepaint(covariant _SheenPainter oldDelegate) => false;
+}
+
+class _DashedLine extends StatelessWidget {
+  const _DashedLine();
+
+  @override
+  Widget build(BuildContext context) => SizedBox(
+    height: 1,
+    width: double.infinity,
+    child: CustomPaint(painter: _DashPainter()),
+  );
+}
+
+class _DashPainter extends CustomPainter {
+  @override
+  void paint(Canvas canvas, Size size) {
+    final paint = Paint()
+      ..color = _ckLine.withValues(alpha: 0.7)
+      ..strokeWidth = 1;
+    for (double x = 0; x < size.width; x += 8) {
+      canvas.drawLine(
+        Offset(x, 0),
+        Offset((x + 4).clamp(0.0, size.width).toDouble(), 0),
+        paint,
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(covariant _DashPainter oldDelegate) => false;
 }

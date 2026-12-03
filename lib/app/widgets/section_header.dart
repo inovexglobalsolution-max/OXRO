@@ -64,7 +64,7 @@ class SectionHeader extends StatelessWidget {
                 style: const TextStyle(
                   fontSize: 12,
                   fontWeight: FontWeight.w800,
-                  color: OxroColors.primary,
+                  color: OxroColors.buttonBlue,
                 ),
               ),
             ),

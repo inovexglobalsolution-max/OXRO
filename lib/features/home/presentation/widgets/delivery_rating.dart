@@ -3,7 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:oxro/features/address/data/address_store.dart';
 import 'package:oxro/features/orders/presentation/screens/order_delivered_rating_screen.dart';
 
-const _primary = Color(0xFF9B2F00);
+const _primary = Color(0xFF002E69);
 const _ink = Color(0xFF261814);
 const _muted = Color(0xFF59413A);
 const _outline = Color(0xFF8D7168);

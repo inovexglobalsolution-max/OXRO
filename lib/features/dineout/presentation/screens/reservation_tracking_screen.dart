@@ -1,10 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
+import 'package:oxro/features/dineout/data/dining_requests.dart';
 import 'package:oxro/features/dineout/data/reservation.dart';
+import 'package:oxro/features/dineout/presentation/screens/cancel_reservation_screen.dart';
+import 'package:oxro/features/dineout/presentation/screens/menu_requests_screen.dart';
+import 'package:oxro/features/dineout/presentation/widgets/dining_ui.dart';
 
 /// Reservation tracker — where the booking lives while it happens.
 /// Premium cream/burgundy look; no order/delivery semantics.
@@ -28,37 +33,16 @@ class ReservationTrackingScreen extends StatelessWidget {
     }
   }
 
-  Future<void> _confirmCancel(BuildContext context, Reservation r) async {
-    final keep = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Cancel reservation?'),
-        content: const Text(
-          'Your table will be released and the restaurant notified.',
-        ),
-        actions: [
-          TextButton(
-            key: const ValueKey('reservation_cancel_keep'),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: const Text('Keep booking'),
-          ),
-          FilledButton(
-            key: const ValueKey('reservation_cancel_go'),
-            style: FilledButton.styleFrom(
-              backgroundColor: OxroColors.red,
-              foregroundColor: Colors.white,
-            ),
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel booking'),
-          ),
-        ],
-      ),
+  void _openMenu(BuildContext context, Reservation r) {
+    Navigator.of(
+      context,
+    ).push(OxroPageRoute(builder: (_) => MenuRequestsScreen(reservation: r)));
+  }
+
+  void _openCancel(BuildContext context, Reservation r) {
+    Navigator.of(context).push(
+      OxroPageRoute(builder: (_) => CancelReservationScreen(reservation: r)),
     );
-    if (keep != false || !context.mounted) return;
-    await ReservationService.cancel(r.id);
-    if (!context.mounted) return;
-    showOxroSnack(context, 'Reservation cancelled');
   }
 
   @override
@@ -75,7 +59,7 @@ class ReservationTrackingScreen extends StatelessWidget {
         final cancelled = r.isCancelled;
         return Scaffold(
           key: const ValueKey('reservation_track'),
-          backgroundColor: OxroColors.premiumCream,
+          backgroundColor: DiningTokens.surface,
           body: SafeArea(
             bottom: false,
             child: Column(
@@ -92,63 +76,50 @@ class ReservationTrackingScreen extends StatelessWidget {
                     ),
                     children: [
                       _bookingCard(context, r),
+                      SizedBox(height: context.rs(12)),
+                      _statusStrip(confirmed, cancelled),
                       if (cancelled) ...[
                         const SizedBox(height: 12),
                         _cancelledBanner(),
                       ],
-                      SizedBox(height: context.rs(12)),
-                      _timelineCard(context, r, confirmed, cancelled),
-                      SizedBox(height: context.rs(12)),
-                      if (!cancelled)
-                        SizedBox(
-                          width: double.infinity,
-                          height: 46,
-                          child: TextButton.icon(
-                            key: const ValueKey('reservation_cancel'),
-                            onPressed: () => _confirmCancel(context, r),
-                            style: TextButton.styleFrom(
-                              foregroundColor: OxroColors.red,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(14),
-                                side: const BorderSide(color: OxroColors.red),
-                              ),
+                      if (cancelled) ...[
+                        const SizedBox(height: 12),
+                        _venueCard(context, r),
+                        const SizedBox(height: 12),
+                        _guestCard(r),
+                        const SizedBox(height: 12),
+                        DiningSecondaryButton(
+                          key: const ValueKey('booking_details_menu'),
+                          label: 'Menu & Special Requests',
+                          leading: Icons.restaurant_menu,
+                          onTap: () => _openMenu(context, r),
+                        ),
+                      ] else ...[
+                        const SizedBox(height: 12),
+                        _venueCard(context, r),
+                        const SizedBox(height: 12),
+                        _guestCard(r),
+                        const SizedBox(height: 12),
+                        DiningSecondaryButton(
+                          key: const ValueKey('booking_details_menu'),
+                          label: 'Menu & Special Requests',
+                          leading: Icons.restaurant_menu,
+                          onTap: () => _openMenu(context, r),
+                        ),
+                        const SizedBox(height: 12),
+                        Center(
+                          child: TextButton(
+                            key: const ValueKey(
+                              'reservation_cancel_with_reason',
                             ),
-                            icon: const Icon(Icons.close_rounded, size: 18),
-                            label: const Text(
-                              'Cancel reservation',
-                              style: TextStyle(
-                                fontSize: 13,
-                                fontWeight: FontWeight.w800,
-                                letterSpacing: 0.4,
-                              ),
+                            onPressed: () => _openCancel(context, r),
+                            child: Text(
+                              'Cancel Booking with Reason',
+                              style: DiningTokens.label(DiningTokens.error),
                             ),
                           ),
                         ),
-                      if (!cancelled) SizedBox(height: context.rs(10)),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 54,
-                        child: FilledButton.icon(
-                          key: const ValueKey('reservation_track_directions'),
-                          onPressed: () => _openDirections(context),
-                          style: FilledButton.styleFrom(
-                            backgroundColor: OxroColors.premiumBurgundy,
-                            foregroundColor: OxroColors.premiumCream,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(16),
-                            ),
-                          ),
-                          icon: const Icon(Icons.directions_rounded),
-                          label: const Text(
-                            'Get Directions',
-                            style: TextStyle(
-                              fontSize: 15,
-                              fontWeight: FontWeight.w900,
-                              letterSpacing: 0.8,
-                            ),
-                          ),
-                        ),
-                      ),
+                      ],
                     ],
                   ),
                 ),
@@ -157,6 +128,164 @@ class ReservationTrackingScreen extends StatelessWidget {
           ),
         );
       },
+    );
+  }
+
+  Widget _guestCard(Reservation r) {
+    const options = ['Garden Verandah', 'Indoor AC', "Chef's Counter"];
+    return Container(
+      key: const ValueKey('booking_details_guest_card'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(DiningTokens.radiusXl),
+        border: Border.all(color: DiningTokens.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text('Guest Management', style: DiningTokens.title()),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Container(
+                width: 40,
+                height: 40,
+                alignment: Alignment.center,
+                decoration: const BoxDecoration(
+                  color: DiningTokens.primary,
+                  shape: BoxShape.circle,
+                ),
+                child: Text('GU', style: DiningTokens.label(Colors.white)),
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Guest User', style: DiningTokens.title()),
+                    Text('Primary guest', style: DiningTokens.bodySmall()),
+                  ],
+                ),
+              ),
+              DiningInfoPill(
+                icon: Icons.group_outlined,
+                label: '${r.guests} guests',
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          const DiningDashedDivider(),
+          const SizedBox(height: 12),
+          Row(
+            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Party Size', style: DiningTokens.title()),
+                    Text(
+                      'Confirmed from booking',
+                      style: DiningTokens.bodySmall(),
+                    ),
+                  ],
+                ),
+              ),
+              DiningInfoPill(
+                icon: Icons.group_outlined,
+                label: '${r.guests} guests',
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Text('SEATING PREFERENCE', style: DiningTokens.label()),
+          const SizedBox(height: 8),
+          ListenableBuilder(
+            listenable: DiningRequestStore.instance,
+            builder: (context, _) => Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                for (final option in options)
+                  DiningChoicePill(
+                    label: option,
+                    selected: DiningRequestStore.instance.seating == option,
+                    onTap: () => DiningRequestStore.instance.setSeating(option),
+                  ),
+              ],
+            ),
+          ),
+        ],
+      ),
+    );
+  }
+
+  Widget _venueCard(BuildContext context, Reservation r) {
+    return Container(
+      key: const ValueKey('booking_details_venue'),
+      padding: const EdgeInsets.all(16),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(DiningTokens.radiusXl),
+        border: Border.all(color: DiningTokens.outline),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              const Icon(
+                Icons.location_on_outlined,
+                size: 20,
+                color: DiningTokens.accent,
+              ),
+              const SizedBox(width: 12),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      '${r.restaurantArea}, Chennai',
+                      style: DiningTokens.title(),
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      'Valet parking available',
+                      style: DiningTokens.bodySmall(),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          const SizedBox(height: 12),
+          Row(
+            children: [
+              Expanded(
+                child: DiningSecondaryButton(
+                  key: const ValueKey('reservation_track_directions'),
+                  label: 'Directions',
+                  leading: Icons.directions_outlined,
+                  onTap: () => _openDirections(context),
+                ),
+              ),
+              const SizedBox(width: 8),
+              Expanded(
+                child: DiningSecondaryButton(
+                  label: 'Call Host',
+                  leading: Icons.call_outlined,
+                  onTap: () =>
+                      showOxroSnack(context, 'Calling ${r.restaurantName}'),
+                ),
+              ),
+            ],
+          ),
+        ],
+      ),
     );
   }
 
@@ -196,9 +325,9 @@ class ReservationTrackingScreen extends StatelessWidget {
           begin: Alignment.topLeft,
           end: Alignment.bottomRight,
           colors: [
-            OxroColors.premiumDeep,
-            OxroColors.premiumBurgundy,
-            OxroColors.premiumWine,
+            DiningTokens.primary,
+            DiningTokens.primaryContainer,
+            DiningTokens.primary,
           ],
         ),
       ),
@@ -259,15 +388,9 @@ class ReservationTrackingScreen extends StatelessWidget {
         padding: const EdgeInsets.all(16),
         decoration: BoxDecoration(
           color: Colors.white,
-          borderRadius: BorderRadius.circular(18),
-          border: Border.all(color: OxroColors.premiumChampagne),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x33D9A84E),
-              blurRadius: 22,
-              offset: Offset(0, 8),
-            ),
-          ],
+          borderRadius: BorderRadius.circular(DiningTokens.radiusXl),
+          border: Border.all(color: DiningTokens.outline),
+          boxShadow: DiningTokens.cardShadow,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
@@ -276,18 +399,18 @@ class ReservationTrackingScreen extends StatelessWidget {
               children: [
                 ClipRRect(
                   borderRadius: BorderRadius.circular(14),
-                  child: Image.network(
-                    r.imageUrl,
+                  child: Image.asset(
+                    DiningTokens.heroFor(r.restaurantId),
                     width: 76,
                     height: 76,
                     fit: BoxFit.cover,
                     errorBuilder: (_, _, _) => Container(
                       width: 76,
                       height: 76,
-                      color: OxroColors.premiumCreamDeep,
+                      color: DiningTokens.surfaceLow,
                       child: const Icon(
                         Icons.restaurant,
-                        color: OxroColors.premiumRose,
+                        color: DiningTokens.primary,
                         size: 30,
                       ),
                     ),
@@ -431,151 +554,101 @@ class ReservationTrackingScreen extends StatelessWidget {
     );
   }
 
-  Widget _timelineCard(
-    BuildContext context,
-    Reservation r,
-    bool confirmed,
-    bool cancelled,
-  ) {
-    const steps = [
+  Widget _statusStrip(bool confirmed, bool cancelled) {
+    const labels = [
       ('Request sent', Icons.send_rounded),
       ('Restaurant confirming', Icons.restaurant_rounded),
       ('Table ready', Icons.table_restaurant_rounded),
     ];
     return Container(
       key: const ValueKey('reservation_track_timeline'),
-      padding: const EdgeInsets.all(16),
+      padding: const EdgeInsets.fromLTRB(14, 12, 14, 12),
       decoration: BoxDecoration(
         color: Colors.white,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: OxroColors.premiumChampagne),
+        borderRadius: BorderRadius.circular(DiningTokens.radiusXl),
+        border: Border.all(color: DiningTokens.outline),
       ),
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const Text(
-            'RESERVATION STATUS',
-            style: TextStyle(
-              fontSize: 10.5,
-              fontWeight: FontWeight.w900,
-              letterSpacing: 1.4,
-              color: OxroColors.premiumMuted,
-            ),
+          Text('RESERVATION STATUS', style: DiningTokens.label()),
+          const SizedBox(height: 8),
+          Row(
+            children: [
+              for (var i = 0; i < labels.length; i++)
+                Expanded(
+                  child: Padding(
+                    padding: EdgeInsets.only(
+                      right: i == labels.length - 1 ? 0 : 6,
+                    ),
+                    child: _statusStep(
+                      key: ValueKey('reservation_track_step_$i'),
+                      label: labels[i].$1,
+                      icon: labels[i].$2,
+                      done: !cancelled && (i == 0 || (i == 1 && confirmed)),
+                      active:
+                          !cancelled &&
+                          ((i == 1 && !confirmed) || (i == 2 && confirmed)),
+                      cancelled: cancelled,
+                    ),
+                  ),
+                ),
+            ],
           ),
-          const SizedBox(height: 12),
-          for (var i = 0; i < steps.length; i++)
-            _timelineStep(
-              key: ValueKey('reservation_track_step_$i'),
-              index: i,
-              label: steps[i].$1,
-              icon: steps[i].$2,
-              state: i == 0
-                  ? (cancelled ? _StepState.cancelled : _StepState.done)
-                  : i == 1
-                  ? (cancelled
-                        ? _StepState.cancelled
-                        : (confirmed ? _StepState.done : _StepState.active))
-                  : (cancelled
-                        ? _StepState.cancelled
-                        : (confirmed ? _StepState.active : _StepState.pending)),
-              slot: r.slot,
-            ),
         ],
       ),
     );
   }
 
-  Widget _timelineStep({
+  Widget _statusStep({
     required Key key,
-    required int index,
     required String label,
     required IconData icon,
-    required _StepState state,
-    required String slot,
+    required bool done,
+    required bool active,
+    required bool cancelled,
   }) {
-    final isDone = state == _StepState.done;
-    final isActive = state == _StepState.active;
-    final isCancelled = state == _StepState.cancelled;
-    final gold = OxroColors.gold;
-    final muted = OxroColors.premiumChampagne;
-    final color = isDone
-        ? const Color(0xFF2E7D32)
-        : isActive
-        ? gold
-        : isCancelled
-        ? const Color(0xFFB91C1C)
-        : muted;
-    final iconChild = state == _StepState.done
-        ? const Icon(Icons.check_rounded, size: 16, color: Colors.white)
-        : state == _StepState.cancelled
-        ? const Icon(Icons.close_rounded, size: 16, color: Colors.white)
-        : Icon(icon, size: 16, color: isActive ? Colors.white : Colors.white54);
-
+    const green = Color(0xFF15803D);
+    const amber = Color(0xFFF59E0B);
+    const red = Color(0xFFB91C1C);
+    final color = cancelled
+        ? red
+        : done
+        ? green
+        : active
+        ? amber
+        : DiningTokens.outline;
+    final glyph = cancelled
+        ? Icons.close_rounded
+        : done
+        ? Icons.check_rounded
+        : icon;
+    final textColor = cancelled
+        ? DiningTokens.error
+        : done || active
+        ? DiningTokens.onSurface
+        : DiningTokens.onSurfaceVariant;
     return Container(
       key: key,
-      padding: EdgeInsets.fromLTRB(0, index == 0 ? 0 : 10, 0, 10),
       child: Row(
         children: [
           Container(
-            width: 30,
-            height: 30,
+            width: 22,
+            height: 22,
             alignment: Alignment.center,
-            decoration: BoxDecoration(
-              color: color,
-              shape: BoxShape.circle,
-              border: Border.all(
-                color: isActive ? OxroColors.goldSoft : Colors.transparent,
-                width: isActive ? 2 : 0,
-              ),
-              boxShadow: isActive
-                  ? const [
-                      BoxShadow(
-                        color: Color(0x88D9A84E),
-                        blurRadius: 10,
-                        offset: Offset(0, 2),
-                      ),
-                    ]
-                  : null,
-            ),
-            child: iconChild,
+            decoration: BoxDecoration(color: color, shape: BoxShape.circle),
+            child: Icon(glyph, size: 12, color: Colors.white),
           ),
-          const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  label,
-                  style: TextStyle(
-                    fontSize: 13.5,
-                    decoration: isCancelled ? TextDecoration.lineThrough : null,
-                    fontWeight: isDone || isActive
-                        ? FontWeight.w800
-                        : FontWeight.w600,
-                    color: isDone || isActive
-                        ? OxroColors.premiumInk
-                        : isCancelled
-                        ? const Color(0xFFB91C1C)
-                        : OxroColors.premiumMuted,
-                  ),
-                ),
-                if (index == 0)
-                  const Text(
-                    'Just now',
-                    style: TextStyle(
-                      fontSize: 10.5,
-                      color: OxroColors.premiumMuted,
-                    ),
-                  )
-                else if (index == 2 && isActive)
-                  Text(
-                    'See you at $slot',
-                    style: const TextStyle(
-                      fontSize: 10.5,
-                      color: OxroColors.premiumMuted,
-                    ),
-                  ),
-              ],
+          const SizedBox(width: 5),
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 2,
+              overflow: TextOverflow.ellipsis,
+              style: DiningTokens.bodySmall(textColor).copyWith(
+                fontWeight: done || active ? FontWeight.w700 : FontWeight.w500,
+                decoration: cancelled ? TextDecoration.lineThrough : null,
+              ),
             ),
           ),
         ],
@@ -583,5 +656,3 @@ class ReservationTrackingScreen extends StatelessWidget {
     );
   }
 }
-
-enum _StepState { done, active, pending, cancelled }

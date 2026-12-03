@@ -557,21 +557,21 @@ class _HomeScreenState extends State<HomeScreen>
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(10),
               ),
-              child: Text(
-                ad.cta,
-                maxLines: 1,
-                overflow: TextOverflow.ellipsis,
-                style: TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w800,
-                  color: ad.colors.last,
+               child: Text(
+                 ad.cta,
+                 maxLines: 1,
+                 overflow: TextOverflow.ellipsis,
+                 style: TextStyle(
+                   fontSize: 12,
+                   fontWeight: FontWeight.w800,
+                   color: OxroColors.buttonBlue,
+                  ),
                 ),
               ),
-            ),
-          ],
-        ),
-      ),
-    );
+                ],
+              ),
+           ),
+         );
   }
 
   /// Recently-viewed thumbnail (no AddButton/Hero — rails own the keys).
@@ -906,7 +906,7 @@ class _HomeScreenState extends State<HomeScreen>
                                 Icon(
                                   Icons.location_on_outlined,
                                   size: 18,
-                                  color: OxroColors.primary,
+                                  color: OxroColors.buttonBlue,
                                 ),
                                 SizedBox(width: 4),
                                 Flexible(
@@ -965,7 +965,7 @@ class _HomeScreenState extends State<HomeScreen>
                                     const Icon(
                                       Icons.account_balance_wallet_outlined,
                                       size: 16,
-                                      color: OxroColors.primary,
+                                      color: OxroColors.buttonBlue,
                                     ),
                                     const SizedBox(width: 4),
                                     Text(
@@ -1080,7 +1080,7 @@ class _HomeScreenState extends State<HomeScreen>
                                                 text: _hintCursor ? '▏' : ' ',
                                                 style: const TextStyle(
                                                   fontSize: 14,
-                                                  color: OxroColors.primary,
+                                                  color: OxroColors.buttonBlue,
                                                   fontWeight: FontWeight.w700,
                                                 ),
                                               ),
@@ -1110,13 +1110,13 @@ class _HomeScreenState extends State<HomeScreen>
                             height: 52,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                              gradient: OxroColors.gradient,
-                              borderRadius: BorderRadius.circular(16),
+                               gradient: OxroColors.buttonBlueGradient,
+                               borderRadius: BorderRadius.circular(16),
                               boxShadow: [
                                 BoxShadow(
-                                  color: OxroColors.primary.withValues(
-                                    alpha: 0.28,
-                                  ),
+                                   color: OxroColors.buttonBlue.withValues(
+                                     alpha: 0.28,
+                                   ),
                                   blurRadius: 10,
                                   offset: const Offset(0, 3),
                                 ),
@@ -1153,8 +1153,8 @@ class _HomeScreenState extends State<HomeScreen>
                           width: double.infinity,
                           padding: EdgeInsets.all(context.rs(12)),
                           decoration: BoxDecoration(
-                            gradient: OxroColors.gradient,
-                            borderRadius: BorderRadius.circular(14),
+                   gradient: OxroColors.buttonBlueGradient,
+                   borderRadius: BorderRadius.circular(14),
                           ),
                           child: Text(
                             'Welcome to OXRO, ${widget.welcomeName}! 🎉',
@@ -1447,7 +1447,7 @@ class _HomeScreenState extends State<HomeScreen>
                                                       child: Text(
                                                         b.cta,
                                                         style: TextStyle(
-                                                          color: b.colors.last,
+                                                          color: OxroColors.buttonBlue,
                                                           fontSize: context.rs(
                                                             10,
                                                           ),
@@ -1994,7 +1994,7 @@ class _HomeScreenState extends State<HomeScreen>
                           height: 26,
                           child: CircularProgressIndicator(
                             strokeWidth: 3,
-                            color: OxroColors.primary,
+                            color: OxroColors.buttonBlue,
                           ),
                         )
                       : _feed.length >= ProductRepo.totalPerLeaf
@@ -2423,7 +2423,7 @@ class _VoiceSheetState extends State<_VoiceSheet>
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
                       gradient: _listening
-                          ? OxroColors.gradient
+                          ? OxroColors.buttonBlueGradient
                           : const LinearGradient(
                               colors: [Color(0xFF94A3B8), Color(0xFF64748B)],
                             ),
@@ -2537,7 +2537,7 @@ class _VoiceSheetState extends State<_VoiceSheet>
                         const Icon(
                           Icons.graphic_eq,
                           size: 14,
-                          color: OxroColors.primary,
+                          color: OxroColors.buttonBlue,
                         ),
                         const SizedBox(width: 6),
                         Text(

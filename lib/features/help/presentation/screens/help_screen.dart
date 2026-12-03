@@ -371,7 +371,7 @@ class HelpScreen extends StatelessWidget {
       child: Container(
         padding: EdgeInsets.all(context.rs(12)),
         decoration: BoxDecoration(
-          gradient: OxroColors.gradient,
+                 gradient: OxroColors.buttonBlueGradient,
           borderRadius: BorderRadius.circular(14),
         ),
         child: Row(
@@ -583,7 +583,7 @@ class HelpScreen extends StatelessWidget {
           style: TextStyle(
             fontSize: 12,
             fontWeight: FontWeight.w800,
-            color: filled ? OxroColors.primary : Colors.white,
+             color: filled ? OxroColors.buttonBlue : Colors.white,
           ),
         ),
       ),

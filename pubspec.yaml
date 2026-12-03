@@ -90,6 +90,7 @@ flutter:
     - assets/order_status/
     - assets/orders/
     - assets/checkout/
+    - assets/dineout/
     - assets/images/
     - assets/banners/
     - assets/images/payment_methods/google_pay.svg

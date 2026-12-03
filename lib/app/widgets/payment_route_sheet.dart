@@ -117,7 +117,6 @@ class _PaymentRouteSheet extends StatelessWidget {
                     borderRadius: BorderRadius.circular(20),
                     side: const BorderSide(color: Color(0xFFE2E8F0)),
                   ),
-                  borderRadius: BorderRadius.circular(20),
                   child: InkWell(
                     borderRadius: BorderRadius.circular(20),
                     onTap: () => Navigator.of(context).pop(route.id),
@@ -156,7 +155,7 @@ class _PaymentRouteSheet extends StatelessWidget {
                           const Icon(
                             Icons.chevron_right_rounded,
                             size: 20,
-                            color: Color(0xFFFF6D00),
+                            color: Color(0xFF0131F3),
                           ),
                         ],
                       ),

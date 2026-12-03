@@ -11,8 +11,8 @@ import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/wallet/data/wallet_store.dart';
 
 const _stitchBg = Color(0xFFF7F9FC);
-const _stitchAccent = Color(0xFFFF6D00);
-const _stitchOrange = Color(0xFFFF5722);
+const _stitchAccent = Color(0xFF002E69);
+const _stitchOrange = Color(0xFF002E69);
 const _stitchInk = Color(0xFF0F172A);
 const _stitchMuted = Color(0xFF64748B);
 const _stitchLine = Color(0xFFE2E8F0);
@@ -93,12 +93,14 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
     final pay = PaymentStore.instance;
     final selectedMethod = pay.method;
     final selectedLabel = pay.paymentLabel;
+    final compact = context.isSmallPhone;
     return Scaffold(
       backgroundColor: _stitchBg,
       appBar: AppBar(
         backgroundColor: _stitchBg,
         elevation: 0,
         scrolledUnderElevation: 0,
+        toolbarHeight: 72,
         leading: Padding(
           padding: const EdgeInsets.all(8),
           child: Container(
@@ -130,57 +132,64 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
           children: [
             const Text(
               'Select Payment Method',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
+              key: ValueKey('payment_method_title'),
+              maxLines: 2,
               style: TextStyle(
                 fontWeight: FontWeight.w800,
-                fontSize: 17,
+                fontSize: 16,
+                height: 1.2,
                 color: _stitchInk,
               ),
             ),
             Text(
               'Order ID: ${OrderStore.instance.all.isEmpty ? '—' : '#${OrderStore.instance.all.first.id}'}',
+              key: const ValueKey('payment_method_order_id'),
               style: const TextStyle(
-                fontSize: 11,
+                fontSize: 12.5,
                 fontWeight: FontWeight.w600,
-                color: _stitchMuted,
+                color: Color(0xFF334155),
               ),
             ),
           ],
         ),
-        actions: [
-          Padding(
-            padding: const EdgeInsets.only(right: 16),
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
-              decoration: BoxDecoration(
-                color: const Color(0xFFECFDF5),
-                borderRadius: BorderRadius.circular(20),
-                border: Border.all(color: const Color(0xFFA7F3D0)),
-              ),
-              child: const Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.verified_user_rounded,
-                    size: 14,
-                    color: _stitchGreen,
-                  ),
-                  SizedBox(width: 4),
-                  Text(
-                    '100% SECURE',
-                    style: TextStyle(
-                      color: Color(0xFF047857),
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.3,
+        actions: compact
+            ? const []
+            : [
+                Padding(
+                  padding: const EdgeInsets.only(right: 12),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: 10,
+                      vertical: 6,
+                    ),
+                    decoration: BoxDecoration(
+                      color: const Color(0xFFECFDF5),
+                      borderRadius: BorderRadius.circular(20),
+                      border: Border.all(color: const Color(0xFFA7F3D0)),
+                    ),
+                    child: const Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(
+                          Icons.verified_user_rounded,
+                          size: 14,
+                          color: _stitchGreen,
+                        ),
+                        SizedBox(width: 4),
+                        Text(
+                          '100% SECURE',
+                          style: TextStyle(
+                            color: Color(0xFF047857),
+                            fontSize: 10,
+                            fontWeight: FontWeight.w800,
+                            letterSpacing: 0.3,
+                          ),
+                        ),
+                      ],
                     ),
                   ),
-                ],
-              ),
-            ),
-          ),
-        ],
+                ),
+              ],
         centerTitle: false,
       ),
       body: FadeTransition(
@@ -719,13 +728,17 @@ class _SectionTitle extends StatelessWidget {
       padding: const EdgeInsets.fromLTRB(2, 18, 2, 8),
       child: Row(
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              fontWeight: FontWeight.w800,
-              fontSize: 12,
-              letterSpacing: 0.6,
-              color: _stitchMuted,
+          Flexible(
+            child: Text(
+              title,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontWeight: FontWeight.w800,
+                fontSize: 12,
+                letterSpacing: 0.6,
+                color: _stitchMuted,
+              ),
             ),
           ),
           if (showDot) ...[
@@ -739,23 +752,35 @@ class _SectionTitle extends StatelessWidget {
               ),
             ),
           ],
-          const Spacer(),
-          if (trailing != null)
-            Row(
-              children: [
-                const Icon(Icons.bolt_rounded, size: 14, color: _stitchOrange),
-                const SizedBox(width: 4),
-                Text(
-                  trailing!,
-                  style: const TextStyle(
-                    fontSize: 10,
-                    fontWeight: FontWeight.w800,
-                    letterSpacing: 0.5,
+          if (trailing != null) ...[
+            const SizedBox(width: 8),
+            Flexible(
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  const Icon(
+                    Icons.bolt_rounded,
+                    size: 14,
                     color: _stitchOrange,
                   ),
-                ),
-              ],
+                  const SizedBox(width: 4),
+                  Flexible(
+                    child: Text(
+                      trailing!,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: const TextStyle(
+                        fontSize: 10,
+                        fontWeight: FontWeight.w800,
+                        letterSpacing: 0.5,
+                        color: _stitchOrange,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
             ),
+          ],
         ],
       ),
     );
@@ -1120,12 +1145,12 @@ class _StickyConfirmState extends State<_StickyConfirm> {
                         decoration: BoxDecoration(
                           gradient: canConfirm
                               ? const LinearGradient(
-                                  colors: [_stitchOrange, Color(0xFFF59E0B)],
+                                  colors: [_stitchOrange, Color(0xFF0051AF)],
                                 )
                               : const LinearGradient(
                                   colors: [
-                                    Color(0xFFFED7AA),
-                                    Color(0xFFFDE68A),
+                                    Color(0xFFC7D2FE),
+                                    Color(0xFFBFDBFE),
                                   ],
                                 ),
                           borderRadius: BorderRadius.circular(16),

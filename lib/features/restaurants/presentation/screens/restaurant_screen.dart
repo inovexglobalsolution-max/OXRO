@@ -621,12 +621,12 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: selected
-                            ? OxroColors.primary
-                            : OxroColors.pageBg,
-                        borderRadius: BorderRadius.circular(16),
-                        border: Border.all(
-                          color: selected
-                              ? OxroColors.primary
+                             ? OxroColors.buttonBlue
+                             : Colors.white,
+                           borderRadius: BorderRadius.circular(100),
+                           border: Border.all(
+                             color: selected
+                                 ? OxroColors.buttonBlue
                               : OxroColors.border,
                         ),
                       ),
@@ -1268,11 +1268,11 @@ class _RestaurantScreenState extends State<RestaurantScreen> {
                       vertical: 13,
                     ),
                     decoration: BoxDecoration(
-                      color: OxroColors.primary,
-                      borderRadius: BorderRadius.circular(12),
-                      boxShadow: [
-                        BoxShadow(
-                          color: OxroColors.primary.withValues(alpha: 0.35),
+                       color: OxroColors.buttonBlue,
+                       borderRadius: BorderRadius.circular(14),
+                       boxShadow: [
+                         BoxShadow(
+                           color: OxroColors.buttonBlue.withValues(alpha: 0.35),
                           blurRadius: 14,
                           offset: const Offset(0, 4),
                         ),

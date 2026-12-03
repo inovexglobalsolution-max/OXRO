@@ -143,8 +143,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                           ),
                           decoration: BoxDecoration(
                             gradient: _filter == f.$1
-                                ? OxroColors.gradient
-                                : null,
+                                 ? OxroColors.buttonBlueGradient
+                                 : null,
                             color: _filter == f.$1
                                 ? null
                                 : OxroColors.lightGrey,
@@ -532,8 +532,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   vertical: 11,
                 ),
                 decoration: BoxDecoration(
-                  color: OxroColors.primary,
-                  borderRadius: BorderRadius.circular(12),
+                   color: OxroColors.buttonBlue,
+                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Text(
                   'Explore deals',

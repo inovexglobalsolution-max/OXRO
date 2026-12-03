@@ -668,7 +668,7 @@ class _OtpScreenState extends State<OtpScreen> with TickerProviderStateMixin {
                                                         fontWeight:
                                                             FontWeight.w700,
                                                         color:
-                                                            OxroColors.primary,
+                                                             OxroColors.buttonBlue,
                                                       ),
                                                     ),
                                                   ),

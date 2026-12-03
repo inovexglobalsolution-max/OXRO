@@ -42,7 +42,7 @@ class AddButton extends StatelessWidget {
                   alignment: Alignment.center,
                   padding: const EdgeInsets.symmetric(vertical: 7),
                   decoration: BoxDecoration(
-                    color: OxroColors.primary,
+                    color: OxroColors.buttonBlue,
                     borderRadius: BorderRadius.circular(8),
                     boxShadow: const [
                       BoxShadow(color: Color(0x22051D47), blurRadius: 6),
@@ -72,7 +72,7 @@ class AddButton extends StatelessWidget {
               key: ValueKey('stepper_${product.id}'),
               width: double.infinity,
               decoration: BoxDecoration(
-                color: OxroColors.primary,
+                color: OxroColors.buttonBlue,
                 borderRadius: BorderRadius.circular(8),
                 boxShadow: const [
                   BoxShadow(color: Color(0x22051D47), blurRadius: 6),

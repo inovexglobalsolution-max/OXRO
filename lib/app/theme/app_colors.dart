@@ -19,6 +19,14 @@ class OxroColors {
 
   // Website primaries.
   static const primary = Color(0xFFFF6A00);
+  // Button blue (replaces orange button styling app-wide).
+  static const buttonBlue = Color(0xFF002E69);
+  static const buttonBlueLight = Color(0xFF0051AF);
+  static const buttonBlueGradient = LinearGradient(
+    begin: Alignment.topCenter,
+    end: Alignment.bottomCenter,
+    colors: [buttonBlue, buttonBlueLight],
+  );
   static const royalBlue = Color(0xFF082B66);
   static const navyDark = Color(0xFF051D47);
   static const authBlue = Color(0xFF0B5CAB);

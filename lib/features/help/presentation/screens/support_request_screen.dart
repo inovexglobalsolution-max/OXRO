@@ -484,7 +484,7 @@ class _SupportRequestScreenState extends State<SupportRequestScreen> {
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 decoration: BoxDecoration(
-                  color: _canSubmit ? OxroColors.primary : OxroColors.border,
+                   color: _canSubmit ? OxroColors.buttonBlue : OxroColors.border,
                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: _submitting
@@ -593,11 +593,11 @@ class _SupportRequestScreenState extends State<SupportRequestScreen> {
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
         decoration: BoxDecoration(
           color: selected
-              ? OxroColors.primary.withValues(alpha: 0.10)
+               ? OxroColors.buttonBlue.withValues(alpha: 0.10)
               : Colors.white,
           borderRadius: BorderRadius.circular(20),
           border: Border.all(
-            color: selected ? OxroColors.primary : OxroColors.border,
+             color: selected ? OxroColors.buttonBlue : OxroColors.border,
           ),
         ),
         child: Row(
@@ -606,7 +606,7 @@ class _SupportRequestScreenState extends State<SupportRequestScreen> {
             Icon(
               category.icon,
               size: 16,
-              color: selected ? OxroColors.primary : OxroColors.muted,
+               color: selected ? OxroColors.buttonBlue : OxroColors.muted,
             ),
             const SizedBox(width: 6),
             Text(
@@ -614,7 +614,7 @@ class _SupportRequestScreenState extends State<SupportRequestScreen> {
               style: TextStyle(
                 fontSize: 12.5,
                 fontWeight: FontWeight.w700,
-                color: selected ? OxroColors.primary : OxroColors.charcoal,
+                 color: selected ? OxroColors.buttonBlue : OxroColors.charcoal,
               ),
             ),
           ],
@@ -789,8 +789,8 @@ class _SupportRequestScreenState extends State<SupportRequestScreen> {
                 alignment: Alignment.center,
                 padding: const EdgeInsets.symmetric(vertical: 13),
                 decoration: BoxDecoration(
-                  color: OxroColors.primary,
-                  borderRadius: BorderRadius.circular(12),
+                   color: OxroColors.buttonBlue,
+                   borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Text(
                   'Done',

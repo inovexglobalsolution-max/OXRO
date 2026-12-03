@@ -74,7 +74,7 @@ class OxroFilterChip extends StatelessWidget {
               Container(
                 padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
                 decoration: BoxDecoration(
-                  color: OxroColors.primary,
+                  color: OxroColors.buttonBlue,
                   borderRadius: BorderRadius.circular(20),
                 ),
                 child: Text(
@@ -136,7 +136,7 @@ class OxroResetChip extends StatelessWidget {
           style: TextStyle(
             fontSize: prominent ? 13.5 : 12,
             fontWeight: FontWeight.w800,
-            color: OxroColors.coral,
+            color: OxroColors.buttonBlue,
           ),
         ),
       ),

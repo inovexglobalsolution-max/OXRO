@@ -698,8 +698,8 @@ class _SettingsScreenState extends State<SettingsScreen>
       height: 30,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-        gradient: value
-            ? OxroColors.gradient
+         gradient: value
+            ? OxroColors.buttonBlueGradient
             : const LinearGradient(
                 colors: [Color(0xFFE5EBF2), Color(0xFFE5EBF2)],
               ),

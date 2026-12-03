@@ -427,21 +427,28 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('Tracking header collapses into live status', (tester) async {
+  testWidgets('Tracking header stays fixed on scroll', (tester) async {
     OrderStore.resetForTests();
     await tester.pumpWidget(
       const MaterialApp(home: TrackingScreen(orderId: 'OXRO123457')),
     );
     await _settle(tester);
 
+    expect(find.byKey(const ValueKey('track_status_visible')), findsOneWidget);
+    expect(find.byKey(const ValueKey('track_eta_top')), findsOneWidget);
+    expect(find.byKey(const ValueKey('track_live_order_card')), findsOneWidget);
     expect(find.byKey(const ValueKey('track_status')), findsNothing);
+
     await tester.drag(
       find.byKey(const ValueKey('track_screen')),
       const Offset(0, -220),
     );
     await _settle(tester);
-    expect(find.byKey(const ValueKey('track_status')), findsOneWidget);
-    expect(find.textContaining('Mins left'), findsOneWidget);
+
+    expect(find.byKey(const ValueKey('track_status_visible')), findsOneWidget);
+    expect(find.byKey(const ValueKey('track_eta_top')), findsOneWidget);
+    expect(find.byKey(const ValueKey('track_live_order_card')), findsOneWidget);
+    expect(find.byKey(const ValueKey('track_status')), findsNothing);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });

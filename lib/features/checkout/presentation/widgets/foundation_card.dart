@@ -1,13 +1,21 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
-import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
 
+const _fNavy = Color(0xFF002E69);
+const _fIce = Color(0xFFECF0FF);
+const _fBorder = Color(0xFFADC6FF);
+const _fInk = Color(0xFF261814);
+const _fMuted = Color(0xFF59413A);
+const _fRust = Color(0xFF9B2F00);
+const _fAmber = Color(0xFFD97706);
+const _fGreen = Color(0xFF15803D);
+
 /// OXRO Foundation donation card — optional, customer-picked amount.
 /// Donation is kept completely separate from the delivery partner tip.
-/// Reference: premium burgundy + gold, cream/ivory surface.
+/// Visual source: reference checkout_page.dart (logo, children image, stats).
 class OxroFoundationCard extends StatefulWidget {
   const OxroFoundationCard({
     super.key,
@@ -51,234 +59,170 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
     final donated = pay.donation;
     final custom = donated > 0 && !_presets.contains(donated);
     final reduce = MediaQuery.disableAnimationsOf(context);
-    final d = reduce ? Duration.zero : const Duration(milliseconds: 220);
+    final d = reduce ? Duration.zero : const Duration(milliseconds: 180);
 
     return Container(
       key: const ValueKey('foundation_card'),
-      padding: const EdgeInsets.all(1.6),
+      padding: EdgeInsets.all(context.rs(16)),
       decoration: BoxDecoration(
-        borderRadius: BorderRadius.circular(22),
-          gradient: const LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: [
-              Color(0xFF0B5CAB),
-              Color(0xFF27A9E1),
-              Color(0xFF082B66),
-              Color(0xFF38BDF8),
-            ],
-            stops: [0.0, 0.35, 0.7, 1.0],
-          ),
+        color: Colors.white,
+        gradient: const LinearGradient(
+          begin: Alignment.topCenter,
+          end: Alignment.bottomCenter,
+          colors: [_fIce, Colors.white],
+        ),
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: _fBorder),
         boxShadow: const [
           BoxShadow(
-            color: Color(0x33D9A84E),
-            blurRadius: 18,
-            offset: Offset(0, 6),
-            spreadRadius: -2,
-          ),
-          BoxShadow(
-            color: Color(0x1A000000),
-            blurRadius: 10,
-            offset: Offset(0, 3),
+            color: Color(0x10002E69),
+            blurRadius: 24,
+            spreadRadius: -8,
+            offset: Offset(0, 8),
           ),
         ],
       ),
-      child: Container(
-        decoration: const BoxDecoration(
-          color: Color(0xFFEAF2FF),
-          borderRadius: BorderRadius.all(Radius.circular(20)),
-        ),
-        padding: EdgeInsets.fromLTRB(
-          context.rs(12),
-          context.rs(10),
-          context.rs(12),
-          context.rs(12),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Top: logo + tagline (left) · child photo (right)
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.center,
-              children: [
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Row(
-                        children: [
-                          _heartMark(),
-                          SizedBox(width: context.rs(8)),
-                          Container(
-                            width: 2,
-                            height: context.rs(34),
-                            color: const Color(0xFFD9A84E),
-                          ),
-                          SizedBox(width: context.rs(8)),
-                          Flexible(
-                            child: Column(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Text(
-                                  'OXRO',
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: context.font(23),
-                                    fontWeight: FontWeight.w900,
-                                    letterSpacing: 0.8,
-                                    height: 1.0,
-                                    color: OxroColors.royalBlue,
-                                  ),
-                                ),
-                                const SizedBox(height: 2),
-                                Text(
-                                  'Foundation',
-                                  maxLines: 1,
-                                  style: TextStyle(
-                                    fontSize: context.font(13),
-                                    fontWeight: FontWeight.w800,
-                                    color: OxroColors.navyDark,
-                                    letterSpacing: 0.2,
-                                  ),
-                                ),
-                              ],
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        ClipRRect(
+                          borderRadius: BorderRadius.circular(8),
+                          child: Image.asset(
+                            'assets/checkout/oxro_logo.png',
+                            width: context.rs(40),
+                            height: context.rs(40),
+                            fit: BoxFit.cover,
+                            errorBuilder: (_, _, _) => ColoredBox(
+                              color: _fIce,
+                              child: SizedBox(
+                                width: context.rs(40),
+                                height: context.rs(40),
+                              ),
                             ),
                           ),
-                        ],
+                        ),
+                        SizedBox(width: context.rs(8)),
+                        Expanded(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Text(
+                                'OXRO',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: context.font(18),
+                                  fontWeight: FontWeight.w600,
+                                  color: _fNavy,
+                                ),
+                              ),
+                              Text(
+                                'Foundation',
+                                maxLines: 1,
+                                style: TextStyle(
+                                  fontSize: context.font(12),
+                                  fontWeight: FontWeight.w400,
+                                  color: _fMuted,
+                                ),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ],
+                    ),
+                    SizedBox(height: context.rs(8)),
+                    Text(
+                      'Together, we can bring smiles, hope and a better '
+                      'tomorrow.',
+                      maxLines: 3,
+                      style: TextStyle(
+                        fontSize: context.font(12),
+                        height: 1.35,
+                        color: _fInk,
                       ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Together, we can bring smiles, hope and a better '
-                        'tomorrow.',
-                        style: TextStyle(
-                          fontSize: context.font(11),
-                          height: 1.3,
-                          fontWeight: FontWeight.w600,
-                          color: const Color(0xFF5A4A42),
+                    ),
+                  ],
+                ),
+              ),
+              SizedBox(width: context.rs(8)),
+              SizedBox(
+                width: context.rs(88),
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    ClipRRect(
+                      borderRadius: BorderRadius.circular(12),
+                      child: Image.asset(
+                        'assets/checkout/foundation_children.png',
+                        width: context.rs(88),
+                        height: context.rs(58),
+                        fit: BoxFit.cover,
+                        alignment: Alignment.center,
+                        errorBuilder: (_, _, _) => ColoredBox(
+                          color: _fIce,
+                          child: SizedBox(
+                            width: context.rs(88),
+                            height: context.rs(58),
+                          ),
                         ),
                       ),
-                    ],
-                  ),
-                ),
-                SizedBox(width: context.rs(8)),
-                _childArt(),
-              ],
-            ),
-            const SizedBox(height: 10),
-            _impactStrip(),
-            const SizedBox(height: 10),
-            // Amount selection
-            Row(
-              children: [
-                for (final r in _presets) ...[
-                  Expanded(
-                    child: _amountChip(
-                      key: ValueKey('foundation_amount_$r'),
-                      label: '₹$r',
-                      selected: donated == r,
-                      burgundyText: false,
-                      onTap: () {
-                        HapticFeedback.selectionClick();
-                        pay.setDonationPaise(donated == r ? 0 : r * 100);
-                        setState(() {});
-                      },
-                      animDuration: d,
                     ),
-                  ),
-                  const SizedBox(width: 6),
-                ],
+                    SizedBox(height: context.rs(4)),
+                    Text(
+                      'Your Support Feeds Hope',
+                      maxLines: 2,
+                      textAlign: TextAlign.center,
+                      style: TextStyle(
+                        fontSize: context.font(11),
+                        fontWeight: FontWeight.w500,
+                        height: 1.2,
+                        color: _fNavy,
+                      ),
+                    ),
+                  ],
+                ),
+              ),
+            ],
+          ),
+          SizedBox(height: context.rs(12)),
+          _impactStrip(),
+          SizedBox(height: context.rs(12)),
+          Row(
+            children: [
+              for (final r in _presets) ...[
                 Expanded(
-                  flex: 2,
                   child: _amountChip(
-                    key: const ValueKey('foundation_custom'),
-                    label: custom ? '₹$donated' : 'Custom',
-                    selected: custom,
-                    burgundyText: true,
-                    pencil: true,
-                    onTap: _openCustom,
+                    key: ValueKey('foundation_amount_$r'),
+                    label: '₹$r',
+                    selected: donated == r,
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      pay.setDonationPaise(donated == r ? 0 : r * 100);
+                      setState(() {});
+                    },
                     animDuration: d,
                   ),
                 ),
+                SizedBox(width: context.rs(4)),
               ],
-            ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _heartMark() {
-    return SizedBox(
-      width: 52,
-      height: 46,
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          const Icon(Icons.favorite, size: 44, color: OxroColors.authBlue),
-          Positioned(
-            bottom: 2,
-            child: Container(
-              width: 30,
-              height: 3,
-              decoration: BoxDecoration(
-                gradient: const LinearGradient(
-                  colors: [
-                    Color(0x00D9A84E),
-                    Color(0xFFE6C79C),
-                    Color(0x00D9A84E),
-                  ],
+              Expanded(
+                flex: 2,
+                child: _amountChip(
+                  key: const ValueKey('foundation_custom'),
+                  label: custom ? '₹$donated' : 'Custom',
+                  selected: custom,
+                  onTap: _openCustom,
+                  animDuration: d,
                 ),
-                borderRadius: BorderRadius.circular(2),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _childArt() {
-    return SizedBox(
-      width: context.rs(112),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          ClipRRect(
-            borderRadius: BorderRadius.circular(14),
-            child: Image.asset(
-              'assets/images/foundation_meal.png',
-              width: context.rs(112),
-              height: context.rs(70),
-              fit: BoxFit.cover,
-              // Show the boy, not the banner text on the left side.
-              alignment: const Alignment(0.42, -0.08),
-            ),
-          ),
-          const SizedBox(height: 6),
-          Row(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              Flexible(
-                child: Text(
-                  'Your Support Feeds Hope',
-                  maxLines: 2,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: context.font(10.5),
-                    fontStyle: FontStyle.italic,
-                    fontWeight: FontWeight.w800,
-                    height: 1.15,
-                    color: OxroColors.royalBlue,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 2),
-              const Icon(
-                Icons.favorite_border,
-                size: 11,
-                color: OxroColors.authBlue,
               ),
             ],
           ),
@@ -289,22 +233,27 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
 
   Widget _impactStrip() {
     final stats = [
-      (Icons.soup_kitchen, widget.mealsServed, 'Meals Served'),
-      (Icons.face, widget.childrenSupported, 'Children Supported'),
-      (Icons.volunteer_activism, widget.donationPercent, 'Your Donation Helps'),
+      (Icons.soup_kitchen, widget.mealsServed, 'Meals Served', _fRust),
+      (
+        Icons.sentiment_satisfied,
+        widget.childrenSupported,
+        'Supported',
+        _fAmber,
+      ),
+      (
+        Icons.volunteer_activism,
+        widget.donationPercent,
+        'Direct Help',
+        _fGreen,
+      ),
     ];
     return Container(
       key: const ValueKey('foundation_impact_strip'),
-      padding: EdgeInsets.symmetric(
-        horizontal: context.rs(8),
-        vertical: context.rs(8),
-      ),
+      padding: EdgeInsets.all(context.rs(8)),
       decoration: BoxDecoration(
         color: Colors.white.withValues(alpha: 0.75),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(
-          color: const Color(0xFFD9A84E).withValues(alpha: 0.6),
-        ),
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: _fBorder.withValues(alpha: 0.4)),
       ),
       child: Row(
         children: [
@@ -312,9 +261,9 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
             Expanded(child: _statCell(stats[i])),
             if (i != stats.length - 1)
               Container(
-                width: 1.4,
+                width: 1,
                 height: context.rs(34),
-                color: const Color(0xFFD9A84E),
+                color: _fBorder.withValues(alpha: 0.7),
               ),
           ],
         ],
@@ -322,17 +271,14 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
     );
   }
 
-  Widget _statCell((IconData, String, String) stat) {
+  Widget _statCell((IconData, String, String, Color) stat) {
     return Row(
       mainAxisAlignment: MainAxisAlignment.center,
       children: [
         Container(
-          width: context.rs(30),
-          height: context.rs(30),
-          decoration: const BoxDecoration(
-            color: OxroColors.royalBlue,
-            shape: BoxShape.circle,
-          ),
+          width: context.rs(28),
+          height: context.rs(28),
+          decoration: BoxDecoration(color: stat.$4, shape: BoxShape.circle),
           child: Icon(stat.$1, size: context.rs(16), color: Colors.white),
         ),
         SizedBox(width: context.rs(5)),
@@ -346,10 +292,10 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 style: TextStyle(
-                  fontSize: context.font(13),
-                  fontWeight: FontWeight.w900,
+                  fontSize: context.font(12),
+                  fontWeight: FontWeight.w600,
                   height: 1.0,
-                  color: OxroColors.royalBlue,
+                  color: _fNavy,
                 ),
               ),
               const SizedBox(height: 2),
@@ -357,10 +303,10 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
                 stat.$3,
                 maxLines: 2,
                 style: TextStyle(
-                  fontSize: context.font(7.4),
+                  fontSize: context.font(10),
                   height: 1.15,
-                  fontWeight: FontWeight.w600,
-                  color: const Color(0xFF6F5A50),
+                  fontWeight: FontWeight.w400,
+                  color: _fMuted,
                 ),
               ),
             ],
@@ -374,14 +320,9 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
     required Key key,
     required String label,
     required bool selected,
-    required bool burgundyText,
     required VoidCallback onTap,
     required Duration animDuration,
-    bool pencil = false,
   }) {
-    final fore = selected
-        ? Colors.white
-        : (burgundyText ? OxroColors.royalBlue : OxroColors.navyDark);
     return GestureDetector(
       key: key,
       onTap: onTap,
@@ -389,59 +330,26 @@ class _OxroFoundationCardState extends State<OxroFoundationCard> {
       child: AnimatedContainer(
         duration: animDuration,
         curve: Curves.easeOutCubic,
-        constraints: const BoxConstraints(minHeight: 42),
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 8),
+        constraints: const BoxConstraints(minHeight: 38),
+        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 9),
         decoration: BoxDecoration(
-          gradient: selected
-              ? const LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    OxroColors.authBlue,
-                    OxroColors.royalBlue,
-                    OxroColors.navyDark,
-                  ],
-                )
-              : null,
-          color: selected ? null : Colors.white,
-          borderRadius: BorderRadius.circular(22),
+          color: selected ? _fNavy : Colors.white,
+          borderRadius: BorderRadius.circular(100),
           border: Border.all(
-            color: selected ? const Color(0xFFF7E7B8) : const Color(0xFFD9A84E),
-            width: selected ? 1.6 : 1.4,
+            color: selected ? _fNavy : _fBorder.withValues(alpha: 0.65),
           ),
-          boxShadow: selected
-              ? const [
-                  BoxShadow(
-                    color: Color(0x66D9A84E),
-                    blurRadius: 12,
-                    spreadRadius: 0.5,
-                  ),
-                ]
-              : const [],
         ),
-        child: Row(
-          mainAxisAlignment: MainAxisAlignment.center,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (pencil) ...[
-              Icon(Icons.edit, size: 13, color: fore),
-              const SizedBox(width: 3),
-            ],
-            Flexible(
-              child: FittedBox(
-                fit: BoxFit.scaleDown,
-                child: Text(
-                  label,
-                  maxLines: 1,
-                  style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w800,
-                    color: fore,
-                  ),
-                ),
-              ),
+        child: FittedBox(
+          fit: BoxFit.scaleDown,
+          child: Text(
+            label,
+            maxLines: 1,
+            style: TextStyle(
+              fontSize: label.length > 5 ? 11 : 12,
+              fontWeight: FontWeight.w600,
+              color: selected ? Colors.white : _fNavy,
             ),
-          ],
+          ),
         ),
       ),
     );
@@ -489,14 +397,14 @@ class _FoundationAmountDialogState extends State<_FoundationAmountDialog> {
   Widget build(BuildContext context) {
     return AlertDialog(
       key: const ValueKey('foundation_custom_dialog'),
-      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
-      backgroundColor: Color(0xFFEAF2FF),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      backgroundColor: _fIce,
       title: const Text(
         'Support OXRO Foundation',
         style: TextStyle(
           fontSize: 17,
-          fontWeight: FontWeight.w800,
-          color: OxroColors.royalBlue,
+          fontWeight: FontWeight.w600,
+          color: _fNavy,
         ),
       ),
       content: Column(
@@ -505,14 +413,14 @@ class _FoundationAmountDialogState extends State<_FoundationAmountDialog> {
         children: [
           const Text(
             'Your contribution supports meals for children.',
-            style: TextStyle(fontSize: 12, color: OxroColors.muted),
+            style: TextStyle(fontSize: 12, color: _fMuted),
           ),
           const SizedBox(height: 12),
           TextField(
             key: const ValueKey('foundation_custom_field'),
             controller: _controller,
             autofocus: true,
-            cursorColor: OxroColors.royalBlue,
+            cursorColor: _fNavy,
             keyboardType: TextInputType.number,
             inputFormatters: [
               FilteringTextInputFormatter.digitsOnly,
@@ -529,15 +437,12 @@ class _FoundationAmountDialogState extends State<_FoundationAmountDialog> {
               filled: true,
               fillColor: Colors.white,
               border: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(color: Color(0xFFD9A84E)),
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: _fBorder),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
-                  color: OxroColors.royalBlue,
-                  width: 1.6,
-                ),
+                borderRadius: BorderRadius.circular(12),
+                borderSide: const BorderSide(color: _fNavy, width: 1.6),
               ),
             ),
           ),
@@ -546,16 +451,13 @@ class _FoundationAmountDialogState extends State<_FoundationAmountDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.of(context).pop(),
-          child: const Text(
-            'Cancel',
-            style: TextStyle(color: OxroColors.muted),
-          ),
+          child: const Text('Cancel', style: TextStyle(color: _fMuted)),
         ),
         FilledButton(
           key: const ValueKey('foundation_custom_apply'),
           onPressed: _apply,
           style: FilledButton.styleFrom(
-            backgroundColor: OxroColors.royalBlue,
+            backgroundColor: _fNavy,
             foregroundColor: Colors.white,
           ),
           child: const Text('Add'),

@@ -403,7 +403,7 @@ class _LoginScreenState extends State<LoginScreen>
                                                           .clamp(48.0, 72.0),
                                                       height: (context.w * 0.16)
                                                           .clamp(48.0, 72.0),
-                                                      color: OxroColors.primary,
+                   color: OxroColors.buttonBlue,
                                                       alignment:
                                                           Alignment.center,
                                                       child: Text(
