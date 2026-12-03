@@ -5,6 +5,7 @@ import 'package:flutter/foundation.dart';
 
 import 'package:oxro/app/api/api_client.dart';
 import 'package:oxro/app/api/customer_identity.dart';
+import 'package:oxro/features/orders/data/bill_summary.dart';
 import 'package:oxro/features/orders/data/delivery_instructions.dart';
 
 /// Live delivery-partner tracking — coordinates, assignment, ETA,
@@ -232,6 +233,39 @@ class OrderRepo {
       return decoded['steps'] is List ? decoded['steps'] as List : const [];
     } catch (e) {
       return const [];
+    }
+  }
+
+  /// Server-authoritative bill quote — the customer app only displays it.
+  Future<BillSummary?> quoteBill({
+    required List<Map<String, dynamic>> products,
+    required double distanceKm,
+    required String paymentMethod,
+    int tipPaise = 0,
+    int discountPaise = 0,
+  }) async {
+    try {
+      final res = await _client.post(
+        '/checkout/quote',
+        body: {
+          'products': products,
+          'distanceKm': distanceKm,
+          'paymentMethod': paymentMethod,
+          'tipPaise': tipPaise,
+          'discountPaise': discountPaise,
+          'customerId': CustomerIdentity.customerId,
+        },
+        timeout: const Duration(seconds: 20),
+      );
+      if (res.statusCode != 200) return null;
+      final decoded = jsonDecode(res.body);
+      if (decoded is! Map<String, dynamic>) return null;
+      final summary = decoded['billSummary'];
+      if (summary is! Map<String, dynamic>) return null;
+      return BillSummary.fromJson(summary);
+    } catch (e) {
+      debugPrint('OrderRepo.quoteBill: $e');
+      return null;
     }
   }
 

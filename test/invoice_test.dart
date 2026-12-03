@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:oxro/features/orders/data/bill_summary.dart';
 import 'package:oxro/features/orders/data/invoice_pdf_service.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/orders/presentation/screens/invoice_screen.dart';
@@ -56,6 +57,54 @@ void main() {
     await _settle(tester);
     expect(tester.takeException(), isNull);
     InvoicePdfService.debugForceFailure = false;
+    await _dispose(tester);
+  });
+
+  testWidgets('Bill Summary shows backend-calculated values only', (
+    tester,
+  ) async {
+    final seeded = OrderStore.instance.all.first;
+    OrderStore.instance.placeOrder(
+      id: 'BILL_REF',
+      products: seeded.products,
+      paymentMethod: 'cod',
+      billSummary: const BillSummary(
+        itemTotalPaise: 28000,
+        foodGstPaise: 1400,
+        deliveryPartnerFeePaise: 2400,
+        deliveryGstPaise: 120,
+        platformFeePaise: 1439,
+        platformGstPaise: 270,
+        payOnDeliveryFeePaise: 300,
+        payOnDeliveryGstPaise: 72,
+        totalGstPaise: 1862,
+        otherChargesPaise: 4299,
+        grandTotalPaise: 34161,
+        cashRoundOffPaise: 39,
+        finalAmountPayablePaise: 34200,
+        paymentMethod: 'cod',
+      ),
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(home: InvoiceScreen(orderId: 'BILL_REF')),
+    );
+    await _settle(tester);
+    await tester.drag(find.byType(ListView), const Offset(0, -500));
+    await _settle(tester);
+
+    expect(find.text('₹280.00'), findsWidgets);
+    expect(find.text('₹18.62'), findsOneWidget);
+    expect(find.text('₹24.00'), findsWidgets);
+    expect(find.text('₹14.39'), findsOneWidget);
+    expect(find.text('₹3.00'), findsOneWidget);
+    expect(find.text('₹341.61'), findsOneWidget);
+    expect(find.text('₹0.39'), findsOneWidget);
+    expect(find.text('₹342.00'), findsOneWidget);
+    expect(find.text('Pay on delivery fee'), findsOneWidget);
+    expect(find.text('Restaurant packaging'), findsNothing);
+    expect(find.byKey(const ValueKey('invoice_final_amount')), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
 

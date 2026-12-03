@@ -27,6 +27,7 @@ import 'package:oxro/features/checkout/presentation/widgets/foundation_card.dart
 import 'package:oxro/features/checkout/data/payment_store.dart';
 import 'package:oxro/features/coupons/presentation/screens/coupons_screen.dart';
 import 'package:oxro/features/home/data/home_data.dart';
+import 'package:oxro/features/orders/data/bill_summary.dart';
 import 'package:oxro/features/orders/data/order_pricing.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/orders/presentation/screens/tracking_screen.dart';
@@ -65,6 +66,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>
   bool _placing = false;
   String? _orderAttemptId;
   bool _billOpen = true;
+  BillSummary? _billSummary;
+  String? _quoteSignature;
 
   @override
   void initState() {
@@ -79,13 +82,47 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       lowerBound: 0.96,
       upperBound: 1.0,
     )..value = 1.0;
+    CartStore.instance.addListener(_quoteChanged);
+    PaymentStore.instance.addListener(_quoteChanged);
+    _quoteChanged();
   }
 
   @override
   void dispose() {
+    CartStore.instance.removeListener(_quoteChanged);
+    PaymentStore.instance.removeListener(_quoteChanged);
     _entry.dispose();
     _press.dispose();
     super.dispose();
+  }
+
+  void _quoteChanged() {
+    if (!mounted || !CustomerIdentity.networkEnabled) return;
+    final pay = PaymentStore.instance;
+    final cart = CartStore.instance;
+    final distance =
+        RestaurantRepo.byId(cart.restaurantId ?? '')?.distanceKm ?? 0.0;
+    final signature =
+        '${pay.itemsTotal}|${pay.method.name}|$distance|${pay.tipPaise}|${pay.discount}';
+    if (signature == _quoteSignature) return;
+    _quoteSignature = signature;
+    unawaited(_loadBillSummary(distance));
+  }
+
+  Future<void> _loadBillSummary(double distanceKm) async {
+    final pay = PaymentStore.instance;
+    final summary = await OrderRepo().quoteBill(
+      products: [
+        for (final l in CartStore.instance.lines)
+          {'id': l.product.id, 'price': l.product.price},
+      ],
+      distanceKm: distanceKm,
+      paymentMethod: pay.method.name,
+      tipPaise: pay.tipPaise,
+      discountPaise: pay.discount * 100,
+    );
+    if (!mounted || summary == null) return;
+    setState(() => _billSummary = summary);
   }
 
   bool get _reduceMotion => MediaQuery.disableAnimationsOf(context);
@@ -270,6 +307,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>
           products: snapshot,
           paymentMethod: method,
           bill: billMap,
+          distanceKm:
+              RestaurantRepo.byId(restaurantId ?? '')?.distanceKm ?? 0.0,
           restaurantId: restaurantId,
           restaurantName: restaurantName,
           instructions: instructions,
@@ -336,6 +375,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     required List<Product> products,
     required PaymentMethod paymentMethod,
     required Map<String, dynamic> bill,
+    required double distanceKm,
     String? restaurantId,
     String? restaurantName,
     String? instructions,
@@ -347,6 +387,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       'products': [for (final product in products) product.toJson()],
       'paymentMethod': paymentMethod.name,
       'bill': bill,
+      'distanceKm': distanceKm,
     };
     if (restaurantId != null) body['restaurantId'] = restaurantId;
     if (restaurantName != null) body['restaurantName'] = restaurantName;
@@ -850,82 +891,134 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                     child: _billOpen
                         ? Column(
                             children: [
-                              _billRow(
-                                'Item total',
-                                Money.inr(quote.itemSubtotalPaise),
-                              ),
-                              if (productSavings > 0)
+                              if (_billSummary != null) ...[
                                 _billRow(
-                                  'Product discount',
-                                  '−${Money.inr(productSavings * 100)}',
-                                  note: 'Already applied to the item total.',
-                                  valueColor: OxroColors.green,
+                                  'Item total',
+                                  Money.inr(_billSummary!.itemTotalPaise),
                                 ),
-                              if (quote.packagingPaise > 0)
+                                if (_billSummary!.totalGstPaise > 0)
+                                  _billRow(
+                                    'GST (govt. taxes)',
+                                    Money.inr(_billSummary!.totalGstPaise),
+                                  ),
                                 _billRow(
-                                  'Restaurant packaging charges',
-                                  Money.inr(quote.packagingPaise),
+                                  deliveryLabel,
+                                  Money.inr(
+                                    _billSummary!.deliveryPartnerFeePaise,
+                                  ),
+                                ),
+                                _billRow(
+                                  'Platform fee',
+                                  Money.inr(_billSummary!.platformFeePaise),
+                                ),
+                                if (_billSummary!.hasPayOnDelivery)
+                                  _billRow(
+                                    'Pay on delivery fee',
+                                    Money.inr(
+                                      _billSummary!.payOnDeliveryFeePaise,
+                                    ),
+                                  ),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 8),
+                                  child: _DashedLine(),
+                                ),
+                                _billRow(
+                                  'Grand Total',
+                                  Money.inr(_billSummary!.grandTotalPaise),
+                                  bold: true,
+                                ),
+                                if (_billSummary!.cashRoundOffPaise > 0)
+                                  _billRow(
+                                    'Cash Round Off',
+                                    Money.inr(_billSummary!.cashRoundOffPaise),
+                                  ),
+                                _billRow(
+                                  'Total amount',
+                                  Money.inr(
+                                    _billSummary!.finalAmountPayablePaise,
+                                  ),
+                                  valueColor: _ckAccent,
+                                  bold: true,
+                                ),
+                              ] else ...[
+                                _billRow(
+                                  'Item total',
+                                  Money.inr(quote.itemSubtotalPaise),
+                                ),
+                                if (productSavings > 0)
+                                  _billRow(
+                                    'Product discount',
+                                    '−${Money.inr(productSavings * 100)}',
+                                    note: 'Already applied to the item total.',
+                                    valueColor: OxroColors.green,
+                                  ),
+                                if (quote.packagingPaise > 0)
+                                  _billRow(
+                                    'Restaurant packaging charges',
+                                    Money.inr(quote.packagingPaise),
+                                    note:
+                                        'This is decided & charged by the restaurant.',
+                                  ),
+                                _billRow(
+                                  deliveryLabel,
+                                  quote.deliveryFeePaise == 0
+                                      ? 'FREE'
+                                      : Money.inr(quote.deliveryFeePaise),
                                   note:
-                                      'This is decided & charged by the restaurant.',
+                                      'Goes to them for their time and effort.',
+                                  valueColor: quote.deliveryFeePaise == 0
+                                      ? OxroColors.green
+                                      : null,
                                 ),
-                              _billRow(
-                                deliveryLabel,
-                                quote.deliveryFeePaise == 0
-                                    ? 'FREE'
-                                    : Money.inr(quote.deliveryFeePaise),
-                                note: 'Goes to them for their time and effort.',
-                                valueColor: quote.deliveryFeePaise == 0
-                                    ? OxroColors.green
-                                    : null,
-                              ),
-                              _billRow(
-                                'Small cart fee',
-                                quote.smallCartFeePaise == 0
-                                    ? 'FREE'
-                                    : Money.inr(quote.smallCartFeePaise),
-                                note: 'Waived on carts of ₹99 or more.',
-                                valueColor: quote.smallCartFeePaise == 0
-                                    ? OxroColors.green
-                                    : null,
-                              ),
-                              if (quote.smallCartFeePaise > 0)
-                                _smallCartFeeHint(quote.itemSubtotalPaise),
-                              _billRow(
-                                'Platform fee',
-                                quote.platformFeePaise == 0
-                                    ? 'FREE'
-                                    : Money.inr(quote.platformFeePaise),
-                                valueColor: quote.platformFeePaise == 0
-                                    ? OxroColors.green
-                                    : null,
-                              ),
-                              if (quote.tipPaise > 0)
                                 _billRow(
-                                  'Delivery partner tip',
-                                  Money.inr(quote.tipPaise),
+                                  'Small cart fee',
+                                  quote.smallCartFeePaise == 0
+                                      ? 'FREE'
+                                      : Money.inr(quote.smallCartFeePaise),
+                                  note: 'Waived on carts of ₹99 or more.',
+                                  valueColor: quote.smallCartFeePaise == 0
+                                      ? OxroColors.green
+                                      : null,
                                 ),
-                              if (pay.donationPaise > 0)
+                                if (quote.smallCartFeePaise > 0)
+                                  _smallCartFeeHint(quote.itemSubtotalPaise),
                                 _billRow(
-                                  'OXRO Foundation donation',
-                                  Money.inr(pay.donationPaise),
-                                  note: 'Supports meals for children.',
+                                  'Platform fee',
+                                  quote.platformFeePaise == 0
+                                      ? 'FREE'
+                                      : Money.inr(quote.platformFeePaise),
+                                  valueColor: quote.platformFeePaise == 0
+                                      ? OxroColors.green
+                                      : null,
                                 ),
-                              if (hasCoupon)
+                                if (quote.tipPaise > 0)
+                                  _billRow(
+                                    'Delivery partner tip',
+                                    Money.inr(quote.tipPaise),
+                                  ),
+                                if (pay.donationPaise > 0)
+                                  _billRow(
+                                    'OXRO Foundation donation',
+                                    Money.inr(pay.donationPaise),
+                                    note: 'Supports meals for children.',
+                                  ),
+                                if (hasCoupon)
+                                  _billRow(
+                                    'Coupon ${pay.coupon}',
+                                    '-${Money.inr(quote.discountPaise)}',
+                                    valueColor: OxroColors.green,
+                                  ),
+                                const Padding(
+                                  padding: EdgeInsets.symmetric(vertical: 8),
+                                  child: _DashedLine(),
+                                ),
                                 _billRow(
-                                  'Coupon ${pay.coupon}',
-                                  '-${Money.inr(quote.discountPaise)}',
-                                  valueColor: OxroColors.green,
+                                  'Total amount',
+                                  Money.inr(pay.toPayPaise),
+                                  valueColor: _ckAccent,
+                                  bold: true,
                                 ),
-                              const Padding(
-                                padding: EdgeInsets.symmetric(vertical: 8),
-                                child: _DashedLine(),
-                              ),
-                              _billRow(
-                                'Total amount',
-                                Money.inr(pay.toPayPaise),
-                                valueColor: _ckAccent,
-                                bold: true,
-                              ),
+                              ],
                             ],
                           )
                         : const SizedBox(width: double.infinity),
@@ -1485,38 +1578,42 @@ class _CheckoutScreenState extends State<CheckoutScreen>
             ],
           ),
           const SizedBox(height: 12),
-          Wrap(
-            spacing: 6,
-            runSpacing: 6,
+          Row(
             children: [
-              for (final r in presets)
-                _tipChip(
-                  key: ValueKey('tip_$r'),
-                  label: '₹$r',
-                  selected: pay.tip == r,
+              for (var i = 0; i < presets.length; i++) ...[
+                Expanded(
+                  child: _tipChip(
+                    key: ValueKey('tip_${presets[i]}'),
+                    label: '₹${presets[i]}',
+                    selected: pay.tip == presets[i],
+                    onTap: () {
+                      HapticFeedback.selectionClick();
+                      if (pay.tip == presets[i]) {
+                        pay.setTipPaise(0);
+                      } else {
+                        pay.setTipPaise(presets[i] * 100);
+                      }
+                      setState(() {});
+                    },
+                  ),
+                ),
+                SizedBox(width: context.rs(4)),
+              ],
+              Expanded(
+                child: _tipChip(
+                  key: const ValueKey('tip_other'),
+                  label: custom ? '₹${pay.tip}' : 'Custom',
+                  selected: custom,
                   onTap: () {
-                    HapticFeedback.selectionClick();
-                    if (pay.tip == r) {
+                    if (custom) {
+                      HapticFeedback.selectionClick();
                       pay.setTipPaise(0);
-                    } else {
-                      pay.setTipPaise(r * 100);
+                      setState(() {});
+                      return;
                     }
-                    setState(() {});
+                    _openCustomTip(pay);
                   },
                 ),
-              _tipChip(
-                key: const ValueKey('tip_other'),
-                label: custom ? '₹${pay.tip}' : 'Custom',
-                selected: custom,
-                onTap: () {
-                  if (custom) {
-                    HapticFeedback.selectionClick();
-                    pay.setTipPaise(0);
-                    setState(() {});
-                    return;
-                  }
-                  _openCustomTip(pay);
-                },
               ),
             ],
           ),
@@ -1544,6 +1641,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     required bool selected,
     required VoidCallback onTap,
   }) {
+    final narrow = context.isSmallPhone;
     return GestureDetector(
       key: key,
       onTap: onTap,
@@ -1552,8 +1650,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>
         duration: _reduceMotion
             ? Duration.zero
             : const Duration(milliseconds: 160),
-        constraints: const BoxConstraints(minWidth: 52, minHeight: 38),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 9),
+        constraints: BoxConstraints(minWidth: narrow ? 36 : 44, minHeight: 38),
+        padding: EdgeInsets.symmetric(horizontal: narrow ? 6 : 10, vertical: 9),
         decoration: BoxDecoration(
           color: selected ? _ckInk : _ckSurface,
           borderRadius: BorderRadius.circular(100),
@@ -1561,12 +1659,18 @@ class _CheckoutScreenState extends State<CheckoutScreen>
             color: selected ? _ckInk : _ckLine.withValues(alpha: 0.65),
           ),
         ),
-        child: Text(
-          label,
-          style: TextStyle(
-            fontSize: label.length > 5 ? 11 : 12,
-            fontWeight: FontWeight.w600,
-            color: selected ? Colors.white : _ckInk,
+        child: Center(
+          child: Text(
+            label,
+            maxLines: 1,
+            overflow: TextOverflow.visible,
+            style: TextStyle(
+              fontSize: label.length > 5
+                  ? (narrow ? 10.5 : 11)
+                  : (narrow ? 11 : 12),
+              fontWeight: FontWeight.w600,
+              color: selected ? Colors.white : _ckInk,
+            ),
           ),
         ),
       ),
@@ -2098,8 +2202,8 @@ class _ShineBtnState extends State<_ShineBtn>
             alignment: Alignment.center,
             padding: const EdgeInsets.symmetric(vertical: 14),
             decoration: BoxDecoration(
-               color: OxroColors.buttonBlue,
-               borderRadius: BorderRadius.circular(12),
+              color: OxroColors.buttonBlue,
+              borderRadius: BorderRadius.circular(12),
               boxShadow: const [
                 BoxShadow(
                   color: Color(0x40051D47),

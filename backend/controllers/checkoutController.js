@@ -6,6 +6,12 @@ const cartStore = require('../services/cartStore');
 const walletStore = require('../services/walletStore');
 const smartChangeStore = require('../services/smartChangeStore');
 const pricingStore = require('../services/pricingStore');
+const cardStore = require('../services/cardStore');
+const razorpay = require('../services/razorpay');
+const {
+  calculateBill,
+  toLegacyBill,
+} = require('../services/billCalculator');
 const { customerIdFrom } = require('../utils/request');
 
 function smallCartFeePaiseFor(itemSubtotalPaise) {
@@ -32,6 +38,46 @@ const METHODS = new Set(['upi', 'card', 'wallet', 'cod']);
 
 function isNonNegInt(v) {
   return Number.isInteger(v) && v >= 0;
+}
+
+function digitsOnly(v) {
+  return String(v || '').replace(/\D/g, '');
+}
+
+function detectCardNetwork(digits) {
+  if (digits.length < 4) return 'unknown';
+  if (digits.startsWith('4')) return 'visa';
+  const p2 = Number(digits.slice(0, 2));
+  const p4 = Number(digits.slice(0, 4));
+  if ((p2 >= 51 && p2 <= 55) || (p4 >= 2221 && p4 <= 2720)) return 'mastercard';
+  if ([60, 65, 81, 82].includes(p2) || (p4 >= 5085 && p4 <= 5089)) return 'rupay';
+  if (p4 >= 3538 && p4 <= 3589) return 'rupay';
+  return 'unknown';
+}
+
+function luhnValid(digits) {
+  if (digits.length < 12) return false;
+  let sum = 0;
+  let alt = false;
+  for (let i = digits.length - 1; i >= 0; i--) {
+    let n = Number(digits[i]);
+    if (alt) {
+      n *= 2;
+      if (n > 9) n -= 9;
+    }
+    sum += n;
+    alt = !alt;
+  }
+  return sum % 10 === 0;
+}
+
+function validExpiry(month, year) {
+  const m = Number(month);
+  const y = Number(year);
+  if (!Number.isInteger(m) || m < 1 || m > 12) return false;
+  if (!Number.isInteger(y) || y < 2024 || y > 2045) return false;
+  const now = new Date();
+  return y > now.getFullYear() || (y === now.getFullYear() && m >= now.getMonth() + 1);
 }
 
 function sanitizeDeliverySnapshot(body) {
@@ -151,10 +197,40 @@ const checkoutController = {
       (sum, p) => sum + Number(p.price) * 100,
       0,
     );
-    const serverFees = await computeServerBill(itemSubtotalPaise);
-    const bill = body.bill;
-    const billError = validateBill(bill, itemSubtotalPaise, serverFees);
-    if (billError) return res.status(400).json({ error: billError });
+    const tipPaise = Number.isInteger(Number(body.tipPaise))
+      ? Math.max(0, Number(body.tipPaise))
+      : 0;
+    const discountPaise = Number.isInteger(Number(body.discountPaise))
+      ? Math.max(0, Number(body.discountPaise))
+      : 0;
+    const distanceKm = Number(body.distanceKm);
+    const serverCalculated =
+      body.distanceKm !== undefined &&
+      Number.isFinite(distanceKm) &&
+      distanceKm >= 0;
+    let bill;
+    let billSummary = null;
+    if (serverCalculated) {
+      const cfg = await pricingStore.get();
+      billSummary = calculateBill({
+        itemSubtotalPaise,
+        distanceKm,
+        paymentMethod,
+        config: cfg,
+        tipPaise,
+        discountPaise,
+        restaurantFoodGstBps: body.restaurantFoodGstBps,
+      });
+      bill = toLegacyBill(billSummary, { tipPaise, discountPaise });
+    } else {
+      const serverFees = await computeServerBill(itemSubtotalPaise);
+      const billError = validateBill(body.bill, itemSubtotalPaise, serverFees);
+      if (billError) return res.status(400).json({ error: billError });
+      bill = body.bill;
+    }
+    const chargedPaise = billSummary
+      ? billSummary.finalAmountPayablePaise
+      : bill.grandTotalPaise;
 
     const orderId = body.orderId ? safeId(body.orderId, 'OXRO') : newOrderId();
     const existing = await orderStore.get(orderId);
@@ -178,7 +254,7 @@ const checkoutController = {
     }
 
     if (paymentMethod === 'wallet') {
-      const out = await walletStore.debit(customerId, bill.grandTotalPaise, {
+      const out = await walletStore.debit(customerId, chargedPaise, {
         txnId: `debit_${orderId}`,
         label: `Order payment ${orderId}`,
         orderId,
@@ -203,6 +279,7 @@ const checkoutController = {
       cutleryOptIn: body.cutleryOptIn === undefined ? null : !!body.cutleryOptIn,
       deliveredAt: null,
       bill,
+      billSummary,
       paymentMethod,
       paymentStatus: paymentMethod === 'wallet' ? 'paid' : 'pending',
       smartChangeTxnId,
@@ -212,7 +289,7 @@ const checkoutController = {
     const created = await orderStore.create(order);
     if (created.error) {
       if (paymentMethod === 'wallet') {
-        await walletStore.credit(customerId, bill.grandTotalPaise, {
+        await walletStore.credit(customerId, chargedPaise, {
           txnId: `refund_${orderId}`,
           label: `Refund ${orderId}`,
           orderId,
@@ -223,6 +300,45 @@ const checkoutController = {
 
     await cartStore.clear(customerId);
     return res.status(201).json({ order: created.order || order });
+  },
+
+  /**
+   * Server-authoritative bill quote — same calculator used by /place.
+   * No order is created; the customer UI only formats these values.
+   */
+  quote: async (req, res) => {
+    const body = req.body || {};
+    const products = Array.isArray(body.products) ? body.products : [];
+    if (products.length === 0) {
+      return res.status(400).json({ error: 'products must not be empty' });
+    }
+    for (const p of products) {
+      if (!p || p.id == null || !isNonNegInt(Number(p.price))) {
+        return res.status(400).json({ error: 'Every product needs an id and a valid price' });
+      }
+    }
+    const paymentMethod = String(body.paymentMethod || 'upi');
+    if (!METHODS.has(paymentMethod)) {
+      return res.status(400).json({ error: 'paymentMethod must be upi, card, wallet or cod' });
+    }
+    const distanceKm = Number(body.distanceKm);
+    if (!Number.isFinite(distanceKm) || distanceKm < 0) {
+      return res.status(400).json({ error: 'distanceKm must be a non-negative number' });
+    }
+    const cfg = await pricingStore.get();
+    const billSummary = calculateBill({
+      itemSubtotalPaise: products.reduce(
+        (sum, p) => sum + Number(p.price) * 100,
+        0,
+      ),
+      distanceKm,
+      paymentMethod,
+      config: cfg,
+      tipPaise: Number(body.tipPaise) || 0,
+      discountPaise: Number(body.discountPaise) || 0,
+      restaurantFoodGstBps: body.restaurantFoodGstBps,
+    });
+    return res.status(200).json({ billSummary });
   },
 
   /** Public gateway config for the app (merchant VPA for direct UPI intent). */
@@ -286,6 +402,81 @@ const checkoutController = {
       return res.status(400).json({ error: 'Payment signature verification failed', code: 'payment_verification_failed' });
     }
     return res.status(200).json({ verified: true });
+  },
+
+  listCards: async (req, res) => {
+    try {
+      const customerId = customerIdFrom(req);
+      const out = await cardStore.list(customerId);
+      return res.status(200).json(out);
+    } catch (e) {
+      return res.status(e.status || 500).json({ error: e.message || 'Could not list cards' });
+    }
+  },
+
+  tokenizeCard: async (req, res) => {
+    try {
+      const customerId = customerIdFrom(req);
+      const body = req.body || {};
+      const number = digitsOnly(body.number);
+      const month = Number(body.expiryMonth);
+      const year = Number(body.expiryYear);
+      const cvv = digitsOnly(body.cvv);
+      const holderName = String(body.holderName || '').trim();
+      const cardType = String(body.cardType || 'Card').trim();
+
+      if (number.length < 13 || number.length > 19 || !luhnValid(number)) {
+        return res.status(400).json({ error: 'Card number is invalid' });
+      }
+      if (!holderName) {
+        return res.status(400).json({ error: 'Cardholder name is required' });
+      }
+      if (!validExpiry(month, year)) {
+        return res.status(400).json({ error: 'Card expiry is invalid' });
+      }
+      if (!(cvv.length === 3 || cvv.length === 4)) {
+        return res.status(400).json({ error: 'CVV is invalid' });
+      }
+      if (!razorpay.isConfigured()) {
+        return res.status(503).json({ error: 'Card saving is not configured on the server' });
+      }
+
+      const tokenRes = await razorpay.createToken({
+        number,
+        expiryMonth: String(month).padStart(2, '0'),
+        expiryYear: String(year),
+        cvv,
+        name: holderName,
+      });
+      if (!tokenRes.ok) {
+        const msg =
+          (tokenRes.data && tokenRes.data.error && tokenRes.data.error.description) ||
+          'Could not tokenize card';
+        return res.status(tokenRes.status >= 400 ? tokenRes.status : 502).json({ error: msg });
+      }
+
+      const tokenData = tokenRes.data || {};
+      const cardData = tokenData.card || {};
+      const network = detectCardNetwork(number);
+      const last4 = String(cardData.last4 || number.slice(-4)).slice(-4);
+      const resolvedType = String(cardData.type || cardType || 'Card');
+
+      const saved = await cardStore.save(customerId, {
+        tokenId: String(tokenData.id || ''),
+        network,
+        last4,
+        cardType: resolvedType.toLowerCase().includes('credit') ? 'Credit Card' : cardType,
+      });
+      return res.status(201).json(saved);
+    } catch (e) {
+      if (e && e.code === 'not_configured') {
+        return res.status(503).json({ error: 'Card saving is not configured on the server' });
+      }
+      if (e && e.code === 'unreachable') {
+        return res.status(502).json({ error: 'Could not reach payment gateway' });
+      }
+      return res.status(e.status || 500).json({ error: e.message || 'Could not save card' });
+    }
   },
 };
 

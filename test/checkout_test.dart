@@ -473,6 +473,60 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('Delivery partner tip row shows all five on one line (no wrap)', (
+    tester,
+  ) async {
+    for (final size in [const Size(320, 568), const Size(390, 844)]) {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      CartStore.resetForTests();
+      AddressStore.resetForTests();
+      PaymentStore.resetForTests();
+      CartStore.instance.add(_p);
+      AddressStore.instance.save(_addr);
+      await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
+      await _frames(tester, 4);
+      await tester.ensureVisible(find.byKey(const ValueKey('tip_20')));
+      await _frames(tester, 2);
+
+      const keys = [
+        ValueKey('tip_20'),
+        ValueKey('tip_30'),
+        ValueKey('tip_40'),
+        ValueKey('tip_50'),
+        ValueKey('tip_other'),
+      ];
+      final centers = [for (final k in keys) tester.getCenter(find.byKey(k))];
+      final dys = centers.map((c) => c.dy).toList();
+      final minDy = dys.reduce((a, b) => a < b ? a : b);
+      final maxDy = dys.reduce((a, b) => a > b ? a : b);
+      expect(maxDy - minDy, lessThanOrEqualTo(1.0), reason: 'wrap at $size');
+      for (final k in keys) {
+        final rect = tester.getRect(find.byKey(k));
+        expect(
+          rect.width,
+          greaterThanOrEqualTo(36),
+          reason: 'width $k @ $size',
+        );
+        expect(
+          rect.height,
+          greaterThanOrEqualTo(38),
+          reason: 'height $k @ $size',
+        );
+        expect(rect.left, greaterThanOrEqualTo(0), reason: 'left $k @ $size');
+        expect(
+          rect.right,
+          lessThanOrEqualTo(size.width + 0.5),
+          reason: 'right $k @ $size',
+        );
+      }
+      expect(tester.takeException(), isNull, reason: 'overflow at $size');
+      await _dispose(tester);
+    }
+  });
+
   testWidgets('Checkout 320 + 390 no overflow', (tester) async {
     for (final size in [const Size(320, 568), const Size(390, 844)]) {
       tester.view.physicalSize = size;

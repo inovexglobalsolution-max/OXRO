@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/detail/data/product_sizes.dart';
 import 'package:oxro/features/home/data/home_data.dart';
+import 'package:oxro/features/orders/data/bill_summary.dart';
 import 'package:oxro/features/orders/data/order_pricing.dart';
 import 'package:oxro/features/restaurants/data/restaurant.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
@@ -44,6 +45,7 @@ class MockOrder {
     this.deliveredAt,
     this.placedAt,
     this.bill,
+    this.billSummary,
     this.paymentStatus,
     this.paymentMethod,
     this.deliveryAddressSnapshot,
@@ -87,6 +89,9 @@ class MockOrder {
   /// Frozen bill snapshot; null on legacy/seeded orders.
   final OrderBill? bill;
 
+  /// Server-calculated bill summary; null on legacy/seeded orders.
+  final BillSummary? billSummary;
+
   /// Payment state from the server ('paid' | 'pending'); null on mocks.
   final String? paymentStatus;
   final String? paymentMethod;
@@ -95,7 +100,10 @@ class MockOrder {
   int get total => products.fold(0, (s, p) => s + p.price);
 
   /// Amount charged to the customer in paise (bill snapshot when present).
-  int get payablePaise => bill?.grandTotalPaise ?? total * 100;
+  int get payablePaise =>
+      billSummary?.finalAmountPayablePaise ??
+      bill?.grandTotalPaise ??
+      total * 100;
 }
 
 /// One tracking step (done/current/pending derived by index).
@@ -150,6 +158,11 @@ MockOrder? _orderFromMap(Map<String, dynamic> m) {
     placedAt: placedAt,
     bill: bill is Map
         ? OrderBill.fromJson(Map<String, dynamic>.from(bill))
+        : null,
+    billSummary: m['billSummary'] is Map
+        ? BillSummary.fromJson(
+            Map<String, dynamic>.from(m['billSummary'] as Map),
+          )
         : null,
     paymentStatus:
         (m['paymentStatus'] as String?) ?? m['payment_status'] as String?,
@@ -370,6 +383,7 @@ class OrderStore extends ChangeNotifier {
       ),
     ];
   }
+
   void _seed() => _orders.addAll(_seedDemoOrders());
 
   /// Server orders win on id match; seeded past history is appended so the
@@ -451,6 +465,7 @@ class OrderStore extends ChangeNotifier {
     String date = 'Today',
     DateTime? deliveredAt,
     OrderBill? bill,
+    BillSummary? billSummary,
     String? paymentMethod,
     Map<String, dynamic>? deliveryAddressSnapshot,
   }) {
@@ -467,6 +482,7 @@ class OrderStore extends ChangeNotifier {
         cutleryOptIn: cutleryOptIn,
         deliveredAt: deliveredAt,
         bill: bill,
+        billSummary: billSummary,
         paymentMethod: paymentMethod,
         deliveryAddressSnapshot: deliveryAddressSnapshot,
       ),

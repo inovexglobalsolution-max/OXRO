@@ -73,4 +73,30 @@ function getPayment(paymentId) {
   return call(`/payments/${encodeURIComponent(paymentId)}`);
 }
 
-module.exports = { isConfigured, createOrder, getPayment, setFetchForTests };
+/** Creates a card token. PAN/CVV must never be logged or persisted by callers. */
+function createToken({ number, expiryMonth, expiryYear, cvv, name, contact, email } = {}) {
+  return call('/tokens', {
+    method: 'POST',
+    body: {
+      contact: contact || '9999999999',
+      email: email || 'customer@oxro.in',
+      method: 'card',
+      card: {
+        number,
+        expiry_month: String(expiryMonth),
+        expiry_year: String(expiryYear),
+        cvv,
+        name: name || 'OXRO Customer',
+      },
+      authentication: { authentication_channel: 'browser' },
+    },
+  });
+}
+
+module.exports = {
+  isConfigured,
+  createOrder,
+  getPayment,
+  createToken,
+  setFetchForTests,
+};

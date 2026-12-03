@@ -75,7 +75,45 @@ class InvoicePdfService {
             'PAYMENT SUMMARY',
             style: pw.TextStyle(fontWeight: pw.FontWeight.bold),
           ),
-          if (bill != null) ...[
+          if (order.billSummary != null) ...[
+            _pdfRow(
+              'Item total',
+              'Rs ${(order.billSummary!.itemTotalPaise / 100).toStringAsFixed(2)}',
+            ),
+            if (order.billSummary!.totalGstPaise > 0)
+              _pdfRow(
+                'GST (govt. taxes)',
+                'Rs ${(order.billSummary!.totalGstPaise / 100).toStringAsFixed(2)}',
+              ),
+            _pdfRow(
+              'Delivery partner fee',
+              'Rs ${(order.billSummary!.deliveryPartnerFeePaise / 100).toStringAsFixed(2)}',
+            ),
+            _pdfRow(
+              'Platform fee',
+              'Rs ${(order.billSummary!.platformFeePaise / 100).toStringAsFixed(2)}',
+            ),
+            if (order.billSummary!.hasPayOnDelivery)
+              _pdfRow(
+                'Pay on delivery fee',
+                'Rs ${(order.billSummary!.payOnDeliveryFeePaise / 100).toStringAsFixed(2)}',
+              ),
+            _pdfRow(
+              'Grand Total',
+              'Rs ${(order.billSummary!.grandTotalPaise / 100).toStringAsFixed(2)}',
+              bold: true,
+            ),
+            if (order.billSummary!.cashRoundOffPaise > 0)
+              _pdfRow(
+                'Cash Round Off',
+                'Rs ${(order.billSummary!.cashRoundOffPaise / 100).toStringAsFixed(2)}',
+              ),
+            _pdfRow(
+              'To pay',
+              'Rs ${(order.billSummary!.finalAmountPayablePaise / 100).toStringAsFixed(2)}',
+              bold: true,
+            ),
+          ] else if (bill != null) ...[
             _pdfRow('Item total', 'Rs ${bill.itemSubtotalPaise ~/ 100}'),
             if (bill.packagingPaise > 0)
               _pdfRow('Packaging', 'Rs ${bill.packagingPaise ~/ 100}'),

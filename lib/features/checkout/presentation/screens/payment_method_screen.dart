@@ -1,11 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_svg/flutter_svg.dart';
 
 import 'package:oxro_pricing/oxro_pricing.dart';
 
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/payment_brand_icons.dart';
+import 'package:oxro/features/checkout/data/card_network.dart';
+import 'package:oxro/features/checkout/data/card_token_service.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
+import 'package:oxro/features/checkout/data/saved_card.dart';
 import 'package:oxro/features/checkout/presentation/widgets/cod_smart_change_dialog.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/wallet/data/wallet_store.dart';
@@ -19,7 +23,7 @@ const _stitchLine = Color(0xFFE2E8F0);
 const _stitchPink = Color(0xFFFFF9F6);
 const _stitchGreen = Color(0xFF059669);
 
-/// Premium Payment Methods screen — dedicated selection page inspired by
+/// Premium Payment Methods screen - dedicated selection page inspired by
 /// modern food-delivery flows. Keeps selection state in PaymentStore so
 /// checkout updates instantly when navigating back.
 class PaymentMethodScreen extends StatefulWidget {
@@ -40,6 +44,13 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
       vsync: this,
       duration: const Duration(milliseconds: 300),
     )..forward();
+    _loadSavedCards();
+  }
+
+  Future<void> _loadSavedCards() async {
+    final cards = await CardTokenService.instance.list();
+    if (!mounted) return;
+    PaymentStore.instance.setSavedCards(cards);
   }
 
   @override
@@ -48,9 +59,9 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
     super.dispose();
   }
 
-  void _pick(PaymentMethod m, String label, {String? upiApp}) {
+  void _pick(PaymentMethod m, String label, {String? upiApp, SavedCard? card}) {
     HapticFeedback.selectionClick();
-    PaymentStore.instance.select(m, label: label, upiApp: upiApp);
+    PaymentStore.instance.select(m, label: label, upiApp: upiApp, card: card);
     setState(() {});
     _anim.forward(from: 0.0);
   }
@@ -64,10 +75,10 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
 
   /// COD gate: mandatory OXRO Smart Change consent before selection.
   /// Declining (or dismissing) keeps the customer on payment selection
-  /// — COD is never selected without a server-confirmed activation.
+  /// - COD is never selected without a server-confirmed activation.
   Future<void> _selectCod(BuildContext context, PaymentStore pay) async {
     HapticFeedback.selectionClick();
-    // Consent already valid for the current quote → no duplicate popup.
+    // Consent already valid for the current quote -> no duplicate popup.
     if (pay.hasCodSmartChange && pay.codConsentAmountPaise == pay.toPayPaise) {
       _pick(PaymentMethod.cod, 'Cash on Delivery');
       return;
@@ -142,7 +153,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
               ),
             ),
             Text(
-              'Order ID: ${OrderStore.instance.all.isEmpty ? '—' : '#${OrderStore.instance.all.first.id}'}',
+              'Order ID: ${OrderStore.instance.all.isEmpty ? '-' : '#${OrderStore.instance.all.first.id}'}',
               key: const ValueKey('payment_method_order_id'),
               style: const TextStyle(
                 fontSize: 12.5,
@@ -210,7 +221,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                 ),
                 children: [
                   _AmountCard(amount: payStore.toPayPaise),
-                  // Recommended — top UPI apps + previously selected method.
+                  // Recommended - top UPI apps + previously selected method.
                   const _SectionTitle(
                     'RECOMMENDED',
                     showDot: true,
@@ -370,60 +381,85 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                     iconAsset: 'assets/images/payment_methods/visa.svg',
                     label: 'Add Credit Card',
                     selected: selectedLabel == 'Credit Card',
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            const CardEntryScreen(cardType: 'Credit Card'),
-                      ),
-                    ),
+                    onTap: () async {
+                      final card = await Navigator.of(context).push<SavedCard>(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              const CardEntryScreen(cardType: 'Credit Card'),
+                        ),
+                      );
+                      if (!mounted || card == null) return;
+                      PaymentStore.instance.addSavedCard(card);
+                      _pick(PaymentMethod.card, card.displayLabel, card: card);
+                    },
                   ),
                   _PremiumRow(
                     iconAsset: 'assets/images/payment_methods/mastercard.svg',
                     label: 'Add Debit Card',
                     selected: selectedLabel == 'Debit Card',
-                    onTap: () => Navigator.of(context).push(
-                      MaterialPageRoute(
-                        builder: (_) =>
-                            const CardEntryScreen(cardType: 'Debit Card'),
-                      ),
-                    ),
+                    onTap: () async {
+                      final card = await Navigator.of(context).push<SavedCard>(
+                        MaterialPageRoute(
+                          builder: (_) =>
+                              const CardEntryScreen(cardType: 'Debit Card'),
+                        ),
+                      );
+                      if (!mounted || card == null) return;
+                      PaymentStore.instance.addSavedCard(card);
+                      _pick(PaymentMethod.card, card.displayLabel, card: card);
+                    },
                   ),
-                  // Saved Cards placeholder
-                  Padding(
-                    padding: const EdgeInsets.symmetric(vertical: 4),
-                    child: Container(
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 14,
-                        vertical: 12,
+                  if (payStore.savedCards.isNotEmpty) ...[
+                    const SizedBox(height: 4),
+                    const _SectionTitle('SAVED CARDS'),
+                    for (final card in payStore.savedCards)
+                      _SavedCardRow(
+                        card: card,
+                        selected:
+                            selectedMethod == PaymentMethod.card &&
+                            payStore.selectedCard?.id == card.id,
+                        onTap: () => _pick(
+                          PaymentMethod.card,
+                          card.displayLabel,
+                          card: card,
+                        ),
                       ),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFF8FAFC),
-                        borderRadius: BorderRadius.circular(12),
-                        border: Border.all(color: const Color(0xFFE5EBF2)),
-                      ),
-                      child: const Row(
-                        children: [
-                          Icon(
-                            Icons.lock_outline_rounded,
-                            size: 16,
-                            color: Color(0xFF1769FF),
-                          ),
-                          SizedBox(width: 8),
-                          Expanded(
-                            child: Text(
-                              'Saved cards are tokenized securely '
-                              'via the payment gateway.',
-                              style: TextStyle(
-                                fontSize: 11.5,
-                                color: Color(0xFF62758A),
-                                height: 1.35,
+                  ] else
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 4),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 14,
+                          vertical: 12,
+                        ),
+                        decoration: BoxDecoration(
+                          color: const Color(0xFFF8FAFC),
+                          borderRadius: BorderRadius.circular(12),
+                          border: Border.all(color: const Color(0xFFE5EBF2)),
+                        ),
+                        child: const Row(
+                          children: [
+                            Icon(
+                              Icons.lock_outline_rounded,
+                              size: 16,
+                              color: Color(0xFF1769FF),
+                            ),
+                            SizedBox(width: 8),
+                            Expanded(
+                              child: Text(
+                                'Saved cards are tokenized securely '
+                                'via the payment gateway.',
+                                style: TextStyle(
+                                  fontSize: 11.5,
+                                  color: Color(0xFF62758A),
+                                  height: 1.35,
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
                       ),
                     ),
-                  ),
 
                   // Wallets
                   const SizedBox(height: 8),
@@ -440,7 +476,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                         ScaffoldMessenger.of(context).showSnackBar(
                           const SnackBar(
                             content: Text(
-                              'Insufficient wallet balance — top up',
+                              'Insufficient wallet balance - top up',
                             ),
                           ),
                         );
@@ -1043,6 +1079,159 @@ class _SelectedCheck extends StatelessWidget {
   }
 }
 
+class _SavedCardRow extends StatelessWidget {
+  const _SavedCardRow({
+    required this.card,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final SavedCard card;
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: AnimatedContainer(
+        key: ValueKey('saved_card_${card.id}'),
+        duration: const Duration(milliseconds: 220),
+        curve: Curves.easeOutCubic,
+        decoration: BoxDecoration(
+          gradient: selected
+              ? const LinearGradient(
+                  colors: [Colors.white, _stitchPink],
+                  begin: Alignment.topLeft,
+                  end: Alignment.bottomRight,
+                )
+              : null,
+          color: selected ? null : Colors.white,
+          borderRadius: BorderRadius.circular(20),
+          border: Border.all(
+            color: selected ? _stitchAccent : _stitchLine,
+            width: selected ? 2 : 1,
+          ),
+          boxShadow: [
+            BoxShadow(
+              color: selected
+                  ? _stitchAccent.withValues(alpha: 0.18)
+                  : const Color(0xFF102A43).withValues(alpha: 0.03),
+              blurRadius: selected ? 18 : 10,
+              offset: const Offset(0, 4),
+            ),
+          ],
+        ),
+        child: Material(
+          color: Colors.transparent,
+          child: InkWell(
+            borderRadius: BorderRadius.circular(16),
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
+              child: Row(
+                children: [
+                  _CardNetworkBadge(network: card.network, size: 48),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Text(
+                          '${card.network.label} ${card.cardType}',
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w800,
+                            color: _stitchInk,
+                            letterSpacing: -0.2,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          card.maskedNumber,
+                          key: ValueKey('saved_card_last4_${card.id}'),
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            fontSize: 12,
+                            color: _stitchMuted,
+                            fontWeight: FontWeight.w600,
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                  AnimatedSwitcher(
+                    duration: const Duration(milliseconds: 220),
+                    switchInCurve: Curves.easeOutBack,
+                    child: selected
+                        ? const _SelectedCheck(key: ValueKey('check'))
+                        : Container(
+                            key: const ValueKey('empty'),
+                            width: 22,
+                            height: 22,
+                            decoration: BoxDecoration(
+                              shape: BoxShape.circle,
+                              border: Border.all(
+                                color: _stitchLine,
+                                width: 1.5,
+                              ),
+                            ),
+                          ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+class _CardNetworkBadge extends StatelessWidget {
+  const _CardNetworkBadge({required this.network, this.size = 48});
+
+  final CardNetwork network;
+  final double size;
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = network.asset;
+    return Container(
+      width: size,
+      height: size,
+      alignment: Alignment.center,
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: _stitchLine),
+      ),
+      child: asset.isNotEmpty
+          ? SvgPicture.asset(
+              asset,
+              width: size * 0.72,
+              height: size * 0.52,
+              fit: BoxFit.contain,
+            )
+          : Text(
+              network == CardNetwork.rupay ? 'RuPay' : 'CARD',
+              style: TextStyle(
+                fontSize: network == CardNetwork.rupay ? 10 : 9,
+                fontWeight: FontWeight.w900,
+                color: network == CardNetwork.rupay
+                    ? const Color(0xFF0F4C81)
+                    : _stitchMuted,
+              ),
+            ),
+    );
+  }
+}
+
 class _StickyConfirm extends StatefulWidget {
   const _StickyConfirm({required this.context});
   final BuildContext context;
@@ -1060,7 +1249,7 @@ class _StickyConfirmState extends State<_StickyConfirm> {
     'Net Banking' => 'BANK',
     'Cash on Delivery' => 'COD',
     'OXO Money' || 'Other Wallet' => 'WALLET',
-    _ => 'PAYMENT',
+    _ => label.contains('••••') ? 'CARD' : 'PAYMENT',
   };
 
   @override
@@ -1212,29 +1401,145 @@ class _CardEntryScreenState extends State<CardEntryScreen> {
   final _name = TextEditingController();
   final _expiry = TextEditingController();
   final _cvv = TextEditingController();
+  final _numberFocus = FocusNode();
+  final _nameFocus = FocusNode();
+  final _expiryFocus = FocusNode();
+  final _cvvFocus = FocusNode();
 
-  bool get _valid {
-    final num = _number.text.trim();
-    final exp = _expiry.text.trim();
-    final cvv = _cvv.text.trim();
-    return num.length >= 13 &&
-        _name.text.trim().isNotEmpty &&
-        exp.length == 5 &&
-        exp.contains('/') &&
-        cvv.length >= 3;
+  bool _submitted = false;
+  bool _saving = false;
+  String? _saveError;
+  final Set<String> _touched = <String>{};
+
+  @override
+  void initState() {
+    super.initState();
+    for (final c in [_number, _name, _expiry, _cvv]) {
+      c.addListener(_onChanged);
+    }
+    _numberFocus.addListener(() => _markTouched('number', _numberFocus));
+    _nameFocus.addListener(() => _markTouched('name', _nameFocus));
+    _expiryFocus.addListener(() => _markTouched('expiry', _expiryFocus));
+    _cvvFocus.addListener(() => _markTouched('cvv', _cvvFocus));
+  }
+
+  void _markTouched(String key, FocusNode node) {
+    if (!node.hasFocus) {
+      setState(() => _touched.add(key));
+    }
+  }
+
+  void _onChanged() {
+    if (mounted) setState(() => _saveError = null);
   }
 
   @override
   void dispose() {
-    _number.dispose();
-    _name.dispose();
-    _expiry.dispose();
-    _cvv.dispose();
+    for (final c in [_number, _name, _expiry, _cvv]) {
+      c.removeListener(_onChanged);
+      c.dispose();
+    }
+    for (final f in [_numberFocus, _nameFocus, _expiryFocus, _cvvFocus]) {
+      f.dispose();
+    }
     super.dispose();
+  }
+
+  String get _digits => CardNetworkDetector.digitsOnly(_number.text);
+  CardNetwork get _network => CardNetworkDetector.detect(_digits);
+
+  String? _numberError() {
+    final d = _digits;
+    if (d.isEmpty) return 'Card number is required';
+    if (d.length < 13) return 'Enter a valid card number';
+    if (!CardNetworkDetector.isValidLength(_network, d)) {
+      return 'Enter a valid card number';
+    }
+    if (!CardNetworkDetector.luhnValid(d)) return 'Card number is invalid';
+    return null;
+  }
+
+  String? _nameError() {
+    if (_name.text.trim().isEmpty) return 'Cardholder name is required';
+    return null;
+  }
+
+  String? _expiryError() {
+    final v = _expiry.text.trim();
+    if (v.isEmpty) return 'Expiry is required';
+    final p = CardNetworkDetector.parseExpiry(v);
+    if (p == null) return 'Enter a valid MM/YY';
+    if (CardNetworkDetector.isExpired(v, DateTime.now())) {
+      return 'Card has expired';
+    }
+    return null;
+  }
+
+  String? _cvvError() {
+    final v = CardNetworkDetector.digitsOnly(_cvv.text);
+    if (v.isEmpty) return 'CVV is required';
+    if (!CardNetworkDetector.cvvValid(v, _network)) return 'Enter a valid CVV';
+    return null;
+  }
+
+  bool get _valid =>
+      _numberError() == null &&
+      _nameError() == null &&
+      _expiryError() == null &&
+      _cvvError() == null;
+
+  bool _showError(String key, String? error) {
+    if (error == null) return false;
+    if (_submitted) return true;
+    if (_touched.contains(key)) return true;
+    final text = switch (key) {
+      'number' => _number.text,
+      'name' => _name.text,
+      'expiry' => _expiry.text,
+      'cvv' => _cvv.text,
+      _ => '',
+    };
+    return text.isNotEmpty;
+  }
+
+  Future<void> _save() async {
+    setState(() {
+      _submitted = true;
+      _saveError = null;
+    });
+    if (!_valid || _saving) return;
+    setState(() => _saving = true);
+    try {
+      final d = _digits;
+      final p = CardNetworkDetector.parseExpiry(_expiry.text)!;
+      final card = await CardTokenService.instance.tokenize(
+        number: d,
+        expiryMonth: p.$1.toString().padLeft(2, '0'),
+        expiryYear: p.$2.toString(),
+        cvv: CardNetworkDetector.digitsOnly(_cvv.text),
+        holderName: _name.text.trim(),
+        cardType: widget.cardType,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(card);
+    } catch (e) {
+      if (!mounted) return;
+      setState(() {
+        _saving = false;
+        _saveError = e.toString().replaceFirst('Exception: ', '');
+      });
+    }
   }
 
   @override
   Widget build(BuildContext context) {
+    final numberError = _numberError();
+    final nameError = _nameError();
+    final expiryError = _expiryError();
+    final cvvError = _cvvError();
+    final network = _network;
+    final showNetwork = network != CardNetwork.unknown;
+
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: AppBar(
@@ -1243,7 +1548,7 @@ class _CardEntryScreenState extends State<CardEntryScreen> {
         title: Text('${widget.cardType} Details'),
         leading: IconButton(
           icon: const Icon(Icons.arrow_back_rounded, color: Color(0xFF102A43)),
-          onPressed: () => Navigator.of(context).pop(),
+          onPressed: _saving ? null : () => Navigator.of(context).pop(),
         ),
       ),
       body: SingleChildScrollView(
@@ -1263,23 +1568,46 @@ class _CardEntryScreenState extends State<CardEntryScreen> {
             _field(
               'Card Number',
               _number,
+              fieldKey: const ValueKey('card_number_field'),
+              focusNode: _numberFocus,
               keyboard: TextInputType.number,
               hint: '1234 5678 9012 3456',
+              errorText: _showError('number', numberError) ? numberError : null,
+              suffix: showNetwork
+                  ? _InlineNetworkBadge(
+                      key: const ValueKey('card_network_badge'),
+                      network: network,
+                    )
+                  : null,
               inputFormatters: [
                 FilteringTextInputFormatter.digitsOnly,
                 _CardNumberFormatter(),
                 LengthLimitingTextInputFormatter(19),
               ],
             ),
-            _field('Cardholder Name', _name, hint: 'Your name as on card'),
+            _field(
+              'Cardholder Name',
+              _name,
+              fieldKey: const ValueKey('card_name_field'),
+              focusNode: _nameFocus,
+              hint: 'Your name as on card',
+              errorText: _showError('name', nameError) ? nameError : null,
+              textCapitalization: TextCapitalization.words,
+            ),
             Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Expanded(
                   child: _field(
                     'Expiry (MM/YY)',
                     _expiry,
+                    fieldKey: const ValueKey('card_expiry_field'),
+                    focusNode: _expiryFocus,
                     keyboard: TextInputType.number,
                     hint: 'MM/YY',
+                    errorText: _showError('expiry', expiryError)
+                        ? expiryError
+                        : null,
                     inputFormatters: [
                       FilteringTextInputFormatter.allow(RegExp(r'[0-9/]')),
                       LengthLimitingTextInputFormatter(5),
@@ -1292,9 +1620,12 @@ class _CardEntryScreenState extends State<CardEntryScreen> {
                   child: _field(
                     'CVV',
                     _cvv,
+                    fieldKey: const ValueKey('card_cvv_field'),
+                    focusNode: _cvvFocus,
                     keyboard: TextInputType.number,
                     hint: '123',
                     obscure: true,
+                    errorText: _showError('cvv', cvvError) ? cvvError : null,
                     inputFormatters: [
                       FilteringTextInputFormatter.digitsOnly,
                       LengthLimitingTextInputFormatter(4),
@@ -1303,29 +1634,50 @@ class _CardEntryScreenState extends State<CardEntryScreen> {
                 ),
               ],
             ),
-            const SizedBox(height: 24),
+            if (_saveError != null) ...[
+              Padding(
+                padding: const EdgeInsets.only(bottom: 12),
+                child: Text(
+                  _saveError!,
+                  key: const ValueKey('card_save_error'),
+                  style: const TextStyle(
+                    color: Color(0xFFDC2626),
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                  ),
+                ),
+              ),
+            ],
+            const SizedBox(height: 8),
             FilledButton(
-              onPressed: _valid
-                  ? () {
-                      Navigator.of(context).pop();
-                      PaymentStore.instance.select(
-                        PaymentMethod.card,
-                        label: widget.cardType,
-                      );
-                    }
-                  : null,
+              key: const ValueKey('card_save_button'),
+              onPressed: (_valid && !_saving) ? _save : null,
               style: FilledButton.styleFrom(
                 backgroundColor: const Color(0xFFFF6A00),
+                disabledBackgroundColor: const Color(0xFFFFB380),
                 foregroundColor: Colors.white,
+                disabledForegroundColor: Colors.white,
                 minimumSize: const Size.fromHeight(52),
                 shape: RoundedRectangleBorder(
                   borderRadius: BorderRadius.circular(14),
                 ),
               ),
-              child: const Text(
-                'Save & Continue',
-                style: TextStyle(fontWeight: FontWeight.w900, fontSize: 16),
-              ),
+              child: _saving
+                  ? const SizedBox(
+                      width: 22,
+                      height: 22,
+                      child: CircularProgressIndicator(
+                        strokeWidth: 2.4,
+                        valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                      ),
+                    )
+                  : const Text(
+                      'Save & Continue',
+                      style: TextStyle(
+                        fontWeight: FontWeight.w900,
+                        fontSize: 16,
+                      ),
+                    ),
             ),
           ],
         ),
@@ -1336,9 +1688,14 @@ class _CardEntryScreenState extends State<CardEntryScreen> {
   Widget _field(
     String label,
     TextEditingController c, {
+    required Key fieldKey,
+    FocusNode? focusNode,
     bool obscure = false,
     String? hint,
+    String? errorText,
+    Widget? suffix,
     TextInputType? keyboard = TextInputType.text,
+    TextCapitalization textCapitalization = TextCapitalization.none,
     List<TextInputFormatter>? inputFormatters,
   }) => Padding(
     padding: const EdgeInsets.only(bottom: 16),
@@ -1355,12 +1712,27 @@ class _CardEntryScreenState extends State<CardEntryScreen> {
         ),
         const SizedBox(height: 6),
         TextField(
+          key: fieldKey,
           controller: c,
+          focusNode: focusNode,
           obscureText: obscure,
           keyboardType: keyboard,
+          textCapitalization: textCapitalization,
           inputFormatters: inputFormatters,
+          onChanged: (_) => setState(() {}),
           decoration: InputDecoration(
             hintText: hint,
+            errorText: errorText,
+            suffixIcon: suffix == null
+                ? null
+                : Padding(
+                    padding: const EdgeInsets.only(right: 10),
+                    child: suffix,
+                  ),
+            suffixIconConstraints: const BoxConstraints(
+              minHeight: 24,
+              minWidth: 24,
+            ),
             filled: true,
             fillColor: Colors.white,
             contentPadding: const EdgeInsets.symmetric(
@@ -1373,12 +1745,29 @@ class _CardEntryScreenState extends State<CardEntryScreen> {
             ),
             enabledBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
-              borderSide: const BorderSide(color: Color(0xFFE5EBF2)),
+              borderSide: BorderSide(
+                color: errorText != null
+                    ? const Color(0xFFDC2626)
+                    : const Color(0xFFE5EBF2),
+              ),
             ),
             focusedBorder: OutlineInputBorder(
               borderRadius: BorderRadius.circular(14),
+              borderSide: BorderSide(
+                color: errorText != null
+                    ? const Color(0xFFDC2626)
+                    : const Color(0xFFFF6A00),
+                width: 1.5,
+              ),
+            ),
+            errorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
+              borderSide: const BorderSide(color: Color(0xFFDC2626)),
+            ),
+            focusedErrorBorder: OutlineInputBorder(
+              borderRadius: BorderRadius.circular(14),
               borderSide: const BorderSide(
-                color: Color(0xFFFF6A00),
+                color: Color(0xFFDC2626),
                 width: 1.5,
               ),
             ),
@@ -1389,22 +1778,80 @@ class _CardEntryScreenState extends State<CardEntryScreen> {
   );
 }
 
+class _InlineNetworkBadge extends StatelessWidget {
+  const _InlineNetworkBadge({super.key, required this.network});
+  final CardNetwork network;
+
+  @override
+  Widget build(BuildContext context) {
+    final asset = network.asset;
+    if (asset.isNotEmpty) {
+      return Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          SvgPicture.asset(asset, width: 34, height: 22, fit: BoxFit.contain),
+          const SizedBox(width: 6),
+          Text(
+            network.label,
+            style: const TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              color: Color(0xFF102A43),
+            ),
+          ),
+        ],
+      );
+    }
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0xFFEFF6FF),
+        borderRadius: BorderRadius.circular(8),
+      ),
+      child: Text(
+        network.label,
+        style: const TextStyle(
+          fontSize: 10,
+          fontWeight: FontWeight.w900,
+          color: Color(0xFF0F4C81),
+        ),
+      ),
+    );
+  }
+}
+
 class _CardNumberFormatter extends TextInputFormatter {
   @override
   TextEditingValue formatEditUpdate(
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    final text = newValue.text.replaceAll(RegExp(r'\s+'), '');
-    final formatted = <String>[];
-    for (var i = 0; i < text.length && i < 16; i += 4) {
-      final end = (i + 4 < text.length) ? i + 4 : text.length;
-      formatted.add(text.substring(i, end));
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final capped = digits.length > 16 ? digits.substring(0, 16) : digits;
+    final buf = StringBuffer();
+    for (var i = 0; i < capped.length; i++) {
+      if (i > 0 && i % 4 == 0) buf.write(' ');
+      buf.write(capped[i]);
     }
-    final result = formatted.join(' ');
-    final offset = result.length > oldValue.text.length
-        ? result.length
-        : oldValue.selection.baseOffset;
+    final result = buf.toString();
+
+    // Map cursor by counting digits before cursor in newValue.
+    final selectionIndex = newValue.selection.end.clamp(
+      0,
+      newValue.text.length,
+    );
+    var digitsBeforeCursor = 0;
+    for (var i = 0; i < selectionIndex; i++) {
+      if (RegExp(r'\d').hasMatch(newValue.text[i])) digitsBeforeCursor++;
+    }
+    digitsBeforeCursor = digitsBeforeCursor.clamp(0, capped.length);
+
+    var offset = 0;
+    var seenDigits = 0;
+    while (offset < result.length && seenDigits < digitsBeforeCursor) {
+      if (RegExp(r'\d').hasMatch(result[offset])) seenDigits++;
+      offset++;
+    }
     return TextEditingValue(
       text: result,
       selection: TextSelection.collapsed(
@@ -1420,14 +1867,29 @@ class _ExpiryFormatter extends TextInputFormatter {
     TextEditingValue oldValue,
     TextEditingValue newValue,
   ) {
-    final text = newValue.text.replaceAll('/', '');
-    String result = text;
-    if (text.length >= 3) {
-      result = '${text.substring(0, 2)}/${text.substring(2)}';
+    final digits = newValue.text.replaceAll(RegExp(r'\D'), '');
+    final capped = digits.length > 4 ? digits.substring(0, 4) : digits;
+    String result;
+    if (capped.length <= 2) {
+      result = capped;
+    } else {
+      result = '${capped.substring(0, 2)}/${capped.substring(2)}';
     }
-    int offset = newValue.selection.baseOffset;
-    if (result.length > oldValue.text.length && result.contains('/')) {
-      offset += 1;
+
+    final selectionIndex = newValue.selection.end.clamp(
+      0,
+      newValue.text.length,
+    );
+    var digitsBeforeCursor = 0;
+    for (var i = 0; i < selectionIndex; i++) {
+      if (RegExp(r'\d').hasMatch(newValue.text[i])) digitsBeforeCursor++;
+    }
+    digitsBeforeCursor = digitsBeforeCursor.clamp(0, capped.length);
+    var offset = 0;
+    var seenDigits = 0;
+    while (offset < result.length && seenDigits < digitsBeforeCursor) {
+      if (RegExp(r'\d').hasMatch(result[offset])) seenDigits++;
+      offset++;
     }
     return TextEditingValue(
       text: result,

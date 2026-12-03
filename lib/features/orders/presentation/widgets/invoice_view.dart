@@ -654,6 +654,7 @@ class _InvoiceViewState extends State<InvoiceView> {
     final donationPaise = bill?.donationPaise ?? 0;
     final discountPaise = bill?.discountPaise ?? 0;
     final grandTotalPaise = bill?.grandTotalPaise ?? itemTotalPaise;
+    final summary = order.billSummary;
 
     return _card(
       context,
@@ -696,30 +697,84 @@ class _InvoiceViewState extends State<InvoiceView> {
             color: OrderDetailsStyle.blue.withValues(alpha: 0.3),
           ),
           const SizedBox(height: 12),
-          _billRow('Item total', itemTotalPaise),
-          if (packagingPaise > 0)
-            _billRow('Restaurant packaging', packagingPaise),
-          if (taxPaise > 0) _billRow('GST (govt. taxes)', taxPaise),
-          _billRow('Delivery partner fee', deliveryPaise),
-          if (smallCartPaise > 0) _billRow('Small cart fee', smallCartPaise),
-          _billRow('Platform fee', platformPaise),
-          if (tipPaise > 0) _billRow('Delivery partner tip', tipPaise),
-          if (donationPaise > 0)
-            _billRow('OXRO Foundation donation', donationPaise),
-          if (discountPaise > 0) _billRow('Discount', -discountPaise),
-          const SizedBox(height: 4),
-          const SizedBox(
-            height: 1,
-            width: double.infinity,
-            child: CustomPaint(painter: OrderDashedLine()),
-          ),
-          const SizedBox(height: 8),
-          _billRow('Grand Total', grandTotalPaise, bold: true),
-          const SizedBox(height: 4),
-          _billRow('To pay', order.payablePaise, primary: true),
+          if (summary != null) ...[
+            _billRow('Item total', summary.itemTotalPaise),
+            if (summary.totalGstPaise > 0)
+              _billRow('GST (govt. taxes)', summary.totalGstPaise),
+            _billRow('Delivery partner fee', summary.deliveryPartnerFeePaise),
+            _billRow('Platform fee', summary.platformFeePaise),
+            if (summary.hasPayOnDelivery)
+              _billRow('Pay on delivery fee', summary.payOnDeliveryFeePaise),
+            const SizedBox(height: 4),
+            const SizedBox(
+              height: 1,
+              width: double.infinity,
+              child: CustomPaint(painter: OrderDashedLine()),
+            ),
+            const SizedBox(height: 8),
+            _billRow('Grand Total', summary.grandTotalPaise, bold: true),
+            if (summary.cashRoundOffPaise > 0)
+              _billRow(
+                'Cash Round Off',
+                summary.cashRoundOffPaise,
+                keyName: 'invoice_cash_round_off',
+              ),
+            const SizedBox(height: 4),
+            _billRow(
+              'To pay',
+              summary.finalAmountPayablePaise,
+              keyName: 'invoice_final_amount',
+              primary: true,
+            ),
+          ] else ...[
+            _billRow('Item total', itemTotalPaise),
+            if (packagingPaise > 0)
+              _billRow('Restaurant packaging', packagingPaise),
+            if (taxPaise > 0) _billRow('GST (govt. taxes)', taxPaise),
+            _billRow('Delivery partner fee', deliveryPaise),
+            if (smallCartPaise > 0) _billRow('Small cart fee', smallCartPaise),
+            _billRow('Platform fee', platformPaise),
+            if (tipPaise > 0) _billRow('Delivery partner tip', tipPaise),
+            if (donationPaise > 0)
+              _billRow('OXRO Foundation donation', donationPaise),
+            if (discountPaise > 0) _billRow('Discount', -discountPaise),
+            const SizedBox(height: 4),
+            const SizedBox(
+              height: 1,
+              width: double.infinity,
+              child: CustomPaint(painter: OrderDashedLine()),
+            ),
+            const SizedBox(height: 8),
+            _billRow('Grand Total', grandTotalPaise, bold: true),
+            const SizedBox(height: 4),
+            _billRow('To pay', order.payablePaise, primary: true),
+          ],
         ],
       ),
     );
+  }
+
+  static String _money(int paise) {
+    final negative = paise < 0;
+    final abs = paise.abs();
+    final raw = (abs ~/ 100).toString();
+    final reversed = raw.split('').reversed.toList();
+    final groups = <String>[
+      reversed
+          .sublist(0, reversed.length < 3 ? reversed.length : 3)
+          .reversed
+          .join(),
+    ];
+    for (var i = 3; i < reversed.length; i += 2) {
+      groups.add(
+        reversed
+            .sublist(i, i + 2 > reversed.length ? reversed.length : i + 2)
+            .reversed
+            .join(),
+      );
+    }
+    final grouped = groups.reversed.join(',');
+    return '${negative ? '-' : ''}₹$grouped.${(abs % 100).toString().padLeft(2, '0')}';
   }
 
   Widget _billRow(
@@ -727,9 +782,11 @@ class _InvoiceViewState extends State<InvoiceView> {
     int paise, {
     bool bold = false,
     bool primary = false,
+    String? keyName,
   }) {
     final size = primary ? 16.0 : (bold ? 15.0 : 13.0);
     return Padding(
+      key: keyName == null ? null : ValueKey(keyName),
       padding: const EdgeInsets.only(bottom: 8),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -749,7 +806,7 @@ class _InvoiceViewState extends State<InvoiceView> {
           ),
           const SizedBox(width: 8),
           Text(
-            OrderDetailsStyle.money(paise),
+            _money(paise),
             style: OrderDetailsStyle.text(
               size,
               color: primary ? OrderDetailsStyle.navy : OrderDetailsStyle.ink,

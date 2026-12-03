@@ -619,3 +619,17 @@ create table if not exists support_calls (
 create index if not exists idx_support_calls_customer on support_calls (customer_id, created_at desc);
 create index if not exists idx_support_calls_ticket on support_calls (ticket_id);
 alter table support_calls enable row level security;
+
+-- ============================================================ Saved payment cards (tokenized)
+-- Only opaque token/reference + brand/last4 stored. Never store PAN/CVV.
+create table if not exists saved_cards (
+  id text primary key,
+  customer_id text not null references customers (customer_id) on delete cascade,
+  token_id text not null,
+  network text not null default 'unknown',
+  last4 text not null,
+  card_type text not null default 'Card',
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_saved_cards_customer on saved_cards (customer_id, created_at desc);
+alter table saved_cards enable row level security;

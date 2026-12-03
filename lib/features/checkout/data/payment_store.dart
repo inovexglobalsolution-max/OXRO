@@ -3,6 +3,7 @@ import 'package:oxro_pricing/oxro_pricing.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
 import 'package:oxro/features/cart/data/cart_store.dart';
+import 'package:oxro/features/checkout/data/saved_card.dart';
 import 'package:oxro/features/coupons/data/coupon_store.dart';
 import 'package:oxro/features/premium/data/premium_store.dart';
 import 'package:oxro/features/pricing/data/pricing_config_store.dart';
@@ -48,12 +49,16 @@ class PaymentStore extends ChangeNotifier {
     instance._codTxnId = null;
     instance._codWalletCreditPaise = 0;
     instance._codConsentAmountPaise = 0;
+    instance._savedCards = <SavedCard>[];
+    instance._selectedCard = null;
     PricingConfigStore.instance.resetToInitial();
     instance.notifyListeners();
   }
 
   PaymentMethod _method = PaymentMethod.upi;
   String _paymentLabel = paymentLabels[PaymentMethod.upi]!;
+  List<SavedCard> _savedCards = <SavedCard>[];
+  SavedCard? _selectedCard;
 
   /// Which UPI app the customer picked for the direct intent path
   /// ('gpay' | 'phonepe' | 'paytm' | 'whatsapp' | 'any'), or null when the
@@ -128,6 +133,26 @@ class PaymentStore extends ChangeNotifier {
 
   /// The selected UPI app for the direct-intent path, or null.
   String? get upiApp => _upiApp;
+
+  List<SavedCard> get savedCards => List.unmodifiable(_savedCards);
+  SavedCard? get selectedCard => _selectedCard;
+
+  void setSavedCards(List<SavedCard> cards) {
+    _savedCards = List<SavedCard>.from(cards);
+    if (_selectedCard != null) {
+      final match = _savedCards.where((c) => c.id == _selectedCard!.id);
+      _selectedCard = match.isEmpty ? null : match.first;
+      if (_selectedCard == null && _method == PaymentMethod.card) {
+        _paymentLabel = paymentLabels[PaymentMethod.card]!;
+      }
+    }
+    notifyListeners();
+  }
+
+  void addSavedCard(SavedCard card) {
+    _savedCards = [card, ..._savedCards.where((c) => c.id != card.id)];
+    notifyListeners();
+  }
 
   /// Foundation donation in rupees.
   int get donation => _donationPaise ~/ 100;
@@ -234,11 +259,19 @@ class PaymentStore extends ChangeNotifier {
     notifyListeners();
   }
 
-  void select(PaymentMethod m, {String? label, String? upiApp}) {
+  void select(
+    PaymentMethod m, {
+    String? label,
+    String? upiApp,
+    SavedCard? card,
+  }) {
     _method = m;
     _upiApp = m == PaymentMethod.upi ? upiApp : null;
+    _selectedCard = m == PaymentMethod.card ? card : null;
     if (label != null) {
       _paymentLabel = label;
+    } else if (card != null) {
+      _paymentLabel = card.displayLabel;
     } else {
       _paymentLabel = paymentLabels[m] ?? _paymentLabel;
     }

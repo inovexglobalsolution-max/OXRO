@@ -65,10 +65,10 @@ Future<void> reveal(WidgetTester tester, Finder finder) async {
   final height = size.height;
   for (var i = 0; i < 10; i++) {
     final rect = tester.getRect(finder);
-    if (rect.top >= 190 && rect.bottom <= height - 20) return;
+    if (rect.top >= 240 && rect.bottom <= height - 20) return;
     double delta;
-    if (rect.top < 190) {
-      delta = (190 - rect.top + 60).clamp(0.0, 420.0);
+    if (rect.top < 240) {
+      delta = (240 - rect.top + 60).clamp(0.0, 420.0);
     } else {
       delta = -(rect.top - (height - 220)).clamp(0.0, 420.0);
     }
