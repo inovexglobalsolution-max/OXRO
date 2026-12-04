@@ -57,8 +57,16 @@ class _InvoiceViewState extends State<InvoiceView> {
     if (_downloading) return;
     setState(() => _downloading = true);
     try {
-      await InvoicePdfService.saveInvoice(widget.orderId);
-      if (mounted) showOxroSnack(context, 'Invoice downloaded');
+      final file = await InvoicePdfService.saveInvoice(widget.orderId);
+      if (mounted) {
+        final opened = await InvoicePdfService.openPdf(file);
+        if (mounted) {
+          showOxroSnack(
+            context,
+            opened ? 'Invoice opened' : 'Invoice downloaded',
+          );
+        }
+      }
     } catch (_) {
       if (mounted) showOxroSnack(context, 'Could not download invoice');
     } finally {
@@ -699,12 +707,19 @@ class _InvoiceViewState extends State<InvoiceView> {
           const SizedBox(height: 12),
           if (summary != null) ...[
             _billRow('Item total', summary.itemTotalPaise),
-            if (summary.totalGstPaise > 0)
-              _billRow('GST (govt. taxes)', summary.totalGstPaise),
-            _billRow('Delivery partner fee', summary.deliveryPartnerFeePaise),
+            _billRow('GST (govt. taxes)', summary.totalGstPaise),
+            _billRow(
+              'Delivery partner fee',
+              summary.deliveryPartnerFeePaise,
+              displayValue: summary.deliveryPartnerFeePaise == 0
+                  ? 'FREE'
+                  : null,
+            ),
             _billRow('Platform fee', summary.platformFeePaise),
             if (summary.hasPayOnDelivery)
               _billRow('Pay on delivery fee', summary.payOnDeliveryFeePaise),
+            if (summary.productDiscountPaise > 0)
+              _billRow('Coupon', -summary.productDiscountPaise),
             const SizedBox(height: 4),
             const SizedBox(
               height: 1,
@@ -713,7 +728,7 @@ class _InvoiceViewState extends State<InvoiceView> {
             ),
             const SizedBox(height: 8),
             _billRow('Grand Total', summary.grandTotalPaise, bold: true),
-            if (summary.cashRoundOffPaise > 0)
+            if (summary.cashRoundOffPaise != 0)
               _billRow(
                 'Cash Round Off',
                 summary.cashRoundOffPaise,
@@ -783,6 +798,8 @@ class _InvoiceViewState extends State<InvoiceView> {
     bool bold = false,
     bool primary = false,
     String? keyName,
+    Color? valueColor,
+    String? displayValue,
   }) {
     final size = primary ? 16.0 : (bold ? 15.0 : 13.0);
     return Padding(
@@ -805,14 +822,24 @@ class _InvoiceViewState extends State<InvoiceView> {
             ),
           ),
           const SizedBox(width: 8),
-          Text(
-            _money(paise),
-            style: OrderDetailsStyle.text(
-              size,
-              color: primary ? OrderDetailsStyle.navy : OrderDetailsStyle.ink,
-              bold: bold || primary,
-              numbers: true,
-              height: 1.4,
+          Flexible(
+            child: FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                displayValue ?? _money(paise),
+                maxLines: 1,
+                style: OrderDetailsStyle.text(
+                  size,
+                  color:
+                      valueColor ??
+                      (primary
+                          ? OrderDetailsStyle.navy
+                          : OrderDetailsStyle.ink),
+                  bold: bold || primary,
+                  numbers: true,
+                  height: 1.4,
+                ),
+              ),
             ),
           ),
         ],

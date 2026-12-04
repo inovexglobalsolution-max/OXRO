@@ -264,6 +264,7 @@ class OrderStore extends ChangeNotifier {
               'deliveredAt': o.deliveredAt?.toIso8601String(),
               'placedAt': o.placedAtOrNow.toIso8601String(),
               if (o.bill != null) 'bill': o.bill!.toJson(),
+              if (o.billSummary != null) 'billSummary': o.billSummary!.toJson(),
               if (o.paymentStatus != null) 'paymentStatus': o.paymentStatus,
               if (o.paymentMethod != null) 'paymentMethod': o.paymentMethod,
               if (o.deliveryAddressSnapshot != null)

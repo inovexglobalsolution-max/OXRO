@@ -98,14 +98,66 @@ void main() {
     expect(find.text('₹24.00'), findsWidgets);
     expect(find.text('₹14.39'), findsOneWidget);
     expect(find.text('₹3.00'), findsOneWidget);
+    expect(find.text('₹41.39'), findsNothing);
     expect(find.text('₹341.61'), findsOneWidget);
     expect(find.text('₹0.39'), findsOneWidget);
     expect(find.text('₹342.00'), findsOneWidget);
     expect(find.text('Pay on delivery fee'), findsOneWidget);
     expect(find.text('Restaurant packaging'), findsNothing);
+    expect(find.text('GST Calculation'), findsNothing);
     expect(find.byKey(const ValueKey('invoice_final_amount')), findsOneWidget);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
+  });
+
+  testWidgets('Order details and invoice show the same saved bill', (
+    tester,
+  ) async {
+    final seeded = OrderStore.instance.all.first;
+    OrderStore.instance.placeOrder(
+      id: 'BILL_CONSISTENT',
+      products: seeded.products,
+      paymentMethod: 'cod',
+      billSummary: const BillSummary(
+        itemTotalPaise: 28000,
+        foodGstPaise: 1400,
+        deliveryPartnerFeePaise: 2400,
+        deliveryGstPaise: 120,
+        platformFeePaise: 1439,
+        platformGstPaise: 270,
+        payOnDeliveryFeePaise: 300,
+        payOnDeliveryGstPaise: 72,
+        totalGstPaise: 1862,
+        otherChargesPaise: 4299,
+        grandTotalPaise: 34161,
+        cashRoundOffPaise: 39,
+        finalAmountPayablePaise: 34200,
+        paymentMethod: 'cod',
+      ),
+    );
+
+    for (final screen in [
+      const OrderDetailsScreen(orderId: 'BILL_CONSISTENT'),
+      const InvoiceScreen(orderId: 'BILL_CONSISTENT'),
+    ]) {
+      await tester.pumpWidget(MaterialApp(home: screen));
+      await _settle(tester);
+      final listFinder = find.byType(ListView);
+      final scrollFinder = listFinder.evaluate().isEmpty
+          ? find.byType(SingleChildScrollView)
+          : listFinder;
+      await tester.drag(scrollFinder, const Offset(0, -500));
+      await _settle(tester);
+      expect(find.text('₹341.61'), findsOneWidget);
+      expect(find.text('₹0.39'), findsOneWidget);
+      expect(find.text('₹342.00'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('invoice_final_amount')),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+      await _dispose(tester);
+    }
   });
 
   test('PDF bytes start with %PDF', () async {

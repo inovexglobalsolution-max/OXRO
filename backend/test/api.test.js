@@ -75,7 +75,7 @@ function bps(paise, rate) {
 function billFor(itemSubtotalPaise, overrides = {}) {
   const packagingPaise = 0;
   const deliveryPaise = itemSubtotalPaise > 19900 ? 0 : 4000;
-  const platformFeePaise = 700;
+  const platformFeePaise = 1439;
   const smallCartFeePaise = itemSubtotalPaise < 9900 ? 1000 : 0;
   const taxPaise = 0;
   const tipPaise = 0;
@@ -275,7 +275,7 @@ test('wallet: empty, top-up disabled, Smart Change credit mirrored', async () =>
 test('pricing: defaults + admin update bumps version', async () => {
   const initial = await get('/pricing');
   assert.equal(initial.status, 200);
-  assert.equal(initial.data.config.platformFeePaise, 700);
+  assert.equal(initial.data.config.platformFeePaise, 1439);
   assert.equal(initial.data.config.version, 1);
 
   const updated = await put('/pricing', { platformFeePaise: 900 });

@@ -6,7 +6,7 @@ const INITIAL = {
   version: 1,
   effectiveFromIso: '2026-01-01T00:00:00Z',
   commissionBps: 500,
-  platformFeePaise: 700,
+  platformFeePaise: 1439,
   customerDeliveryFeePaise: 4000,
   customerPackagingFeePaise: 0,
   customerGstBps: 500,

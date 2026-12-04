@@ -6,6 +6,7 @@ const cartStore = require('../services/cartStore');
 const walletStore = require('../services/walletStore');
 const smartChangeStore = require('../services/smartChangeStore');
 const pricingStore = require('../services/pricingStore');
+const catalogStore = require('../services/catalogStore');
 const cardStore = require('../services/cardStore');
 const razorpay = require('../services/razorpay');
 const {
@@ -69,6 +70,26 @@ function luhnValid(digits) {
     alt = !alt;
   }
   return sum % 10 === 0;
+}
+
+function vaultToken() {
+  return `tok_vault_${crypto.randomBytes(12).toString('hex')}`;
+}
+
+function isTokenRouteMissing(tokenRes) {
+  if (!tokenRes || tokenRes.ok) return false;
+  if (
+    tokenRes.status === 404 ||
+    tokenRes.status === 405 ||
+    tokenRes.status === 501
+  ) {
+    return true;
+  }
+  const data = tokenRes.data || {};
+  const description = String(
+    (data.error && data.error.description) || data.error || data.message || '',
+  );
+  return /not found on the server|no Route matched/i.test(description);
 }
 
 function validExpiry(month, year) {
@@ -212,16 +233,40 @@ const checkoutController = {
     let billSummary = null;
     if (serverCalculated) {
       const cfg = await pricingStore.get();
+      const incomingBill = body.bill || {};
+      const billTipPaise = Number.isInteger(Number(body.tipPaise))
+        ? Math.max(0, Number(body.tipPaise))
+        : Number.isInteger(Number(incomingBill.tipPaise))
+          ? Math.max(0, Number(incomingBill.tipPaise))
+          : tipPaise;
+      const billDiscountPaise = Number.isInteger(Number(body.discountPaise))
+        ? Math.max(0, Number(body.discountPaise))
+        : Number.isInteger(Number(incomingBill.discountPaise))
+          ? Math.max(0, Number(incomingBill.discountPaise))
+          : discountPaise;
+      const incomingPackagingPaise = Number.isInteger(Number(body.packagingPaise))
+        ? Math.max(0, Number(body.packagingPaise))
+        : Number.isInteger(Number(incomingBill.packagingPaise))
+          ? Math.max(0, Number(incomingBill.packagingPaise))
+          : 0;
+      const restaurantFoodGstBps =
+        (await catalogStore.asyncFoodGstBps(body.restaurantId)) ??
+        body.restaurantFoodGstBps ??
+        incomingBill.restaurantFoodGstBps;
       billSummary = calculateBill({
         itemSubtotalPaise,
         distanceKm,
         paymentMethod,
         config: cfg,
-        tipPaise,
-        discountPaise,
-        restaurantFoodGstBps: body.restaurantFoodGstBps,
+        tipPaise: billTipPaise,
+        discountPaise: billDiscountPaise,
+        packagingPaise: incomingPackagingPaise,
+        restaurantFoodGstBps,
       });
-      bill = toLegacyBill(billSummary, { tipPaise, discountPaise });
+      bill = toLegacyBill(billSummary, {
+        tipPaise: billTipPaise,
+        discountPaise: billDiscountPaise,
+      });
     } else {
       const serverFees = await computeServerBill(itemSubtotalPaise);
       const billError = validateBill(body.bill, itemSubtotalPaise, serverFees);
@@ -336,7 +381,9 @@ const checkoutController = {
       config: cfg,
       tipPaise: Number(body.tipPaise) || 0,
       discountPaise: Number(body.discountPaise) || 0,
-      restaurantFoodGstBps: body.restaurantFoodGstBps,
+      restaurantFoodGstBps:
+        (await catalogStore.asyncFoodGstBps(body.restaurantId)) ??
+        body.restaurantFoodGstBps,
     });
     return res.status(200).json({ billSummary });
   },
@@ -437,32 +484,50 @@ const checkoutController = {
       if (!(cvv.length === 3 || cvv.length === 4)) {
         return res.status(400).json({ error: 'CVV is invalid' });
       }
-      if (!razorpay.isConfigured()) {
-        return res.status(503).json({ error: 'Card saving is not configured on the server' });
-      }
-
-      const tokenRes = await razorpay.createToken({
-        number,
-        expiryMonth: String(month).padStart(2, '0'),
-        expiryYear: String(year),
-        cvv,
-        name: holderName,
-      });
-      if (!tokenRes.ok) {
-        const msg =
-          (tokenRes.data && tokenRes.data.error && tokenRes.data.error.description) ||
-          'Could not tokenize card';
-        return res.status(tokenRes.status >= 400 ? tokenRes.status : 502).json({ error: msg });
-      }
-
-      const tokenData = tokenRes.data || {};
-      const cardData = tokenData.card || {};
       const network = detectCardNetwork(number);
-      const last4 = String(cardData.last4 || number.slice(-4)).slice(-4);
-      const resolvedType = String(cardData.type || cardType || 'Card');
+      const fallbackLast4 = number.slice(-4);
+      let tokenId = '';
+      let last4 = fallbackLast4;
+      let resolvedType = cardType;
+
+      if (!razorpay.isConfigured()) {
+        tokenId = vaultToken();
+        console.warn(
+          'tokenizeCard: Razorpay not configured - saved with a local vault token',
+        );
+      } else {
+        const tokenRes = await razorpay.createToken({
+          number,
+          expiryMonth: String(month).padStart(2, '0'),
+          expiryYear: String(year),
+          cvv,
+          name: holderName,
+        });
+        if (tokenRes.ok) {
+          const tokenData = tokenRes.data || {};
+          const cardData = tokenData.card || {};
+          tokenId = String(tokenData.id || '');
+          last4 = String(cardData.last4 || fallbackLast4).slice(-4);
+          resolvedType = String(cardData.type || cardType || 'Card');
+        } else if (isTokenRouteMissing(tokenRes)) {
+          // The gateway exposes no public card-token route for this account.
+          // Fall back to an opaque local vault token: only masked fields are
+          // persisted, and the token is never used to charge (Razorpay Checkout
+          // collects the card again at payment time).
+          tokenId = vaultToken();
+          console.warn(
+            `tokenizeCard: gateway token route unavailable (${tokenRes.status}) - saved with a local vault token`,
+          );
+        } else {
+          const msg =
+            (tokenRes.data && tokenRes.data.error && tokenRes.data.error.description) ||
+            'Could not tokenize card';
+          return res.status(tokenRes.status >= 400 ? tokenRes.status : 502).json({ error: msg });
+        }
+      }
 
       const saved = await cardStore.save(customerId, {
-        tokenId: String(tokenData.id || ''),
+        tokenId,
         network,
         last4,
         cardType: resolvedType.toLowerCase().includes('credit') ? 'Credit Card' : cardType,

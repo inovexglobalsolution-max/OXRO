@@ -128,6 +128,9 @@ const restaurants = [
   },
 ];
 
+for (const r of restaurants) {
+  if (r.foodGstBps === undefined) r.foodGstBps = 500;
+}
 const restaurantById = new Map(restaurants.map((r) => [r.id, r]));
 
 function summary(r) {
@@ -139,6 +142,7 @@ function summary(r) {
     reviews: r.reviews,
     distanceLabel: r.distanceLabel,
     etaMinutes: r.etaMinutes,
+    foodGstBps: r.foodGstBps ?? 500,
   };
 }
 
@@ -171,6 +175,7 @@ function summaryFromRow(r) {
     reviews: r.reviews,
     distanceLabel: r.distance_label,
     etaMinutes: r.eta_minutes,
+    foodGstBps: Number(r.food_gst_bps ?? 500),
   };
 }
 
@@ -297,6 +302,29 @@ module.exports = {
     if (!r) return null;
     const m = await menuDb(sb, id);
     return { ...summaryFromRow(r), menu: m };
+  },
+  setFoodGstBpsForTests: (id, bps) => {
+    const r = restaurantById.get(id);
+    if (r) r.foodGstBps = bps;
+  },
+  asyncFoodGstBps: async (id) => {
+    if (!id) return null;
+    const sb = getSupabase();
+    if (!sb) return restaurantById.get(id)?.foodGstBps ?? null;
+    try {
+      const { data, error } = await sb
+        .from('restaurants')
+        .select('food_gst_bps')
+        .eq('id', id)
+        .maybeSingle();
+      if (error) throw dbError(error, 'catalog.foodGstBps');
+      if (!data) return null;
+      const bps = Number(data.food_gst_bps);
+      return Number.isFinite(bps) && bps >= 0 ? bps : null;
+    } catch (e) {
+      // Column may not exist on a legacy DB — fall back to global config.
+      return null;
+    }
   },
   asyncMenu: async (id) => {
     const sb = getSupabase();

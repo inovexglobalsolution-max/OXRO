@@ -45,7 +45,7 @@ const put = (path, body) => call('PUT', path, body);
 function billFor(itemSubtotalPaise) {
   const packagingPaise = 0;
   const deliveryPaise = itemSubtotalPaise > 19900 ? 0 : 4000;
-  const platformFeePaise = 700;
+  const platformFeePaise = 1439;
   const smallCartFeePaise = itemSubtotalPaise < 9900 ? 1000 : 0;
   return {
     itemSubtotalPaise,

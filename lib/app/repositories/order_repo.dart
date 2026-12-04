@@ -151,6 +151,13 @@ class OrderRepo {
   /// Test seam for partner-facing instruction panels.
   static LiveTracking? debugTrackingOverride;
 
+  /// Test seam: lets widget tests supply the backend bill quote when the
+  /// network is disabled (FLUTTER_TEST). Never set in production.
+  static BillSummary? debugQuoteOverride;
+
+  /// Why the last [quoteBill] call failed, for the checkout retry card.
+  static String? lastQuoteError;
+
   static String get _cid =>
       'customerId=${Uri.encodeComponent(CustomerIdentity.customerId)}';
 
@@ -243,7 +250,11 @@ class OrderRepo {
     required String paymentMethod,
     int tipPaise = 0,
     int discountPaise = 0,
+    String? restaurantId,
   }) async {
+    lastQuoteError = null;
+    final forced = debugQuoteOverride;
+    if (forced != null) return forced;
     try {
       final res = await _client.post(
         '/checkout/quote',
@@ -254,16 +265,33 @@ class OrderRepo {
           'tipPaise': tipPaise,
           'discountPaise': discountPaise,
           'customerId': CustomerIdentity.customerId,
+          if (restaurantId != null && restaurantId.isNotEmpty)
+            'restaurantId': restaurantId,
         },
         timeout: const Duration(seconds: 20),
       );
-      if (res.statusCode != 200) return null;
+      if (res.statusCode != 200) {
+        lastQuoteError = 'HTTP ${res.statusCode}';
+        debugPrint('OrderRepo.quoteBill: HTTP ${res.statusCode} ${res.body}');
+        return null;
+      }
       final decoded = jsonDecode(res.body);
-      if (decoded is! Map<String, dynamic>) return null;
+      if (decoded is! Map<String, dynamic>) {
+        lastQuoteError = 'invalid response';
+        return null;
+      }
       final summary = decoded['billSummary'];
-      if (summary is! Map<String, dynamic>) return null;
+      if (summary is! Map<String, dynamic>) {
+        lastQuoteError = 'invalid response';
+        return null;
+      }
       return BillSummary.fromJson(summary);
+    } on TimeoutException catch (e) {
+      lastQuoteError = 'timed out';
+      debugPrint('OrderRepo.quoteBill: timeout — $e');
+      return null;
     } catch (e) {
+      lastQuoteError = 'network error';
       debugPrint('OrderRepo.quoteBill: $e');
       return null;
     }

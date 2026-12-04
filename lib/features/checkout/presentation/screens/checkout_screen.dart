@@ -97,7 +97,11 @@ class _CheckoutScreenState extends State<CheckoutScreen>
   }
 
   void _quoteChanged() {
-    if (!mounted || !CustomerIdentity.networkEnabled) return;
+    if (!mounted) return;
+    if (!CustomerIdentity.networkEnabled &&
+        OrderRepo.debugQuoteOverride == null) {
+      return;
+    }
     final pay = PaymentStore.instance;
     final cart = CartStore.instance;
     final distance =
@@ -120,8 +124,9 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       paymentMethod: pay.method.name,
       tipPaise: pay.tipPaise,
       discountPaise: pay.discount * 100,
+      restaurantId: CartStore.instance.restaurantId,
     );
-    if (!mounted || summary == null) return;
+    if (!mounted) return;
     setState(() => _billSummary = summary);
   }
 
@@ -135,6 +140,11 @@ class _CheckoutScreenState extends State<CheckoutScreen>
   void _toggleBill() {
     HapticFeedback.selectionClick();
     setState(() => _billOpen = !_billOpen);
+  }
+
+  void _retryBill() {
+    _quoteSignature = null;
+    _quoteChanged();
   }
 
   Widget _in(double start, Widget child) {
@@ -189,10 +199,21 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       final method = PaymentStore.instance.method;
       final pay = PaymentStore.instance;
       final serverBacked = CustomerIdentity.networkEnabled;
+      if (serverBacked && _billSummary == null) {
+        if (!mounted) return;
+        setState(() => _placing = false);
+        await _showOrderFailure(
+          'Bill could not be confirmed. Please retry before placing the order.',
+        );
+        return;
+      }
+      final chargePaise = serverBacked
+          ? _billSummary!.finalAmountPayablePaise + pay.donationPaise
+          : pay.toPayPaise;
       if (method != PaymentMethod.cod && method != PaymentMethod.wallet) {
         final charge = await PaymentGateway.instance.charge(
           method,
-          pay.toPayPaise,
+          chargePaise,
           context: context,
         );
         if (!charge.success) {
@@ -208,7 +229,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
           if (!mounted) return;
           upiUtr = await showUpiPaidSheet(
             context,
-            amountPaise: pay.toPayPaise,
+            amountPaise: chargePaise,
             upiApp: charge.upiApp,
           );
           if (!mounted) return;
@@ -244,18 +265,18 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       ];
       final q = pay.quote;
       final donation = pay.donationPaise;
-      final grandTotal = q.grandTotalPaise + donation;
+      final s = serverBacked ? _billSummary : null;
       final bill = OrderBill(
-        itemSubtotalPaise: q.itemSubtotalPaise,
-        packagingPaise: q.packagingPaise,
-        deliveryPaise: q.deliveryFeePaise,
-        platformFeePaise: q.platformFeePaise,
-        smallCartFeePaise: q.smallCartFeePaise,
-        taxPaise: q.taxPaise,
+        itemSubtotalPaise: s?.itemTotalPaise ?? q.itemSubtotalPaise,
+        packagingPaise: s?.packagingPaise ?? q.packagingPaise,
+        deliveryPaise: s?.deliveryPartnerFeePaise ?? q.deliveryFeePaise,
+        platformFeePaise: s?.platformFeePaise ?? q.platformFeePaise,
+        smallCartFeePaise: s?.smallCartFeePaise ?? q.smallCartFeePaise,
+        taxPaise: s?.totalGstPaise ?? q.taxPaise,
         tipPaise: q.tipPaise,
-        discountPaise: q.discountPaise,
-        grandTotalPaise: grandTotal,
-        configVersion: q.configVersion,
+        discountPaise: s?.productDiscountPaise ?? q.discountPaise,
+        grandTotalPaise: (s?.grandTotalPaise ?? q.grandTotalPaise) + donation,
+        configVersion: s?.configVersion ?? q.configVersion,
         donationPaise: donation,
       );
       final billMap = <String, dynamic>{
@@ -520,7 +541,6 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                     builder: (context, _) {
                       final pay = PaymentStore.instance;
                       final addr = AddressStore.instance;
-                      final quote = pay.quote;
                       return Center(
                         child: ConstrainedBox(
                           constraints: BoxConstraints(
@@ -536,7 +556,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.stretch,
                               children: [
-                                _in(0.15, _summaryCard(pay, quote)),
+                                _in(0.15, _summaryCard(pay)),
                                 SizedBox(height: context.rs(12)),
                                 _in(0.3, _addressCard(addr)),
                                 SizedBox(height: context.rs(12)),
@@ -764,7 +784,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     );
   }
 
-  Widget _summaryCard(PaymentStore pay, OrderQuote quote) {
+  Widget _summaryCard(PaymentStore pay) {
     final itemLabel =
         '${pay.itemsCount} ${pay.itemsCount == 1 ? 'ITEM' : 'ITEMS'}';
     final restaurant = RestaurantRepo.byId(
@@ -774,9 +794,6 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     final deliveryLabel = distance == null
         ? 'Delivery partner fee'
         : 'Delivery partner fee · $distance';
-    final hasCoupon = quote.discountPaise > 0;
-    final productSavings =
-        CartStore.instance.totalMrp - CartStore.instance.totalPrice;
     return Container(
       key: const ValueKey('checkout_summary'),
       decoration: BoxDecoration(
@@ -889,138 +906,110 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                     curve: Curves.easeOutCubic,
                     alignment: Alignment.topCenter,
                     child: _billOpen
-                        ? Column(
-                            children: [
-                              if (_billSummary != null) ...[
-                                _billRow(
-                                  'Item total',
-                                  Money.inr(_billSummary!.itemTotalPaise),
-                                ),
-                                if (_billSummary!.totalGstPaise > 0)
-                                  _billRow(
-                                    'GST (govt. taxes)',
-                                    Money.inr(_billSummary!.totalGstPaise),
+                        ? (_billSummary == null
+                              ? Padding(
+                                  key: const ValueKey(
+                                    'checkout_bill_unavailable',
                                   ),
-                                _billRow(
-                                  deliveryLabel,
-                                  Money.inr(
-                                    _billSummary!.deliveryPartnerFeePaise,
+                                  padding: const EdgeInsets.symmetric(
+                                    vertical: 6,
                                   ),
-                                ),
-                                _billRow(
-                                  'Platform fee',
-                                  Money.inr(_billSummary!.platformFeePaise),
-                                ),
-                                if (_billSummary!.hasPayOnDelivery)
-                                  _billRow(
-                                    'Pay on delivery fee',
-                                    Money.inr(
-                                      _billSummary!.payOnDeliveryFeePaise,
+                                  child: Row(
+                                    children: [
+                                      Expanded(
+                                        child: Text(
+                                          () {
+                                            final reason =
+                                                OrderRepo.lastQuoteError;
+                                            return 'Couldn’t load the bill from OXRO${reason == null ? '' : ' ($reason)'}.'; 
+                                          }(),
+                                          style: const TextStyle(
+                                            fontSize: 12,
+                                            color: _ckMuted,
+                                          ),
+                                        ),
+                                      ),
+                                      TextButton(
+                                        key: const ValueKey(
+                                          'checkout_bill_retry',
+                                        ),
+                                        onPressed: _retryBill,
+                                        child: const Text('Retry'),
+                                      ),
+                                    ],
+                                  ),
+                                )
+                              : Column(
+                                  children: [
+                                    _billRow(
+                                      'Item total',
+                                      Money.inr(_billSummary!.itemTotalPaise),
                                     ),
-                                  ),
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 8),
-                                  child: _DashedLine(),
-                                ),
-                                _billRow(
-                                  'Grand Total',
-                                  Money.inr(_billSummary!.grandTotalPaise),
-                                  bold: true,
-                                ),
-                                if (_billSummary!.cashRoundOffPaise > 0)
-                                  _billRow(
-                                    'Cash Round Off',
-                                    Money.inr(_billSummary!.cashRoundOffPaise),
-                                  ),
-                                _billRow(
-                                  'Total amount',
-                                  Money.inr(
-                                    _billSummary!.finalAmountPayablePaise,
-                                  ),
-                                  valueColor: _ckAccent,
-                                  bold: true,
-                                ),
-                              ] else ...[
-                                _billRow(
-                                  'Item total',
-                                  Money.inr(quote.itemSubtotalPaise),
-                                ),
-                                if (productSavings > 0)
-                                  _billRow(
-                                    'Product discount',
-                                    '−${Money.inr(productSavings * 100)}',
-                                    note: 'Already applied to the item total.',
-                                    valueColor: OxroColors.green,
-                                  ),
-                                if (quote.packagingPaise > 0)
-                                  _billRow(
-                                    'Restaurant packaging charges',
-                                    Money.inr(quote.packagingPaise),
-                                    note:
-                                        'This is decided & charged by the restaurant.',
-                                  ),
-                                _billRow(
-                                  deliveryLabel,
-                                  quote.deliveryFeePaise == 0
-                                      ? 'FREE'
-                                      : Money.inr(quote.deliveryFeePaise),
-                                  note:
-                                      'Goes to them for their time and effort.',
-                                  valueColor: quote.deliveryFeePaise == 0
-                                      ? OxroColors.green
-                                      : null,
-                                ),
-                                _billRow(
-                                  'Small cart fee',
-                                  quote.smallCartFeePaise == 0
-                                      ? 'FREE'
-                                      : Money.inr(quote.smallCartFeePaise),
-                                  note: 'Waived on carts of ₹99 or more.',
-                                  valueColor: quote.smallCartFeePaise == 0
-                                      ? OxroColors.green
-                                      : null,
-                                ),
-                                if (quote.smallCartFeePaise > 0)
-                                  _smallCartFeeHint(quote.itemSubtotalPaise),
-                                _billRow(
-                                  'Platform fee',
-                                  quote.platformFeePaise == 0
-                                      ? 'FREE'
-                                      : Money.inr(quote.platformFeePaise),
-                                  valueColor: quote.platformFeePaise == 0
-                                      ? OxroColors.green
-                                      : null,
-                                ),
-                                if (quote.tipPaise > 0)
-                                  _billRow(
-                                    'Delivery partner tip',
-                                    Money.inr(quote.tipPaise),
-                                  ),
-                                if (pay.donationPaise > 0)
-                                  _billRow(
-                                    'OXRO Foundation donation',
-                                    Money.inr(pay.donationPaise),
-                                    note: 'Supports meals for children.',
-                                  ),
-                                if (hasCoupon)
-                                  _billRow(
-                                    'Coupon ${pay.coupon}',
-                                    '-${Money.inr(quote.discountPaise)}',
-                                    valueColor: OxroColors.green,
-                                  ),
-                                const Padding(
-                                  padding: EdgeInsets.symmetric(vertical: 8),
-                                  child: _DashedLine(),
-                                ),
-                                _billRow(
-                                  'Total amount',
-                                  Money.inr(pay.toPayPaise),
-                                  valueColor: _ckAccent,
-                                  bold: true,
-                                ),
-                              ],
-                            ],
-                          )
+                                    _billRow(
+                                      'GST (govt. taxes)',
+                                      Money.inr(_billSummary!.totalGstPaise),
+                                    ),
+                                    _billRow(
+                                      deliveryLabel,
+                                      Money.inr(
+                                        _billSummary!.deliveryPartnerFeePaise,
+                                      ),
+                                    ),
+                                    _billRow(
+                                      'Platform fee',
+                                      Money.inr(_billSummary!.platformFeePaise),
+                                    ),
+                                    if (_billSummary!.hasPayOnDelivery)
+                                      _billRow(
+                                        'Pay on delivery fee',
+                                        Money.inr(
+                                          _billSummary!.payOnDeliveryFeePaise,
+                                        ),
+                                      ),
+                                    if (pay.tipPaise > 0)
+                                      _billRow(
+                                        'Delivery partner tip',
+                                        Money.inr(pay.tipPaise),
+                                      ),
+                                    if (pay.donationPaise > 0)
+                                      _billRow(
+                                        'OXRO Foundation donation',
+                                        Money.inr(pay.donationPaise),
+                                      ),
+                                    if (_billSummary!.productDiscountPaise > 0)
+                                      _billRow(
+                                        'Coupon ${pay.coupon}',
+                                        '−${Money.inr(_billSummary!.productDiscountPaise)}',
+                                        valueColor: OxroColors.green,
+                                      ),
+                                    const Padding(
+                                      padding: EdgeInsets.symmetric(
+                                        vertical: 8,
+                                      ),
+                                      child: _DashedLine(),
+                                    ),
+                                    _billRow(
+                                      'Grand Total',
+                                      Money.inr(_billSummary!.grandTotalPaise),
+                                      bold: true,
+                                    ),
+                                    if (_billSummary!.cashRoundOffPaise != 0)
+                                      _billRow(
+                                        'Cash Round Off',
+                                        Money.inr(
+                                          _billSummary!.cashRoundOffPaise,
+                                        ),
+                                      ),
+                                    _billRow(
+                                      'To pay',
+                                      Money.inr(
+                                        _billSummary!.finalAmountPayablePaise,
+                                      ),
+                                      valueColor: _ckAccent,
+                                      bold: true,
+                                    ),
+                                  ],
+                                ))
                         : const SizedBox(width: double.infinity),
                   ),
                 ],
@@ -1597,7 +1586,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                     },
                   ),
                 ),
-                SizedBox(width: context.rs(4)),
+                SizedBox(width: context.rs(2)),
               ],
               Expanded(
                 child: _tipChip(
@@ -1650,8 +1639,8 @@ class _CheckoutScreenState extends State<CheckoutScreen>
         duration: _reduceMotion
             ? Duration.zero
             : const Duration(milliseconds: 160),
-        constraints: BoxConstraints(minWidth: narrow ? 36 : 44, minHeight: 38),
-        padding: EdgeInsets.symmetric(horizontal: narrow ? 6 : 10, vertical: 9),
+        constraints: BoxConstraints(minWidth: narrow ? 34 : 40, minHeight: 38),
+        padding: EdgeInsets.symmetric(horizontal: narrow ? 4 : 8, vertical: 9),
         decoration: BoxDecoration(
           color: selected ? _ckInk : _ckSurface,
           borderRadius: BorderRadius.circular(100),
@@ -1660,62 +1649,22 @@ class _CheckoutScreenState extends State<CheckoutScreen>
           ),
         ),
         child: Center(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.visible,
-            style: TextStyle(
-              fontSize: label.length > 5
-                  ? (narrow ? 10.5 : 11)
-                  : (narrow ? 11 : 12),
-              fontWeight: FontWeight.w600,
-              color: selected ? Colors.white : _ckInk,
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _smallCartFeeHint(int itemSubtotalPaise) {
-    final remaining = PricingEngine.smallCartFeeWaiverRemainingPaise(
-      itemSubtotalPaise,
-    );
-    if (remaining <= 0) return const SizedBox.shrink();
-    final reduce = MediaQuery.disableAnimationsOf(context);
-    return Container(
-      key: const ValueKey('checkout_smallcart_hint'),
-      margin: const EdgeInsets.only(top: 6),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          const Padding(
-            padding: EdgeInsets.only(top: 1),
-            child: Icon(
-              Icons.local_offer_outlined,
-              size: 13,
-              color: _ckAccentDeep,
-            ),
-          ),
-          const SizedBox(width: 6),
-          Expanded(
-            child: AnimatedSwitcher(
-              duration: reduce
-                  ? Duration.zero
-                  : const Duration(milliseconds: 220),
-              child: Text(
-                'Add ${Money.inr(remaining)} more to remove the small cart fee!',
-                key: ValueKey('checkout_smallcart_hint_$remaining'),
-                style: const TextStyle(
-                  fontSize: 10.5,
-                  height: 1.3,
-                  fontWeight: FontWeight.w700,
-                  color: _ckAccentDeep,
-                ),
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.visible,
+              style: TextStyle(
+                fontSize: label.length > 5
+                    ? (narrow ? 10.5 : 11)
+                    : (narrow ? 11 : 12),
+                fontWeight: FontWeight.w600,
+                color: selected ? Colors.white : _ckInk,
               ),
             ),
           ),
-        ],
+        ),
       ),
     );
   }

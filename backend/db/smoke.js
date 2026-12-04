@@ -75,14 +75,14 @@ async function main() {
 
   console.log('== 4. pricing from DB ==');
   const pr = await api('GET', '/pricing');
-  ok('GET /pricing from DB', pr.status === 200 && pr.data.config?.platformFeePaise === 700 && pr.data.config?.version === 1);
+  ok('GET /pricing from DB', pr.status === 200 && pr.data.config?.platformFeePaise === 1439 && pr.data.config?.version === 1);
 
   console.log('== 5. checkout place ==');
   const bill = {
-    itemSubtotalPaise: 49800, packagingPaise: 0, deliveryPaise: 4000,
-    platformFeePaise: 700, smallCartFeePaise: 0, taxPaise: 2490,
+    itemSubtotalPaise: 49800, packagingPaise: 0, deliveryPaise: 0,
+    platformFeePaise: 1439, smallCartFeePaise: 0, taxPaise: 0,
     tipPaise: 0, discountPaise: 0,
-    grandTotalPaise: 49800 + 4000 + 700 + 2490, configVersion: 1,
+    grandTotalPaise: 49800 + 1439, configVersion: 1,
   };
   const o = await api('POST', '/checkout/place', {
     customerId: CID, orderId: 'OXROSMOKE1', products: [{ ...product }, { ...product }],
@@ -92,7 +92,7 @@ async function main() {
   ok('POST /checkout/place 201', o.status === 201 && o.data.order?.id === 'OXROSMOKE1',
      JSON.stringify(o.data).slice(0, 200));
   rows = await db(`select status, payment_method, bill->>'grandTotalPaise' as gt from orders where id='OXROSMOKE1'`);
-  ok('orders row in Supabase', rows.length === 1 && rows[0].status === 'processing' && rows[0].gt === '56990');
+  ok('orders row in Supabase', rows.length === 1 && rows[0].status === 'processing' && rows[0].gt === '51299');
   rows = await db(`select count(*) as n from cart_lines where customer_id='${CID}'`);
   ok('cart cleared after order', Number(rows[0].n) === 0);
 

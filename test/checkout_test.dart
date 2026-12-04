@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 import 'package:oxro/app/data/delivery_schedule.dart';
+import 'package:oxro/app/repositories/order_repo.dart';
 import 'package:oxro/features/address/data/address_store.dart';
 import 'package:oxro/features/address/presentation/screens/address_selection_screen.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
@@ -11,6 +12,7 @@ import 'package:oxro/features/checkout/data/payment_gateway.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
 import 'package:oxro/features/checkout/presentation/screens/checkout_screen.dart';
 import 'package:oxro/features/home/data/home_data.dart';
+import 'package:oxro/features/orders/data/bill_summary.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 
 const _p = Product(
@@ -67,12 +69,37 @@ Future<void> _dispose(WidgetTester tester) async {
   await tester.pumpWidget(Container());
 }
 
+const _quote = BillSummary(
+  itemTotalPaise: 28000,
+  foodGstPaise: 1400,
+  deliveryPartnerFeePaise: 3300,
+  deliveryGstPaise: 165,
+  platformFeePaise: 1439,
+  platformGstPaise: 270,
+  payOnDeliveryFeePaise: 300,
+  payOnDeliveryGstPaise: 72,
+  totalGstPaise: 1907,
+  otherChargesPaise: 5039,
+  grandTotalPaise: 34946,
+  cashRoundOffPaise: 54,
+  finalAmountPayablePaise: 35000,
+  paymentMethod: 'cod',
+  distanceKm: 2.4,
+);
+
 void main() {
   setUp(() {
     CartStore.resetForTests();
     AddressStore.resetForTests();
     PaymentStore.resetForTests();
     OrderStore.resetForTests();
+    OrderRepo.debugQuoteOverride = _quote;
+    OrderRepo.lastQuoteError = null;
+  });
+
+  tearDown(() {
+    OrderRepo.debugQuoteOverride = null;
+    OrderRepo.lastQuoteError = null;
   });
 
   test('Address validation + hasValid', () {
@@ -241,52 +268,49 @@ void main() {
     await _dispose(tester);
   });
 
-  testWidgets('Small cart fee shows separately and snapshots', (tester) async {
+  testWidgets(
+    'Bill Summary shows backend rows only — no product discount or small cart fee',
+    (tester) async {
+      CartStore.instance.add(_small);
+      AddressStore.instance.save(_addr);
+      PaymentStore.instance.select(PaymentMethod.cod);
+      await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
+      await _frames(tester);
+
+      expect(find.text('Item total'), findsOneWidget);
+      expect(find.text('GST (govt. taxes)'), findsOneWidget);
+      expect(find.text('₹19.07'), findsOneWidget);
+      expect(find.text('Platform fee'), findsOneWidget);
+      expect(find.text('₹14.39'), findsOneWidget);
+      expect(find.text('Pay on delivery fee'), findsOneWidget);
+      expect(find.text('₹3'), findsOneWidget);
+      expect(find.text('To pay'), findsOneWidget);
+      expect(find.text('₹350'), findsOneWidget);
+      expect(find.text('Product discount'), findsNothing);
+      expect(find.text('Small cart fee'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('checkout_smallcart_hint')),
+        findsNothing,
+      );
+      expect(tester.takeException(), isNull);
+      await _dispose(tester);
+    },
+  );
+
+  testWidgets('Offline order still snapshots a bill', (tester) async {
     CartStore.instance.add(_small);
+    CartStore.instance.increment(_small.id);
+    CartStore.instance.increment(_small.id);
     AddressStore.instance.save(_addr);
     PaymentStore.instance.select(PaymentMethod.cod);
+
     await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
     await _frames(tester);
-
-    final q = PaymentStore.instance.quote;
-    expect(q.smallCartFeePaise, 2000);
-    expect(q.grandTotalPaise, 10900);
-    expect(find.text('Small cart fee'), findsOneWidget);
-    expect(find.text('₹20'), findsWidgets);
-    expect(
-      find.text('Add ₹57 more to remove the small cart fee!'),
-      findsOneWidget,
-    );
-    expect(find.text('Product discount'), findsOneWidget);
-    expect(find.text('−₹18'), findsOneWidget);
-    expect(find.text('Already applied to the item total.'), findsOneWidget);
 
     await tester.tap(find.byKey(const ValueKey('checkout_place_order')));
     await _frames(tester, 3);
     final bill = OrderStore.instance.all.first.bill!;
-    expect(bill.smallCartFeePaise, 2000);
-    expect(bill.grandTotalPaise, 10900);
-    expect(tester.takeException(), isNull);
-    await _dispose(tester);
-  });
-
-  testWidgets('Checkout waives the small cart fee from ₹99', (tester) async {
-    CartStore.instance.add(_small);
-    CartStore.instance.increment(_small.id);
-    CartStore.instance.increment(_small.id);
-    AddressStore.instance.save(_addr);
-    PaymentStore.instance.select(PaymentMethod.cod);
-
-    await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
-    await _frames(tester);
-
-    final q = PaymentStore.instance.quote;
-    expect(q.itemSubtotalPaise, 12600);
-    expect(q.smallCartFeePaise, 0);
-    expect(find.text('Small cart fee'), findsOneWidget);
-    expect(find.byKey(const ValueKey('checkout_smallcart_hint')), findsNothing);
-    expect(find.text('FREE'), findsWidgets);
-    expect(find.text('Product discount'), findsOneWidget);
+    expect(bill.itemSubtotalPaise, 12600);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
@@ -434,10 +458,9 @@ void main() {
       find.textContaining('Delivery partner fee · ${restaurant.distanceLabel}'),
       findsOneWidget,
     );
-    expect(
-      find.text('Goes to them for their time and effort.'),
-      findsOneWidget,
-    );
+    expect(find.text('GST (govt. taxes)'), findsOneWidget);
+    expect(find.text('₹19.07'), findsOneWidget);
+    expect(find.text('Grand Total'), findsOneWidget);
     // No coupon applied yet → no coupon row in the bill.
     expect(find.text('Coupon Discount'), findsNothing);
     expect(find.byKey(const ValueKey('gratitude_art')), findsOneWidget);
@@ -552,7 +575,7 @@ void main() {
     }
   });
 
-  testWidgets('Small cart hint fits 320', (tester) async {
+  testWidgets('Backend bill summary fits 320', (tester) async {
     tester.view.physicalSize = const Size(320, 568);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -562,8 +585,28 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
     await _frames(tester, 4);
 
+    expect(find.text('Bill Summary'), findsOneWidget);
+    expect(find.byKey(const ValueKey('checkout_smallcart_hint')), findsNothing);
+    expect(tester.takeException(), isNull);
+    await _dispose(tester);
+  });
+
+  testWidgets('Shows quote failure reason when bill is unavailable', (
+    tester,
+  ) async {
+    OrderRepo.debugQuoteOverride = null;
+    OrderRepo.lastQuoteError = 'HTTP 404';
+    CartStore.instance.add(_small);
+    AddressStore.instance.save(_addr);
+    await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
+    await _frames(tester, 4);
+
     expect(
-      find.byKey(const ValueKey('checkout_smallcart_hint')),
+      find.byKey(const ValueKey('checkout_bill_unavailable')),
+      findsOneWidget,
+    );
+    expect(
+      find.text('Couldn’t load the bill from OXRO (HTTP 404).'),
       findsOneWidget,
     );
     expect(tester.takeException(), isNull);

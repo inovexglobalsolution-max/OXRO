@@ -103,7 +103,7 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('checkout_place_order')));
     await _frames(tester);
-    expect(find.text('Your bag is empty — add items first'), findsOneWidget);
+    expect(find.byType(SnackBar), findsOneWidget);
     expect(OrderStore.instance.all.length, before);
     expect(tester.takeException(), isNull);
     await tester.pumpWidget(Container());

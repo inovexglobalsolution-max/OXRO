@@ -1,6 +1,6 @@
-﻿'use strict';
+'use strict';
 
-// Delivery partner live tracking â€” in-memory only.
+// Delivery partner live tracking — in-memory only.
 process.env.SUPABASE_URL = '';
 process.env.SUPABASE_SECRET_KEY = '';
 
@@ -49,7 +49,7 @@ const post = (p, b) => call('POST', p, b);
 function billFor(itemSubtotalPaise) {
   const packagingPaise = 0;
   const deliveryPaise = 0;
-  const platformFeePaise = 700;
+  const platformFeePaise = 1439;
   const smallCartFeePaise = 0;
   return {
     itemSubtotalPaise,

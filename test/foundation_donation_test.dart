@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:oxro/app/repositories/order_repo.dart';
 import 'package:oxro/features/address/data/address_store.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
 import 'package:oxro/features/checkout/presentation/screens/checkout_screen.dart';
+import 'package:oxro/features/orders/data/bill_summary.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 
@@ -48,7 +50,25 @@ void main() {
     AddressStore.resetForTests();
     PaymentStore.resetForTests();
     OrderStore.resetForTests();
+    OrderRepo.debugQuoteOverride = const BillSummary(
+      itemTotalPaise: 28000,
+      foodGstPaise: 1400,
+      deliveryPartnerFeePaise: 3300,
+      deliveryGstPaise: 165,
+      platformFeePaise: 1439,
+      platformGstPaise: 270,
+      payOnDeliveryFeePaise: 300,
+      payOnDeliveryGstPaise: 72,
+      totalGstPaise: 1907,
+      otherChargesPaise: 5039,
+      grandTotalPaise: 34946,
+      cashRoundOffPaise: 54,
+      finalAmountPayablePaise: 35000,
+      paymentMethod: 'upi',
+    );
   });
+
+  tearDown(() => OrderRepo.debugQuoteOverride = null);
 
   Future<void> pumpCheckout(WidgetTester tester) async {
     CartStore.instance.add(_p);

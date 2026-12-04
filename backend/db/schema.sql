@@ -248,7 +248,8 @@ create table if not exists restaurants (
   rating real not null default 0,
   reviews integer not null default 0,
   distance_label text not null default '',
-  eta_minutes integer not null default 0
+  eta_minutes integer not null default 0,
+  food_gst_bps integer not null default 500
 );
 
 create table if not exists dishes (
@@ -311,10 +312,17 @@ insert into pricing_config (id, config) values (1, '{
   "version": 1,
   "effectiveFromIso": "2026-01-01T00:00:00Z",
   "commissionBps": 500,
-  "platformFeePaise": 700,
+  "platformFeePaise": 1439,
   "customerDeliveryFeePaise": 4000,
   "customerPackagingFeePaise": 0,
   "customerGstBps": 500,
+  "foodGstBps": 500,
+  "deliveryGstBps": 500,
+  "platformGstBps": 1800,
+  "platformGstPaise": 270,
+  "codFeePaise": 300,
+  "codGstBps": 1800,
+  "codGstPaise": 72,
   "commissionGstBps": 1800,
   "tdsBps": 100,
   "basePayoutPaise": 2500,
@@ -327,6 +335,24 @@ insert into pricing_config (id, config) values (1, '{
   "specialIncentives": []
 }'::jsonb)
 on conflict (id) do nothing;
+
+-- Migrate only untouched default pricing rows; never overwrite admin edits.
+update pricing_config
+set config = config
+  || '{"platformFeePaise":1439,"platformGstPaise":270,"codFeePaise":300,"codGstPaise":72}'::jsonb
+where id = 1
+  and config->>'platformFeePaise' = '1499'
+  and config->>'codFeePaise' = '400';
+
+-- Correct stale derived GST amounts on already-migrated default rows.
+update pricing_config
+set config = config
+  || '{"platformGstPaise":270,"codGstPaise":72}'::jsonb
+where id = 1
+  and config->>'platformFeePaise' = '1439'
+  and config->>'platformGstPaise' in ('259', '270')
+  and config->>'codFeePaise' = '300'
+  and config->>'codGstPaise' in ('54', '72');
 
 insert into coupons (code, title, sub, off, percent, cap, min_order, free_ship) values
   ('OXRO500', 'Flat Rs.500 OFF', 'On orders above Rs.2,999', 500, false, 0, 2999, false),
@@ -426,6 +452,7 @@ alter table restaurants add column if not exists address text not null default '
 alter table restaurants add column if not exists phone_number text not null default '';
 alter table restaurants add column if not exists opening_hours text not null default '';
 alter table restaurants add column if not exists is_active boolean not null default true;
+alter table restaurants add column if not exists food_gst_bps integer not null default 500;
 
 -- dishes
 alter table dishes add column if not exists category_id text;

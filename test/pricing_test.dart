@@ -2,12 +2,14 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:oxro/app/repositories/order_repo.dart';
 import 'package:oxro/features/address/data/address_store.dart';
 import 'package:oxro/features/admin/presentation/screens/admin_pricing_screen.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
 import 'package:oxro/features/checkout/presentation/screens/checkout_screen.dart';
 import 'package:oxro/features/home/data/home_data.dart';
+import 'package:oxro/features/orders/data/bill_summary.dart';
 import 'package:oxro/features/orders/data/order_pricing.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/pricing/data/pricing_config_store.dart';
@@ -42,6 +44,23 @@ Future<void> _frames(WidgetTester tester, [int n = 4]) async {
   }
 }
 
+const _quote = BillSummary(
+  itemTotalPaise: 28000,
+  foodGstPaise: 1400,
+  deliveryPartnerFeePaise: 2400,
+  deliveryGstPaise: 120,
+  platformFeePaise: 1439,
+  platformGstPaise: 270,
+  payOnDeliveryFeePaise: 300,
+  payOnDeliveryGstPaise: 72,
+  totalGstPaise: 1862,
+  otherChargesPaise: 4139,
+  grandTotalPaise: 34001,
+  cashRoundOffPaise: 99,
+  finalAmountPayablePaise: 34100,
+  paymentMethod: 'upi',
+);
+
 void main() {
   setUp(() {
     SharedPreferences.setMockInitialValues({});
@@ -50,7 +69,10 @@ void main() {
     PaymentStore.resetForTests();
     OrderStore.resetForTests();
     PricingConfigStore.instance.resetForTests();
+    OrderRepo.debugQuoteOverride = _quote;
   });
+
+  tearDown(() => OrderRepo.debugQuoteOverride = null);
 
   test('admin apply bumps version and records audit', () async {
     final store = PricingConfigStore.instance;
@@ -122,7 +144,9 @@ void main() {
     await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
     await _frames(tester);
     expect(find.text('Platform fee'), findsOneWidget);
-    expect(find.text('GST (govt. taxes)'), findsNothing);
+    expect(find.text('₹14.39'), findsOneWidget);
+    expect(find.text('GST (govt. taxes)'), findsOneWidget);
+    expect(find.text('₹18.62'), findsOneWidget);
     expect(find.text('Delivery partner fee'), findsOneWidget);
     expect(tester.takeException(), isNull);
   });
