@@ -84,6 +84,9 @@ flutter:
 
   assets:
     - assets/logo/oxro_logo.jpeg
+    - assets/logo.png
+    - assets/login/
+    - assets/location/
     - assets/partner/arjun.png
     - assets/icons/
     - assets/food/
