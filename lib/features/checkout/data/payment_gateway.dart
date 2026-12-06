@@ -46,6 +46,7 @@ class PaymentGateway {
   static final PaymentGateway instance = PaymentGateway._();
 
   bool _failNext = false;
+  Razorpay? _activeRazorpay;
 
   @visibleForTesting
   void failNextForTests() => _failNext = true;
@@ -56,6 +57,11 @@ class PaymentGateway {
     debugForceUpiIntent = false;
     debugLaunchFails = false;
     debugLastUpiUri = null;
+    debugForceOpenThrow = false;
+    debugSkipRealOpen = false;
+    debugOpenCalled = false;
+    debugLastOpenOptions = null;
+    razorpayTimeout = const Duration(seconds: 20);
   }
 
   /// Test hook: when true (and [CustomerIdentity.networkEnabled] is false,
@@ -71,6 +77,23 @@ class PaymentGateway {
   /// Test hook: last `upi://pay` URI built by the direct-intent path.
   @visibleForTesting
   String? debugLastUpiUri;
+
+  /// Test hook: throw from Razorpay.open to simulate plugin/open failure.
+  @visibleForTesting
+  bool debugForceOpenThrow = false;
+
+  /// Test hook: skip the real Razorpay.open call (used by unit tests).
+  @visibleForTesting
+  bool debugSkipRealOpen = false;
+
+  @visibleForTesting
+  bool debugOpenCalled = false;
+
+  @visibleForTesting
+  Map<String, dynamic>? debugLastOpenOptions;
+
+  @visibleForTesting
+  Duration razorpayTimeout = const Duration(seconds: 20);
 
   Future<ChargeResult> charge(
     PaymentMethod method,
@@ -89,7 +112,7 @@ class PaymentGateway {
       if (debugForceUpiIntent && upiApp != null) {
         debugLastUpiUri = _buildIntentUri(amountPaise, upiApp: upiApp);
         if (debugLaunchFails) {
-          // Launch failed → caller falls back to the Razorpay mock (success).
+          // Launch failed -> caller falls back to the Razorpay mock (success).
           return ChargeResult.paid;
         }
         return ChargeResult(
@@ -107,7 +130,7 @@ class PaymentGateway {
     }
 
     // Direct UPI intent: hand the bill straight to the chosen UPI app.
-    // A picked UPI app always opens that app directly — Razorpay is only
+    // A picked UPI app always opens that app directly - Razorpay is only
     // the fallback when the launch itself fails (no app / blocked intent).
     if (upiApp != null && Platform.isAndroid) {
       final config = await GatewayConfigStore.instance.load();
@@ -123,7 +146,7 @@ class PaymentGateway {
           upiApp: upiApp,
         );
       }
-      // Launch failed — fall through to the Razorpay checkout.
+      // Launch failed - fall through to the Razorpay checkout.
     }
 
     final client = ApiClient();
@@ -153,7 +176,9 @@ class PaymentGateway {
 
       // 2. Open Razorpay checkout (GPay/UPI/Cards).
       final completer = Completer<Map<String, dynamic>?>();
+      _activeRazorpay?.clear();
       final razorpay = Razorpay();
+      _activeRazorpay = razorpay;
       razorpay.on(Razorpay.EVENT_PAYMENT_SUCCESS, (PaymentSuccessResponse r) {
         if (!completer.isCompleted) {
           completer.complete({
@@ -164,9 +189,11 @@ class PaymentGateway {
         }
       });
       razorpay.on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse r) {
+        debugPrint('PaymentGateway: razorpay error ${r.code} ${r.message}');
         if (!completer.isCompleted) completer.complete(null);
       });
       razorpay.on(Razorpay.EVENT_EXTERNAL_WALLET, (_) {
+        debugPrint('PaymentGateway: razorpay external wallet event');
         if (!completer.isCompleted) completer.complete(null);
       });
 
@@ -176,7 +203,7 @@ class PaymentGateway {
         PaymentMethod.wallet => {'wallet': true},
         _ => {'upi': true, 'card': true, 'netbanking': true, 'wallet': true},
       };
-      razorpay.open({
+      final options = <String, dynamic>{
         'key': keyId,
         'amount': amountPaise,
         'currency': 'INR',
@@ -184,13 +211,29 @@ class PaymentGateway {
         'description': 'Food order payment',
         'order_id': razorpayOrderId,
         'method': methodOptions,
-      });
+        'retry': {'enabled': false},
+      };
+      debugOpenCalled = true;
+      debugLastOpenOptions = Map<String, dynamic>.from(options);
+      debugPrint(
+        'PaymentGateway: opening razorpay order=$razorpayOrderId method=$method',
+      );
+      if (debugForceOpenThrow) {
+        throw StateError('debug razorpay open failed');
+      }
+      if (!debugSkipRealOpen) {
+        razorpay.open(options);
+      }
 
       final result = await completer.future.timeout(
-        const Duration(seconds: 120),
-        onTimeout: () => null,
+        razorpayTimeout,
+        onTimeout: () {
+          debugPrint('PaymentGateway: razorpay open/response timeout');
+          return null;
+        },
       );
       razorpay.clear();
+      if (identical(_activeRazorpay, razorpay)) _activeRazorpay = null;
 
       if (result == null) return ChargeResult.failed;
 
@@ -215,6 +258,8 @@ class PaymentGateway {
       return ChargeResult.failed;
     } catch (e, st) {
       debugPrint('PaymentGateway.charge: $e\n$st');
+      _activeRazorpay?.clear();
+      _activeRazorpay = null;
       return ChargeResult.failed;
     }
   }
