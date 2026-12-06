@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 const crypto = require('crypto');
 const orderStore = require('../services/orderStore');
@@ -324,6 +324,51 @@ const checkoutController = {
       deliveryAddressSnapshot: delivery.snapshot,
     };
 
+    const proof = {
+      razorpayOrderId: typeof body.razorpayOrderId === 'string' ? body.razorpayOrderId : null,
+      razorpayPaymentId: typeof body.razorpayPaymentId === 'string' ? body.razorpayPaymentId : null,
+      razorpaySignature: typeof body.razorpaySignature === 'string' ? body.razorpaySignature : null,
+    };
+    const hasProof = Object.values(proof).some(Boolean);
+    const onlineMethod = paymentMethod === 'card' || paymentMethod === 'upi';
+    if (hasProof) {
+      if (!onlineMethod) {
+        return res.status(400).json({ error: 'Payment proof is only valid for online payments', code: 'invalid_payment_proof' });
+      }
+      if (!proof.razorpayOrderId || !proof.razorpayPaymentId || !proof.razorpaySignature) {
+        return res.status(400).json({ error: 'Complete Razorpay payment proof is required', code: 'invalid_payment_proof' });
+      }
+      const keySecret = process.env.RAZORPAY_KEY_SECRET;
+      const keyId = process.env.RAZORPAY_KEY_ID;
+      if (!keySecret || !keyId) {
+        return res.status(500).json({ error: 'Razorpay is not configured on the server' });
+      }
+      const expected = crypto.createHmac('sha256', keySecret).update(`${proof.razorpayOrderId}|${proof.razorpayPaymentId}`).digest('hex');
+      if (expected !== proof.razorpaySignature) {
+        return res.status(400).json({ error: 'Payment signature verification failed', code: 'payment_verification_failed' });
+      }
+      try {
+        const auth = Buffer.from(`${keyId}:${keySecret}`).toString('base64');
+        const pr = await fetch(`https://api.razorpay.com/v1/payments/${encodeURIComponent(proof.razorpayPaymentId)}`, {
+          headers: { Authorization: `Basic ${auth}` },
+        });
+        const pdata = await pr.json().catch(() => ({}));
+        const captured = pdata.status === 'captured' || pdata.status === 'authorized';
+        const amountMatches = Number(pdata.amount) === chargedPaise;
+        const orderMatches = pdata.order_id === proof.razorpayOrderId;
+        if (!pr.ok || !captured || !amountMatches || !orderMatches) {
+          return res.status(400).json({ error: 'Payment could not be verified', code: 'payment_verification_failed' });
+        }
+      } catch (e) {
+        return res.status(502).json({ error: 'Could not verify payment with Razorpay' });
+      }
+      order.paymentStatus = 'paid';
+      order.payment = proof;
+    } else if (onlineMethod) {
+      // No proof: UPI intent/manual confirmation flows remain pending.
+      order.paymentStatus = 'pending';
+    }
+
     const created = await orderStore.create(order);
     if (created.error) {
       if (paymentMethod === 'wallet') {
@@ -523,7 +568,12 @@ const checkoutController = {
         tokenId,
         network,
         last4,
-        cardType: resolvedType.toLowerCase().includes('credit') ? 'Credit Card' : cardType,
+        cardType: resolvedType || cardType,
+        holderName,
+        expiryMonth: month,
+        expiryYear: year,
+        brand: network,
+        isDefault: body.isDefault === true,
       });
       return res.status(201).json(saved);
     } catch (e) {
@@ -534,6 +584,40 @@ const checkoutController = {
         return res.status(502).json({ error: 'Could not reach payment gateway' });
       }
       return res.status(e.status || 500).json({ error: e.message || 'Could not save card' });
+    }
+  },
+
+  updateCard: async (req, res) => {
+    try {
+      const customerId = customerIdFrom(req);
+      const body = req.body || {};
+      const out = await cardStore.update(customerId, req.params.id, body);
+      if (out && out.error) return res.status(out.code || 400).json({ error: out.error });
+      return res.status(200).json(out);
+    } catch (e) {
+      return res.status(e.status || 500).json({ error: e.message || 'Could not update card' });
+    }
+  },
+
+  setDefaultCard: async (req, res) => {
+    try {
+      const customerId = customerIdFrom(req);
+      const out = await cardStore.setDefault(customerId, req.params.id);
+      if (out && out.error) return res.status(out.code || 400).json({ error: out.error });
+      return res.status(200).json(out);
+    } catch (e) {
+      return res.status(e.status || 500).json({ error: e.message || 'Could not set default card' });
+    }
+  },
+
+  deleteCard: async (req, res) => {
+    try {
+      const customerId = customerIdFrom(req);
+      const out = await cardStore.remove(customerId, req.params.id);
+      if (out && out.error) return res.status(out.code || 400).json({ error: out.error });
+      return res.status(200).json({ ok: true });
+    } catch (e) {
+      return res.status(e.status || 500).json({ error: e.message || 'Could not delete card' });
     }
   },
 };

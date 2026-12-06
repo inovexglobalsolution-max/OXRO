@@ -1080,308 +1080,201 @@ class _SelectedCheck extends StatelessWidget {
 }
 
 class _SavedCardRow extends StatelessWidget {
+  static const _stitchAccent = Color(0xFFF36B2C);
+  static const _stitchInk = Color(0xFF1A1A1A);
+  static const _stitchMuted = Color(0xFF7A7A7A);
+  final SavedCard card;
+  final bool selected;
+  final VoidCallback onTap;
+
   const _SavedCardRow({
     required this.card,
     required this.selected,
     required this.onTap,
   });
 
-  final SavedCard card;
-  final bool selected;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 8),
-      child: AnimatedContainer(
-        key: ValueKey('saved_card_${card.id}'),
-        duration: const Duration(milliseconds: 220),
-        curve: Curves.easeOutCubic,
-        decoration: BoxDecoration(
-          gradient: selected
-              ? const LinearGradient(
-                  colors: [Colors.white, _stitchPink],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                )
-              : null,
-          color: selected ? null : Colors.white,
-          borderRadius: BorderRadius.circular(20),
-          border: Border.all(
-            color: selected ? _stitchAccent : _stitchLine,
-            width: selected ? 2 : 1,
-          ),
-          boxShadow: [
-            BoxShadow(
-              color: selected
-                  ? _stitchAccent.withValues(alpha: 0.18)
-                  : const Color(0xFF102A43).withValues(alpha: 0.03),
-              blurRadius: selected ? 18 : 10,
-              offset: const Offset(0, 4),
-            ),
-          ],
-        ),
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            borderRadius: BorderRadius.circular(16),
-            onTap: onTap,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(12, 12, 14, 12),
-              child: Row(
-                children: [
-                  _CardNetworkBadge(network: card.network, size: 48),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Text(
-                          '${card.network.label} ${card.cardType}',
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 14.5,
-                            fontWeight: FontWeight.w800,
-                            color: _stitchInk,
-                            letterSpacing: -0.2,
-                          ),
-                        ),
-                        const SizedBox(height: 2),
-                        Text(
-                          card.maskedNumber,
-                          key: ValueKey('saved_card_last4_${card.id}'),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            fontSize: 12,
-                            color: _stitchMuted,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  const SizedBox(width: 10),
-                  AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 220),
-                    switchInCurve: Curves.easeOutBack,
-                    child: selected
-                        ? const _SelectedCheck(key: ValueKey('check'))
-                        : Container(
-                            key: const ValueKey('empty'),
-                            width: 22,
-                            height: 22,
-                            decoration: BoxDecoration(
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: _stitchLine,
-                                width: 1.5,
-                              ),
-                            ),
-                          ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
+  Future<void> _setDefault(BuildContext context) async {
+    try {
+      final updated = await CardTokenService.instance.setDefault(card.id);
+      PaymentStore.instance.setDefaultSavedCard(updated.id);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(content: Text('Could not set default card')),
+        );
+      }
+    }
   }
-}
 
-class _CardNetworkBadge extends StatelessWidget {
-  const _CardNetworkBadge({required this.network, this.size = 48});
-
-  final CardNetwork network;
-  final double size;
-
-  @override
-  Widget build(BuildContext context) {
-    final asset = network.asset;
-    return Container(
-      width: size,
-      height: size,
-      alignment: Alignment.center,
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: _stitchLine),
-      ),
-      child: asset.isNotEmpty
-          ? SvgPicture.asset(
-              asset,
-              width: size * 0.72,
-              height: size * 0.52,
-              fit: BoxFit.contain,
-            )
-          : Text(
-              network == CardNetwork.rupay ? 'RuPay' : 'CARD',
-              style: TextStyle(
-                fontSize: network == CardNetwork.rupay ? 10 : 9,
-                fontWeight: FontWeight.w900,
-                color: network == CardNetwork.rupay
-                    ? const Color(0xFF0F4C81)
-                    : _stitchMuted,
-              ),
-            ),
-    );
+  Future<void> _delete(BuildContext context) async {
+    try {
+      await CardTokenService.instance.deleteCard(card.id);
+      PaymentStore.instance.removeSavedCard(card.id);
+    } catch (_) {
+      if (context.mounted) {
+        ScaffoldMessenger.of(
+          context,
+        ).showSnackBar(const SnackBar(content: Text('Could not delete card')));
+      }
+    }
   }
-}
-
-class _StickyConfirm extends StatefulWidget {
-  const _StickyConfirm({required this.context});
-  final BuildContext context;
-
-  @override
-  State<_StickyConfirm> createState() => _StickyConfirmState();
-}
-
-class _StickyConfirmState extends State<_StickyConfirm> {
-  bool _pressed = false;
-
-  String _categoryFor(String label) => switch (label) {
-    'Google Pay' || 'PhonePe' || 'WhatsApp Pay' || 'Paytm' || 'UPI' => 'UPI',
-    'Credit Card' || 'Debit Card' => 'CARD',
-    'Net Banking' => 'BANK',
-    'Cash on Delivery' => 'COD',
-    'OXO Money' || 'Other Wallet' => 'WALLET',
-    _ => label.contains('••••') ? 'CARD' : 'PAYMENT',
-  };
 
   @override
   Widget build(BuildContext context) {
-    final selectedLabel = PaymentStore.instance.paymentLabel.trim();
-    final canConfirm = selectedLabel.isNotEmpty;
-    return SafeArea(
-      top: false,
-      child: Container(
-        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
-        decoration: BoxDecoration(
-          color: Colors.white,
-          border: const Border(top: BorderSide(color: Color(0xFFE8EDF3))),
-          boxShadow: [
-            BoxShadow(
-              color: const Color(0xFF102A43).withValues(alpha: 0.06),
-              blurRadius: 14,
-              offset: const Offset(0, -4),
-            ),
-          ],
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.center,
-          children: [
-            Expanded(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Text(
-                    'SELECTED METHOD',
-                    style: TextStyle(
-                      fontSize: 10,
-                      fontWeight: FontWeight.w800,
-                      letterSpacing: 0.8,
-                      color: _stitchMuted,
-                    ),
+    return Semantics(
+      key: ValueKey('saved_card_${card.id}'),
+      button: true,
+      selected: selected,
+      label: card.displayLabel,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(12),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
+          child: Row(
+            children: [
+              Container(
+                width: 48,
+                height: 48,
+                decoration: BoxDecoration(
+                  color: selected
+                      ? const Color(0xFFFFEFE5)
+                      : const Color(0xFFF8F6F3),
+                  borderRadius: BorderRadius.circular(14),
+                  border: Border.all(
+                    color: selected
+                        ? const Color(0x73F36B2C)
+                        : const Color(0xFFEEE9E3),
                   ),
-                  const SizedBox(height: 2),
-                  Text(
-                    _categoryFor(selectedLabel),
-                    style: const TextStyle(
-                      fontSize: 15,
-                      fontWeight: FontWeight.w800,
-                      color: _stitchInk,
-                    ),
-                  ),
-                  Text(
-                    canConfirm ? selectedLabel : 'Choose a payment method',
-                    key: const ValueKey('payment_selected_label'),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: const TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: _stitchAccent,
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            const SizedBox(width: 12),
-            Expanded(
-              flex: 2,
-              child: Listener(
-                onPointerDown: (_) => setState(() => _pressed = true),
-                onPointerUp: (_) => setState(() => _pressed = false),
-                onPointerCancel: (_) => setState(() => _pressed = false),
-                child: AnimatedScale(
-                  scale: _pressed ? 0.97 : 1.0,
-                  duration: const Duration(milliseconds: 120),
-                  child: Material(
-                    color: Colors.transparent,
-                    child: InkWell(
-                      onTap: canConfirm
-                          ? () => Navigator.of(context).pop()
-                          : null,
-                      borderRadius: BorderRadius.circular(16),
-                      child: Container(
-                        width: double.infinity,
-                        padding: const EdgeInsets.symmetric(vertical: 15),
-                        decoration: BoxDecoration(
-                          gradient: canConfirm
-                              ? const LinearGradient(
-                                  colors: [_stitchOrange, Color(0xFF0051AF)],
-                                )
-                              : const LinearGradient(
-                                  colors: [
-                                    Color(0xFFC7D2FE),
-                                    Color(0xFFBFDBFE),
-                                  ],
-                                ),
-                          borderRadius: BorderRadius.circular(16),
-                          boxShadow: canConfirm
-                              ? [
-                                  BoxShadow(
-                                    color: _stitchOrange.withValues(
-                                      alpha: 0.35,
-                                    ),
-                                    blurRadius: 14,
-                                    offset: const Offset(0, 6),
-                                  ),
-                                ]
-                              : null,
-                        ),
-                        child: const Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: [
-                            Text(
-                              'Confirm',
-                              style: TextStyle(
-                                color: Colors.white,
-                                fontWeight: FontWeight.w800,
-                                fontSize: 15,
-                                letterSpacing: 0.2,
-                              ),
-                            ),
-                            SizedBox(width: 6),
-                            Icon(
-                              Icons.arrow_forward_rounded,
-                              color: Colors.white,
-                              size: 18,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
+                ),
+                child: Center(
+                  child: SizedBox(
+                    width: 28,
+                    child: card.network.asset.isEmpty
+                        ? Icon(
+                            Icons.credit_card_rounded,
+                            color: selected ? _stitchAccent : _stitchMuted,
+                          )
+                        : (card.network.asset.endsWith('.svg')
+                              ? SvgPicture.asset(card.network.asset, width: 28)
+                              : Image.asset(
+                                  card.network.asset,
+                                  width: 28,
+                                  fit: BoxFit.contain,
+                                )),
                   ),
                 ),
               ),
-            ),
-          ],
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Row(
+                      children: [
+                        Expanded(
+                          child: Text(
+                            '${card.network.label} ${card.cardType}',
+                            style: const TextStyle(
+                              fontSize: 15,
+                              fontWeight: FontWeight.w600,
+                              color: _stitchInk,
+                            ),
+                          ),
+                        ),
+                        if (card.isDefault)
+                          Container(
+                            key: ValueKey('saved_card_default_${card.id}'),
+                            padding: const EdgeInsets.symmetric(
+                              horizontal: 8,
+                              vertical: 2,
+                            ),
+                            decoration: BoxDecoration(
+                              color: const Color(0xFFEAF7EE),
+                              borderRadius: BorderRadius.circular(999),
+                            ),
+                            child: const Text(
+                              'Default',
+                              style: TextStyle(
+                                fontSize: 10,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF2E7D32),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      card.maskedNumber,
+                      key: ValueKey('saved_card_last4_${card.id}'),
+                      style: const TextStyle(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w500,
+                        color: _stitchMuted,
+                      ),
+                    ),
+                    const SizedBox(height: 2),
+                    Text(
+                      [
+                        if (card.cardHolderName.isNotEmpty) card.cardHolderName,
+                        'Exp ${card.expiryLabel}',
+                      ].join(' ? '),
+                      key: ValueKey('saved_card_meta_${card.id}'),
+                      style: const TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w500,
+                        color: _stitchMuted,
+                      ),
+                    ),
+                    Row(
+                      children: [
+                        if (!card.isDefault)
+                          TextButton(
+                            key: ValueKey('saved_card_set_default_${card.id}'),
+                            onPressed: () => _setDefault(context),
+                            style: TextButton.styleFrom(
+                              padding: EdgeInsets.zero,
+                              minimumSize: const Size(0, 32),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                            ),
+                            child: const Text('Set default'),
+                          ),
+                        if (!card.isDefault) const SizedBox(width: 10),
+                        TextButton(
+                          key: ValueKey('saved_card_delete_${card.id}'),
+                          onPressed: () => _delete(context),
+                          style: TextButton.styleFrom(
+                            foregroundColor: const Color(0xFFC0392B),
+                            padding: EdgeInsets.zero,
+                            minimumSize: const Size(0, 32),
+                            tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                          ),
+                          child: const Text('Delete'),
+                        ),
+                      ],
+                    ),
+                  ],
+                ),
+              ),
+              AnimatedContainer(
+                duration: const Duration(milliseconds: 200),
+                width: 22,
+                height: 22,
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  color: selected ? _stitchAccent : Colors.white,
+                  border: Border.all(
+                    color: selected ? _stitchAccent : const Color(0xFFD8D2CB),
+                    width: 1.6,
+                  ),
+                ),
+                child: selected
+                    ? const Icon(Icons.check, size: 14, color: Colors.white)
+                    : null,
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -1895,6 +1788,224 @@ class _ExpiryFormatter extends TextInputFormatter {
       text: result,
       selection: TextSelection.collapsed(
         offset: offset.clamp(0, result.length),
+      ),
+    );
+  }
+}
+
+class _StickyConfirm extends StatefulWidget {
+  const _StickyConfirm({required this.context});
+
+  final BuildContext context;
+
+  @override
+  State<_StickyConfirm> createState() => _StickyConfirmState();
+}
+
+class _StickyConfirmState extends State<_StickyConfirm> {
+  bool _pressed = false;
+
+  String _categoryFor(String label) => switch (label) {
+    'Google Pay' || 'PhonePe' || 'WhatsApp Pay' || 'Paytm' || 'UPI' => 'UPI',
+
+    'Credit Card' || 'Debit Card' => 'CARD',
+
+    'Net Banking' => 'BANK',
+
+    'Cash on Delivery' => 'COD',
+
+    'OXO Money' || 'Other Wallet' => 'WALLET',
+
+    _ => label.contains('????') ? 'CARD' : 'PAYMENT',
+  };
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedLabel = PaymentStore.instance.paymentLabel.trim();
+
+    final canConfirm = selectedLabel.isNotEmpty;
+
+    return SafeArea(
+      top: false,
+
+      child: Container(
+        padding: const EdgeInsets.fromLTRB(16, 12, 16, 12),
+
+        decoration: BoxDecoration(
+          color: Colors.white,
+
+          border: const Border(top: BorderSide(color: Color(0xFFE8EDF3))),
+
+          boxShadow: [
+            BoxShadow(
+              color: const Color(0xFF102A43).withValues(alpha: 0.06),
+
+              blurRadius: 14,
+
+              offset: const Offset(0, -4),
+            ),
+          ],
+        ),
+
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.center,
+
+          children: [
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+
+                mainAxisSize: MainAxisSize.min,
+
+                children: [
+                  const Text(
+                    'SELECTED METHOD',
+
+                    style: TextStyle(
+                      fontSize: 10,
+
+                      fontWeight: FontWeight.w800,
+
+                      letterSpacing: 0.8,
+
+                      color: _stitchMuted,
+                    ),
+                  ),
+
+                  const SizedBox(height: 2),
+
+                  Text(
+                    _categoryFor(selectedLabel),
+
+                    style: const TextStyle(
+                      fontSize: 15,
+
+                      fontWeight: FontWeight.w800,
+
+                      color: _stitchInk,
+                    ),
+                  ),
+
+                  Text(
+                    canConfirm ? selectedLabel : 'Choose a payment method',
+
+                    key: const ValueKey('payment_selected_label'),
+
+                    maxLines: 1,
+
+                    overflow: TextOverflow.ellipsis,
+
+                    style: const TextStyle(
+                      fontSize: 12,
+
+                      fontWeight: FontWeight.w700,
+
+                      color: _stitchAccent,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+
+            const SizedBox(width: 12),
+
+            Expanded(
+              flex: 2,
+
+              child: Listener(
+                onPointerDown: (_) => setState(() => _pressed = true),
+
+                onPointerUp: (_) => setState(() => _pressed = false),
+
+                onPointerCancel: (_) => setState(() => _pressed = false),
+
+                child: AnimatedScale(
+                  scale: _pressed ? 0.97 : 1.0,
+
+                  duration: const Duration(milliseconds: 120),
+
+                  child: Material(
+                    color: Colors.transparent,
+
+                    child: InkWell(
+                      onTap: canConfirm
+                          ? () => Navigator.of(context).pop()
+                          : null,
+
+                      borderRadius: BorderRadius.circular(16),
+
+                      child: Container(
+                        width: double.infinity,
+
+                        padding: const EdgeInsets.symmetric(vertical: 15),
+
+                        decoration: BoxDecoration(
+                          gradient: canConfirm
+                              ? const LinearGradient(
+                                  colors: [_stitchOrange, Color(0xFF0051AF)],
+                                )
+                              : const LinearGradient(
+                                  colors: [
+                                    Color(0xFFC7D2FE),
+
+                                    Color(0xFFBFDBFE),
+                                  ],
+                                ),
+
+                          borderRadius: BorderRadius.circular(16),
+
+                          boxShadow: canConfirm
+                              ? [
+                                  BoxShadow(
+                                    color: _stitchOrange.withValues(
+                                      alpha: 0.35,
+                                    ),
+
+                                    blurRadius: 14,
+
+                                    offset: const Offset(0, 6),
+                                  ),
+                                ]
+                              : null,
+                        ),
+
+                        child: const Row(
+                          mainAxisAlignment: MainAxisAlignment.center,
+
+                          children: [
+                            Text(
+                              'Confirm',
+
+                              style: TextStyle(
+                                color: Colors.white,
+
+                                fontWeight: FontWeight.w800,
+
+                                fontSize: 15,
+
+                                letterSpacing: 0.2,
+                              ),
+                            ),
+
+                            SizedBox(width: 6),
+
+                            Icon(
+                              Icons.arrow_forward_rounded,
+
+                              color: Colors.white,
+
+                              size: 18,
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

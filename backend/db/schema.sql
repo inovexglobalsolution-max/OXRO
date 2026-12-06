@@ -664,16 +664,24 @@ create index if not exists idx_support_calls_customer on support_calls (customer
 create index if not exists idx_support_calls_ticket on support_calls (ticket_id);
 alter table support_calls enable row level security;
 
--- ============================================================ Saved payment cards (tokenized)
--- Only opaque token/reference + brand/last4 stored. Never store PAN/CVV.
-create table if not exists saved_cards (
-  id text primary key,
-  customer_id text not null references customers (customer_id) on delete cascade,
-  token_id text not null,
-  network text not null default 'unknown',
-  last4 text not null,
-  card_type text not null default 'Card',
-  created_at timestamptz not null default now()
+-- ============================================================ Unified payment methods
+-- Stores both Credit Cards and Debit Cards in one table.
+-- Only tokenized/reference data is stored. Never store PAN/CVV/PIN/OTP.
+create extension if not exists pgcrypto;
+create table if not exists payment_methods (
+  id uuid primary key default gen_random_uuid(),
+  user_id text not null references customers (customer_id) on delete cascade,
+  card_type text not null check (card_type in ('credit_card', 'debit_card')),
+  card_holder_name text not null default '',
+  card_last_four text not null,
+  card_brand text not null default 'unknown',
+  expiry_month integer not null default 1 check (expiry_month between 1 and 12),
+  expiry_year integer not null default 2030,
+  payment_token text not null,
+  is_default boolean not null default false,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
 );
-create index if not exists idx_saved_cards_customer on saved_cards (customer_id, created_at desc);
-alter table saved_cards enable row level security;
+create index if not exists idx_payment_methods_user on payment_methods (user_id, created_at desc);
+create unique index if not exists idx_payment_methods_default on payment_methods (user_id) where is_default;
+alter table payment_methods enable row level security;

@@ -19,11 +19,13 @@ class BagBillCard extends StatefulWidget {
     required this.store,
     required this.quote,
     required this.lines,
+    this.onBillChanged,
   });
 
   final CartStore store;
   final OrderQuote quote;
   final List<CartLine> lines;
+  final ValueChanged<BillSummary?>? onBillChanged;
 
   @override
   State<BagBillCard> createState() => _BagBillCardState();
@@ -77,7 +79,8 @@ class _BagBillCardState extends State<BagBillCard> {
     final summary = await OrderRepo().quoteBill(
       products: [
         for (final l in cart.lines)
-          {'id': l.product.id, 'price': l.product.price},
+          for (var i = 0; i < l.qty; i++)
+            {'id': l.product.id, 'price': l.product.price},
       ],
       distanceKm: distanceKm,
       paymentMethod: pay.method.name,
@@ -90,6 +93,7 @@ class _BagBillCardState extends State<BagBillCard> {
       _billSummary = summary;
       _quoteError = OrderRepo.lastQuoteError;
     });
+    widget.onBillChanged?.call(summary);
   }
 
   void _retryBill() {

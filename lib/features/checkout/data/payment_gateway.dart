@@ -21,11 +21,17 @@ class ChargeResult {
     required this.success,
     this.upiIntentLaunched = false,
     this.upiApp,
+    this.razorpayOrderId,
+    this.razorpayPaymentId,
+    this.razorpaySignature,
   });
 
   final bool success;
   final bool upiIntentLaunched;
   final String? upiApp;
+  final String? razorpayOrderId;
+  final String? razorpayPaymentId;
+  final String? razorpaySignature;
 
   static const failed = ChargeResult(success: false);
   static const cod = ChargeResult(success: true);
@@ -164,6 +170,12 @@ class PaymentGateway {
         if (!completer.isCompleted) completer.complete(null);
       });
 
+      final methodOptions = switch (method) {
+        PaymentMethod.card => {'card': true},
+        PaymentMethod.upi => {'upi': true},
+        PaymentMethod.wallet => {'wallet': true},
+        _ => {'upi': true, 'card': true, 'netbanking': true, 'wallet': true},
+      };
       razorpay.open({
         'key': keyId,
         'amount': amountPaise,
@@ -171,12 +183,7 @@ class PaymentGateway {
         'name': 'OXRO',
         'description': 'Food order payment',
         'order_id': razorpayOrderId,
-        'method': {
-          'upi': true,
-          'card': true,
-          'netbanking': true,
-          'wallet': true,
-        },
+        'method': methodOptions,
       });
 
       final result = await completer.future.timeout(
@@ -197,9 +204,15 @@ class PaymentGateway {
         },
         timeout: const Duration(seconds: 30),
       );
-      return (verifyRes.statusCode == 200)
-          ? ChargeResult.paid
-          : ChargeResult.failed;
+      if (verifyRes.statusCode == 200) {
+        return ChargeResult(
+          success: true,
+          razorpayOrderId: result['orderId']?.toString(),
+          razorpayPaymentId: result['paymentId']?.toString(),
+          razorpaySignature: result['signature']?.toString(),
+        );
+      }
+      return ChargeResult.failed;
     } catch (e, st) {
       debugPrint('PaymentGateway.charge: $e\n$st');
       return ChargeResult.failed;

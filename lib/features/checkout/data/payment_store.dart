@@ -142,15 +142,66 @@ class PaymentStore extends ChangeNotifier {
     if (_selectedCard != null) {
       final match = _savedCards.where((c) => c.id == _selectedCard!.id);
       _selectedCard = match.isEmpty ? null : match.first;
-      if (_selectedCard == null && _method == PaymentMethod.card) {
-        _paymentLabel = paymentLabels[PaymentMethod.card]!;
-      }
+    }
+    _selectedCard ??= _savedCards
+        .where((c) => c.isDefault)
+        .cast<SavedCard?>()
+        .firstWhere(
+          (c) => c != null,
+          orElse: () => _savedCards.isEmpty ? null : _savedCards.first,
+        );
+    if (_selectedCard == null && _method == PaymentMethod.card) {
+      _paymentLabel = paymentLabels[PaymentMethod.card]!;
     }
     notifyListeners();
   }
 
   void addSavedCard(SavedCard card) {
     _savedCards = [card, ..._savedCards.where((c) => c.id != card.id)];
+    if (card.isDefault) {
+      _savedCards = _savedCards
+          .map((c) => c.copyWith(isDefault: c.id == card.id))
+          .toList();
+    }
+    if (_method == PaymentMethod.card || _selectedCard == null) {
+      _selectedCard = _savedCards.firstWhere(
+        (c) => c.id == card.id,
+        orElse: () => card,
+      );
+    }
+    notifyListeners();
+  }
+
+  void removeSavedCard(String cardId) {
+    final removedSelected = _selectedCard?.id == cardId;
+    _savedCards = _savedCards.where((c) => c.id != cardId).toList();
+    if (removedSelected) {
+      SavedCard? next;
+      for (final c in _savedCards) {
+        if (c.isDefault) {
+          next = c;
+          break;
+        }
+      }
+      next ??= _savedCards.isEmpty ? null : _savedCards.first;
+      _selectedCard = next;
+      if (_method == PaymentMethod.card && _selectedCard == null) {
+        _paymentLabel = paymentLabels[PaymentMethod.card]!;
+      }
+    }
+    notifyListeners();
+  }
+
+  void setDefaultSavedCard(String cardId) {
+    _savedCards = _savedCards
+        .map((c) => c.copyWith(isDefault: c.id == cardId))
+        .toList();
+    for (final c in _savedCards) {
+      if (c.id == cardId) {
+        _selectedCard = c;
+        break;
+      }
+    }
     notifyListeners();
   }
 

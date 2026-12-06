@@ -35,7 +35,7 @@ import 'package:oxro/features/pricing/data/pricing_config_store.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 import 'package:oxro/features/wallet/data/wallet_store.dart';
 
-// Reference checkout palette — navy + ice with a warm ink for body copy.
+// Reference checkout palette - warm cream + OXRO orange.
 const _ckCanvas = Color(0xFFF6F8FF);
 const _ckSurface = Colors.white;
 const _ckInk = Color(0xFF002E69);
@@ -49,7 +49,7 @@ const _ckGreen = Color(0xFF15803D);
 const _ckGold = Color(0xFFFF9E0B);
 const _ckRust = Color(0xFF9B2F00);
 
-/// 15 Checkout — warm-white premium shell: orange stays an accent on the
+/// 15 Checkout - reference-aligned, premium warm.
 /// CTA, selected states and key numbers. Collapsible payment methods,
 /// cascading entrance, press-scale and an animated total.
 class CheckoutScreen extends StatefulWidget {
@@ -110,24 +110,39 @@ class _CheckoutScreenState extends State<CheckoutScreen>
         '${pay.itemsTotal}|${pay.method.name}|$distance|${pay.tipPaise}|${pay.discount}';
     if (signature == _quoteSignature) return;
     _quoteSignature = signature;
-    unawaited(_loadBillSummary(distance));
+    unawaited(_loadBillSummary(distance, signature: signature));
   }
 
-  Future<void> _loadBillSummary(double distanceKm) async {
-    final pay = PaymentStore.instance;
-    final summary = await OrderRepo().quoteBill(
-      products: [
-        for (final l in CartStore.instance.lines)
-          {'id': l.product.id, 'price': l.product.price},
-      ],
-      distanceKm: distanceKm,
-      paymentMethod: pay.method.name,
-      tipPaise: pay.tipPaise,
-      discountPaise: pay.discount * 100,
-      restaurantId: CartStore.instance.restaurantId,
-    );
-    if (!mounted) return;
-    setState(() => _billSummary = summary);
+  Future<void> _loadBillSummary(double distanceKm, {String? signature}) async {
+    final sig = signature ?? _quoteSignature;
+    for (var attempt = 0; attempt < 3; attempt++) {
+      if (!mounted || sig != _quoteSignature) return;
+      final pay = PaymentStore.instance;
+      final summary = await OrderRepo().quoteBill(
+        products: [
+          for (final l in CartStore.instance.lines)
+            for (var i = 0; i < l.qty; i++)
+              {'id': l.product.id, 'price': l.product.price},
+        ],
+        distanceKm: distanceKm,
+        paymentMethod: pay.method.name,
+        tipPaise: pay.tipPaise,
+        discountPaise: pay.discount * 100,
+        restaurantId: CartStore.instance.restaurantId,
+      );
+      if (!mounted || sig != _quoteSignature) return;
+      if (summary != null) {
+        setState(() => _billSummary = summary);
+        return;
+      }
+      if (attempt < 2) {
+        await Future<void>.delayed(
+          Duration(milliseconds: attempt == 0 ? 500 : 1000),
+        );
+      }
+    }
+    if (!mounted || sig != _quoteSignature) return;
+    setState(() => _billSummary = null);
   }
 
   bool get _reduceMotion => MediaQuery.disableAnimationsOf(context);
@@ -142,9 +157,16 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     setState(() => _billOpen = !_billOpen);
   }
 
-  void _retryBill() {
+  Future<void> _retryBill() async {
     _quoteSignature = null;
     _quoteChanged();
+    // Give the quote fetch (with its own retries) time to complete.
+    for (var i = 0; i < 20; i++) {
+      await Future<void>.delayed(const Duration(milliseconds: 250));
+      if (!mounted) return;
+      if (_billSummary != null) return;
+      if (OrderRepo.lastQuoteError != null && i >= 8) break;
+    }
   }
 
   BillSummary _localBillSummary(PaymentStore pay) {
@@ -206,7 +228,10 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     // Empty-bag guard: never charge shipping on zero items.
     if (CartStore.instance.count == 0) {
       if (!mounted) return;
-      showOxroSnack(context, 'Your bag is empty — add items first');
+      showOxroSnack(
+        context,
+        'Your bag is empty - add items first.',
+      );
       return;
     }
     // Address guard: specific popup, then 14 screen on confirmation.
@@ -219,10 +244,15 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     }
     setState(() => _placing = true);
     String? upiUtr;
+    ChargeResult? onlineCharge;
     try {
       final method = PaymentStore.instance.method;
       final pay = PaymentStore.instance;
       final serverBacked = CustomerIdentity.networkEnabled;
+      if (serverBacked && _billSummary == null) {
+        await _retryBill();
+        if (!mounted) return;
+      }
       if (serverBacked && _billSummary == null) {
         if (!mounted) return;
         setState(() => _placing = false);
@@ -246,6 +276,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
           await _showPaymentFailure();
           return;
         }
+        onlineCharge = charge;
         // Direct UPI intent: the bill was handed to the UPI app with no
         // server-side verification. Hold the order until the customer
         // confirms the payment went through (or cancels, keeping the bag).
@@ -258,7 +289,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
           );
           if (!mounted) return;
           if (upiUtr == null) {
-            // Customer cancelled — order not placed, bag kept.
+            // Customer cancelled - order not placed, bag kept.
             return;
           }
         }
@@ -273,7 +304,10 @@ class _CheckoutScreenState extends State<CheckoutScreen>
         if (!ok) {
           if (!mounted) return;
           setState(() => _placing = false);
-          showOxroSnack(context, 'Insufficient wallet balance — top up');
+          showOxroSnack(
+            context,
+            'Insufficient wallet balance - top up',
+          );
           return;
         }
       }
@@ -359,6 +393,13 @@ class _CheckoutScreenState extends State<CheckoutScreen>
           instructions: instructions,
           cutleryOptIn: cutleryOptIn,
           smartChangeTxnId: scTxn,
+          paymentProof: onlineCharge == null
+              ? null
+              : {
+                  'razorpayOrderId': onlineCharge.razorpayOrderId,
+                  'razorpayPaymentId': onlineCharge.razorpayPaymentId,
+                  'razorpaySignature': onlineCharge.razorpaySignature,
+                },
         );
         if (!mounted) return;
         if (!placed) {
@@ -405,7 +446,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       if (!mounted) return;
       await _showOrderFailure(
         'Could not reach OXRO. Check your internet connection and try again.'
-        '${kDebugMode ? ' (base: ${ApiClient().baseUrl} — $e)' : ''}',
+        '${kDebugMode ? ' (base: ${ApiClient().baseUrl} - $e)' : ''}',
       );
     } finally {
       if (mounted) setState(() => _placing = false);
@@ -426,6 +467,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     String? instructions,
     bool? cutleryOptIn,
     String? smartChangeTxnId,
+    Map<String, dynamic>? paymentProof,
   }) async {
     final body = <String, dynamic>{
       'orderId': orderId,
@@ -434,6 +476,24 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       'bill': bill,
       'distanceKm': distanceKm,
     };
+    if (paymentProof != null && paymentProof.isNotEmpty) {
+      body.addAll(paymentProof);
+    }
+    final selectedCard = PaymentStore.instance.selectedCard;
+    if (paymentMethod == PaymentMethod.card && selectedCard != null) {
+      body['paymentMethodDetails'] = {
+        'id': selectedCard.id,
+        'type': selectedCard.type,
+        'cardType': selectedCard.cardType,
+        'brand': selectedCard.cardBrand,
+        'last4': selectedCard.last4,
+        'holderName': selectedCard.cardHolderName,
+        'expiryMonth': selectedCard.expiryMonth,
+        'expiryYear': selectedCard.expiryYear,
+        'paymentToken': selectedCard.paymentToken ?? selectedCard.tokenId,
+        'isDefault': selectedCard.isDefault,
+      };
+    }
     if (restaurantId != null) body['restaurantId'] = restaurantId;
     if (restaurantName != null) body['restaurantName'] = restaurantName;
     if (instructions != null) body['instructions'] = instructions;
@@ -496,7 +556,12 @@ class _CheckoutScreenState extends State<CheckoutScreen>
         ],
       ),
     );
-    if (retry == true && mounted) await _placeOrder();
+    if (retry == true && mounted) {
+      if (CustomerIdentity.networkEnabled && _billSummary == null) {
+        await _retryBill();
+      }
+      if (mounted) await _placeOrder();
+    }
   }
 
   Future<void> _showPaymentFailure() async {
@@ -1599,7 +1664,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                 Expanded(
                   child: _tipChip(
                     key: ValueKey('tip_${presets[i]}'),
-                    label: '₹${presets[i]}',
+                    label: 'Rs ${presets[i]}',
                     selected: pay.tip == presets[i],
                     onTap: () {
                       HapticFeedback.selectionClick();
@@ -1617,7 +1682,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
               Expanded(
                 child: _tipChip(
                   key: const ValueKey('tip_other'),
-                  label: custom ? '₹${pay.tip}' : 'Custom',
+                  label: custom ? 'Rs ${pay.tip}' : 'Custom',
                   selected: custom,
                   onTap: () {
                     if (custom) {
@@ -1751,7 +1816,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
   }
 }
 
-/// 16 Payment Result – premium burst: elastic pop + expanding rings +
+/// 16 Payment Result - premium confirmation + tracking.
 /// hand-drawn tick + confetti + staggered text/buttons (ref 16 1:1).
 class _PaymentResult extends StatefulWidget {
   const _PaymentResult({required this.orderId});
@@ -1836,7 +1901,7 @@ class _PaymentResultState extends State<_PaymentResult>
             curve: const Interval(0.6, 0.9, curve: Curves.easeOutCubic),
           ),
         );
-    // Splash-style: 2s only, then auto → live tracking.
+    // Splash-style: 2s only, then auto -> Tracking (no manual Continue).
     _auto = Timer(const Duration(milliseconds: 2000), _openTracking);
   }
 
@@ -2291,7 +2356,10 @@ class _CustomTipDialogState extends State<_CustomTipDialog> {
   void _apply() {
     final value = int.tryParse(_controller.text.trim()) ?? 0;
     if (value < 1 || value > 2000) {
-      setState(() => _error = 'Enter an amount between ₹1 and ₹2000');
+      setState(
+        () => _error =
+            'Enter an amount between Rs 1 and Rs 2000',
+      );
       return;
     }
     Navigator.of(context).pop(value);
@@ -2331,7 +2399,8 @@ class _CustomTipDialogState extends State<_CustomTipDialog> {
               LengthLimitingTextInputFormatter(4),
             ],
             decoration: InputDecoration(
-              prefixText: '₹ ',
+              prefixText:
+                  'Rs',
               hintText: 'Enter amount',
               errorText: _error,
               filled: true,
