@@ -12,16 +12,9 @@ const razorpay = require('../services/razorpay');
 const {
   calculateBill,
   toLegacyBill,
+  smallCartFeePaiseFor,
 } = require('../services/billCalculator');
 const { customerIdFrom } = require('../utils/request');
-
-function smallCartFeePaiseFor(itemSubtotalPaise) {
-  if (itemSubtotalPaise <= 0) return 0;
-  if (itemSubtotalPaise < 5000) return 2000;
-  if (itemSubtotalPaise < 7000) return 1500;
-  if (itemSubtotalPaise < 9900) return 1000;
-  return 0;
-}
 
 async function computeServerBill(itemSubtotalPaise) {
   const cfg = await pricingStore.get();

@@ -10,6 +10,8 @@ const DELIVERY_SLABS = [
   [9, 7300],
 ];
 
+const DELIVERY_ABOVE_9KM = { baseFeePaise: 7300, extraPerKmPaise: 800 };
+
 function applyBps(paise, bps) {
   return Math.round((Number(paise) * Number(bps || 0)) / 10000);
 }
@@ -23,13 +25,40 @@ function smallCartFeePaiseFor(itemSubtotalPaise) {
   return 0;
 }
 
-function deliveryFeePaiseFor(distanceKm) {
+function normalizeSlabs(config) {
+  const raw = Array.isArray(config && config.deliverySlabsPaise)
+    ? config.deliverySlabsPaise
+    : null;
+  if (raw && raw.length > 0) {
+    const slabs = raw
+      .map((s) => [Number(s.maxKm), Math.round(Number(s.feePaise))])
+      .filter(([maxKm, fee]) => Number.isFinite(maxKm) && Number.isFinite(fee))
+      .sort((a, b) => a[0] - b[0]);
+    if (slabs.length > 0) return slabs;
+  }
+  return DELIVERY_SLABS;
+}
+
+function above9KmConfig(config) {
+  const d = config && config.deliveryAbove9KmPaise;
+  if (d && Number.isFinite(Number(d.baseFeePaise)) && Number.isFinite(Number(d.extraPerKmPaise))) {
+    return {
+      baseFeePaise: Math.round(Number(d.baseFeePaise)),
+      extraPerKmPaise: Math.round(Number(d.extraPerKmPaise)),
+    };
+  }
+  return DELIVERY_ABOVE_9KM;
+}
+
+function deliveryFeePaiseFor(distanceKm, config = {}) {
   const km = Math.max(0, Number(distanceKm) || 0);
-  for (const [maxKm, paise] of DELIVERY_SLABS) {
+  const slabs = normalizeSlabs(config);
+  for (const [maxKm, paise] of slabs) {
     if (km <= maxKm) return paise;
   }
-  const [lastKm, lastPaise] = DELIVERY_SLABS[DELIVERY_SLABS.length - 1];
-  return lastPaise + 800 * Math.ceil(km - lastKm);
+  const [lastKm, lastPaise] = slabs[slabs.length - 1];
+  const above = above9KmConfig(config);
+  return above.baseFeePaise + above.extraPerKmPaise * Math.ceil(km - lastKm);
 }
 
 function calculateBill({
@@ -61,7 +90,7 @@ function calculateBill({
   const deliveryPartnerFee =
     overrides.deliveryFeePaise !== undefined
       ? Math.round(overrides.deliveryFeePaise)
-      : deliveryFeePaiseFor(distanceKm);
+      : deliveryFeePaiseFor(distanceKm, config);
   const foodGst = applyBps(itemTotal, foodGstBps);
   const deliveryGst = applyBps(deliveryPartnerFee, deliveryGstBps);
   const platformGst =

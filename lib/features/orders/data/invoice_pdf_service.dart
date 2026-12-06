@@ -63,8 +63,12 @@ class InvoicePdfService {
         summary?.itemTotalPaise ??
         legacy?.itemSubtotalPaise ??
         order.products.fold<int>(0, (s, p) => s + p.price) * 100;
+    final productDiscountPaise =
+        summary?.productDiscountPaise ?? legacy?.discountPaise ?? 0;
     final deliveryPartnerFeePaise =
         summary?.deliveryPartnerFeePaise ?? legacy?.deliveryPaise ?? 0;
+    final smallCartFeePaise =
+        summary?.smallCartFeePaise ?? legacy?.smallCartFeePaise ?? 0;
     final platformFeePaise =
         summary?.platformFeePaise ?? legacy?.platformFeePaise ?? 0;
     final totalGstPaise = summary?.totalGstPaise ?? legacy?.taxPaise ?? 0;
@@ -188,11 +192,15 @@ class InvoicePdfService {
       ),
       pw.SizedBox(height: 4),
       _pdfRow('Item Total', _money(itemTotalPaise)),
+      if (productDiscountPaise > 0)
+        _pdfRow('Product Discount', '-${_money(productDiscountPaise)}'),
       _pdfRow('GST (govt. taxes)', _money(totalGstPaise)),
       _pdfRow(
         'Delivery Partner Fee',
         deliveryPartnerFeePaise == 0 ? 'FREE' : _money(deliveryPartnerFeePaise),
       ),
+      if (smallCartFeePaise > 0)
+        _pdfRow('Small Cart Fee', _money(smallCartFeePaise)),
       _pdfRow('Platform Fee', _money(platformFeePaise)),
       if (hasPayOnDelivery)
         _pdfRow('Pay on Delivery Fee', _money(payOnDeliveryFeePaise)),

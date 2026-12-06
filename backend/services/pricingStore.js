@@ -2,6 +2,17 @@
 
 const { getSupabase, dbError } = require('../db/helpers');
 
+const INITIAL_DELIVERY_SLABS = [
+  { maxKm: 2, feePaise: 2500 },
+  { maxKm: 3, feePaise: 3300 },
+  { maxKm: 4, feePaise: 4100 },
+  { maxKm: 5, feePaise: 4900 },
+  { maxKm: 6, feePaise: 5700 },
+  { maxKm: 7, feePaise: 6500 },
+  { maxKm: 9, feePaise: 7300 },
+];
+const INITIAL_DELIVERY_ABOVE_9KM = { baseFeePaise: 7300, extraPerKmPaise: 800 };
+
 const INITIAL = {
   version: 1,
   effectiveFromIso: '2026-01-01T00:00:00Z',
@@ -27,6 +38,8 @@ const INITIAL = {
   waitingCompPerMinutePaise: 0,
   peakWindows: [],
   specialIncentives: [],
+  deliverySlabsPaise: INITIAL_DELIVERY_SLABS,
+  deliveryAbove9KmPaise: INITIAL_DELIVERY_ABOVE_9KM,
 };
 
 let config = { ...INITIAL }; // in-memory fallback
@@ -48,6 +61,25 @@ async function get() {
   return data.config;
 }
 
+function validateSlabs(slabs) {
+  if (!Array.isArray(slabs) || slabs.length === 0) {
+    return { error: 'deliverySlabsPaise must be a non-empty array' };
+  }
+  let prev = -1;
+  for (const slab of slabs) {
+    const maxKm = Number(slab && slab.maxKm);
+    const feePaise = Number(slab && slab.feePaise);
+    if (!Number.isFinite(maxKm) || maxKm <= prev) {
+      return { error: 'deliverySlabsPaise.maxKm must be ascending' };
+    }
+    if (!Number.isInteger(feePaise) || feePaise < 0) {
+      return { error: 'deliverySlabsPaise.feePaise must be a non-negative integer' };
+    }
+    prev = maxKm;
+  }
+  return null;
+}
+
 function validate(patch) {
   for (const key of NUMERIC_FIELDS) {
     if (patch[key] === undefined) continue;
@@ -58,6 +90,21 @@ function validate(patch) {
   }
   if (patch.commissionBps !== undefined && Number(patch.commissionBps) > 10000) {
     return { error: 'commissionBps must be <= 10000' };
+  }
+  if (patch.deliverySlabsPaise !== undefined) {
+    const err = validateSlabs(patch.deliverySlabsPaise);
+    if (err) return err;
+  }
+  if (patch.deliveryAbove9KmPaise !== undefined) {
+    const d = patch.deliveryAbove9KmPaise || {};
+    const baseFeePaise = Number(d.baseFeePaise);
+    const extraPerKmPaise = Number(d.extraPerKmPaise);
+    if (!Number.isInteger(baseFeePaise) || baseFeePaise < 0) {
+      return { error: 'deliveryAbove9KmPaise.baseFeePaise must be a non-negative integer' };
+    }
+    if (!Number.isInteger(extraPerKmPaise) || extraPerKmPaise < 0) {
+      return { error: 'deliveryAbove9KmPaise.extraPerKmPaise must be a non-negative integer' };
+    }
   }
   return null;
 }
@@ -71,7 +118,21 @@ function merge(current, patch) {
   if (Array.isArray(patch.specialIncentives)) {
     next.specialIncentives = patch.specialIncentives;
   }
-  next.version = current.version + 1;
+  if (Array.isArray(patch.deliverySlabsPaise)) {
+    next.deliverySlabsPaise = patch.deliverySlabsPaise.map((s) => ({
+      maxKm: Number(s.maxKm),
+      feePaise: Math.round(Number(s.feePaise)),
+    }));
+  }
+  if (patch.deliveryAbove9KmPaise !== undefined) {
+    const d = patch.deliveryAbove9KmPaise || {};
+    next.deliveryAbove9KmPaise = {
+      baseFeePaise: Math.round(Number(d.baseFeePaise) || 0),
+      extraPerKmPaise: Math.round(Number(d.extraPerKmPaise) || 0),
+    };
+  }
+  next.version = (Number(current.version) || 0) + 1;
+  next.effectiveFromIso = new Date().toISOString();
   return next;
 }
 

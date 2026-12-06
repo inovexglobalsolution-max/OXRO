@@ -1,10 +1,17 @@
 import 'package:flutter/material.dart';
+import 'dart:async';
+
 import 'package:oxro_pricing/oxro_pricing.dart';
 
+import 'package:oxro/app/api/customer_identity.dart';
+import 'package:oxro/app/repositories/order_repo.dart';
 import 'package:oxro/features/bag/presentation/bag_style.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
+import 'package:oxro/features/checkout/data/payment_store.dart';
 import 'package:oxro/features/home/data/home_data.dart';
+import 'package:oxro/features/orders/data/bill_summary.dart';
+import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 
 class BagBillCard extends StatefulWidget {
   const BagBillCard({
@@ -24,15 +31,78 @@ class BagBillCard extends StatefulWidget {
 
 class _BagBillCardState extends State<BagBillCard> {
   bool _open = false;
+  BillSummary? _billSummary;
+  String? _quoteSignature;
+  String? _quoteError;
+
+  @override
+  void initState() {
+    super.initState();
+    CartStore.instance.addListener(_quoteChanged);
+    PaymentStore.instance.addListener(_quoteChanged);
+    _quoteChanged();
+  }
+
+  @override
+  void dispose() {
+    CartStore.instance.removeListener(_quoteChanged);
+    PaymentStore.instance.removeListener(_quoteChanged);
+    super.dispose();
+  }
 
   void _toggle() {
     setState(() => _open = !_open);
+  }
+
+  void _quoteChanged() {
+    if (!mounted) return;
+    if (!CustomerIdentity.networkEnabled &&
+        OrderRepo.debugQuoteOverride == null) {
+      return;
+    }
+    final cart = CartStore.instance;
+    if (cart.lines.isEmpty) return;
+    final distance =
+        RestaurantRepo.byId(cart.restaurantId ?? '')?.distanceKm ?? 0.0;
+    final signature =
+        '${cart.lines.map((l) => '${l.product.id}:${l.product.price}:${l.qty}').join('|')}|${PaymentStore.instance.method.name}|${PaymentStore.instance.tipPaise}|${PaymentStore.instance.discount}|$distance';
+    if (signature == _quoteSignature) return;
+    _quoteSignature = signature;
+    unawaited(_loadBillSummary(distance));
+  }
+
+  Future<void> _loadBillSummary(double distanceKm) async {
+    final cart = CartStore.instance;
+    final pay = PaymentStore.instance;
+    final summary = await OrderRepo().quoteBill(
+      products: [
+        for (final l in cart.lines)
+          {'id': l.product.id, 'price': l.product.price},
+      ],
+      distanceKm: distanceKm,
+      paymentMethod: pay.method.name,
+      tipPaise: pay.tipPaise,
+      discountPaise: pay.discount * 100,
+      restaurantId: cart.restaurantId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _billSummary = summary;
+      _quoteError = OrderRepo.lastQuoteError;
+    });
+  }
+
+  void _retryBill() {
+    _quoteSignature = null;
+    _quoteChanged();
   }
 
   @override
   Widget build(BuildContext context) {
     final store = widget.store;
     final quote = widget.quote;
+    final summary = _billSummary;
+    final useServer = summary != null;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
       duration: Duration(milliseconds: 300 + widget.lines.length * 60),
@@ -143,9 +213,13 @@ class _BagBillCardState extends State<BagBillCard> {
                             const SizedBox(width: 8),
                             Flexible(
                               child: Text(
-                                Money.inr(quote.grandTotalPaise),
+                                Money.inr(
+                                  useServer
+                                      ? summary.finalAmountPayablePaise
+                                      : quote.grandTotalPaise,
+                                ),
                                 key: ValueKey(
-                                  'bag_bill_total_${quote.grandTotalPaise}',
+                                  'bag_bill_total_${useServer ? summary.finalAmountPayablePaise : quote.grandTotalPaise}',
                                 ),
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
@@ -198,6 +272,36 @@ class _BagBillCardState extends State<BagBillCard> {
                       ),
                     ),
                   ],
+                  if (_quoteError != null && !useServer)
+                    Padding(
+                      padding: const EdgeInsets.only(top: 8),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              'Couldn\u2019t load bill from OXRO ($_quoteError). Showing estimate.',
+                              key: const ValueKey('bag_bill_unavailable'),
+                              style: const TextStyle(
+                                fontSize: 11,
+                                color: BagStyle.slate500,
+                              ),
+                            ),
+                          ),
+                          GestureDetector(
+                            key: const ValueKey('bag_bill_retry'),
+                            onTap: _retryBill,
+                            child: const Text(
+                              'Retry',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w800,
+                                color: BagStyle.navy800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
                   AnimatedSize(
                     duration: const Duration(milliseconds: 220),
                     curve: Curves.easeOutCubic,
@@ -222,67 +326,131 @@ class _BagBillCardState extends State<BagBillCard> {
                                 _billRow(
                                   context,
                                   'Item total',
-                                  Money.inr(quote.itemSubtotalPaise),
+                                  Money.inr(
+                                    useServer
+                                        ? summary.itemTotalPaise
+                                        : quote.itemSubtotalPaise,
+                                  ),
                                   null,
-                                  'items_${quote.itemSubtotalPaise}',
+                                  'items_${useServer ? summary.itemTotalPaise : quote.itemSubtotalPaise}',
                                 ),
-                                if (store.savings > 0) ...[
+                                if (useServer
+                                    ? summary.productDiscountPaise > 0
+                                    : store.savings > 0) ...[
                                   const SizedBox(height: 2),
                                   _billRow(
                                     context,
                                     'Product discount',
-                                    '-${Product.inr(store.savings)}',
+                                    '-${useServer ? Money.inr(summary.productDiscountPaise) : Product.inr(store.savings)}',
                                     BagStyle.emerald,
-                                    'productdisc_${store.savings}',
+                                    'productdisc_${useServer ? summary.productDiscountPaise : store.savings}',
                                   ),
                                 ],
-                                if (quote.packagingPaise > 0) ...[
+                                if (useServer && summary.totalGstPaise > 0) ...[
+                                  const SizedBox(height: 2),
+                                  _billRow(
+                                    context,
+                                    'GST (govt. taxes)',
+                                    Money.inr(summary.totalGstPaise),
+                                    null,
+                                    'gst_${summary.totalGstPaise}',
+                                  ),
+                                ],
+                                if ((useServer
+                                        ? summary.packagingPaise
+                                        : quote.packagingPaise) >
+                                    0) ...[
                                   const SizedBox(height: 2),
                                   _billRow(
                                     context,
                                     'Packaging',
-                                    Money.inr(quote.packagingPaise),
+                                    Money.inr(
+                                      useServer
+                                          ? summary.packagingPaise
+                                          : quote.packagingPaise,
+                                    ),
                                     null,
-                                    'pack_${quote.packagingPaise}',
+                                    'pack_${useServer ? summary.packagingPaise : quote.packagingPaise}',
                                   ),
                                 ],
                                 const SizedBox(height: 2),
                                 _billRow(
                                   context,
                                   'Delivery fee',
-                                  quote.deliveryFeePaise == 0
+                                  (useServer
+                                              ? summary.deliveryPartnerFeePaise
+                                              : quote.deliveryFeePaise) ==
+                                          0
                                       ? 'FREE'
-                                      : Money.inr(quote.deliveryFeePaise),
-                                  quote.deliveryFeePaise == 0
+                                      : Money.inr(
+                                          useServer
+                                              ? summary.deliveryPartnerFeePaise
+                                              : quote.deliveryFeePaise,
+                                        ),
+                                  (useServer
+                                              ? summary.deliveryPartnerFeePaise
+                                              : quote.deliveryFeePaise) ==
+                                          0
                                       ? BagStyle.emerald
                                       : null,
-                                  'delivery_${quote.deliveryFeePaise}',
+                                  'delivery_${useServer ? summary.deliveryPartnerFeePaise : quote.deliveryFeePaise}',
                                 ),
                                 const SizedBox(height: 2),
                                 _billRow(
                                   context,
                                   'Small cart fee',
-                                  quote.smallCartFeePaise == 0
+                                  (useServer
+                                              ? summary.smallCartFeePaise
+                                              : quote.smallCartFeePaise) ==
+                                          0
                                       ? 'FREE'
-                                      : Money.inr(quote.smallCartFeePaise),
-                                  quote.smallCartFeePaise == 0
+                                      : Money.inr(
+                                          useServer
+                                              ? summary.smallCartFeePaise
+                                              : quote.smallCartFeePaise,
+                                        ),
+                                  (useServer
+                                              ? summary.smallCartFeePaise
+                                              : quote.smallCartFeePaise) ==
+                                          0
                                       ? BagStyle.emerald
                                       : null,
-                                  'smallcart_${quote.smallCartFeePaise}',
+                                  'smallcart_${useServer ? summary.smallCartFeePaise : quote.smallCartFeePaise}',
                                 ),
                                 const SizedBox(height: 2),
                                 _billRow(
                                   context,
                                   'Platform fee',
-                                  quote.platformFeePaise == 0
+                                  (useServer
+                                              ? summary.platformFeePaise
+                                              : quote.platformFeePaise) ==
+                                          0
                                       ? 'FREE'
-                                      : Money.inr(quote.platformFeePaise),
-                                  quote.platformFeePaise == 0
+                                      : Money.inr(
+                                          useServer
+                                              ? summary.platformFeePaise
+                                              : quote.platformFeePaise,
+                                        ),
+                                  (useServer
+                                              ? summary.platformFeePaise
+                                              : quote.platformFeePaise) ==
+                                          0
                                       ? BagStyle.emerald
                                       : null,
-                                  'platform_${quote.platformFeePaise}',
+                                  'platform_${useServer ? summary.platformFeePaise : quote.platformFeePaise}',
                                 ),
-                                if (quote.tipPaise > 0) ...[
+                                if (summary != null &&
+                                    summary.payOnDeliveryFeePaise > 0) ...[
+                                  const SizedBox(height: 2),
+                                  _billRow(
+                                    context,
+                                    'Pay on delivery fee',
+                                    Money.inr(summary.payOnDeliveryFeePaise),
+                                    null,
+                                    'cod_${summary.payOnDeliveryFeePaise}',
+                                  ),
+                                ],
+                                if ((useServer ? 0 : quote.tipPaise) > 0) ...[
                                   const SizedBox(height: 2),
                                   _billRow(
                                     context,
@@ -292,7 +460,7 @@ class _BagBillCardState extends State<BagBillCard> {
                                     'tip_${quote.tipPaise}',
                                   ),
                                 ],
-                                if (quote.discountPaise > 0) ...[
+                                if (!useServer && quote.discountPaise > 0) ...[
                                   const SizedBox(height: 2),
                                   _billRow(
                                     context,
@@ -334,9 +502,14 @@ class _BagBillCardState extends State<BagBillCard> {
                                               child: child,
                                             ),
                                         child: Text(
-                                          Money.inr(quote.grandTotalPaise),
+                                          Money.inr(
+                                            useServer
+                                                ? summary
+                                                      .finalAmountPayablePaise
+                                                : quote.grandTotalPaise,
+                                          ),
                                           key: ValueKey(
-                                            'bag_total_${quote.grandTotalPaise}',
+                                            'bag_total_${useServer ? summary.finalAmountPayablePaise : quote.grandTotalPaise}',
                                           ),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,

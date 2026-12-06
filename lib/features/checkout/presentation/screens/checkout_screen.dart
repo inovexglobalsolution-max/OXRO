@@ -970,6 +970,12 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                                 'Item total',
                                 Money.inr(summary.itemTotalPaise),
                               ),
+                              if (summary.productDiscountPaise > 0)
+                                _billRow(
+                                  'Product discount',
+                                  '-${Money.inr(summary.productDiscountPaise)}',
+                                  valueColor: OxroColors.green,
+                                ),
                               _billRow(
                                 'GST (govt. taxes)',
                                 Money.inr(summary.totalGstPaise),
@@ -982,6 +988,11 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                                 'Platform fee',
                                 Money.inr(summary.platformFeePaise),
                               ),
+                              if (summary.smallCartFeePaise > 0)
+                                _billRow(
+                                  'Small cart fee',
+                                  Money.inr(summary.smallCartFeePaise),
+                                ),
                               if (summary.hasPayOnDelivery)
                                 _billRow(
                                   'Pay on delivery fee',

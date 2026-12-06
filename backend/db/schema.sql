@@ -332,7 +332,17 @@ insert into pricing_config (id, config) values (1, '{
   "freeWaitingMinutes": 5,
   "waitingCompPerMinutePaise": 0,
   "peakWindows": [],
-  "specialIncentives": []
+  "specialIncentives": [],
+  "deliverySlabsPaise": [
+    {"maxKm": 2, "feePaise": 2500},
+    {"maxKm": 3, "feePaise": 3300},
+    {"maxKm": 4, "feePaise": 4100},
+    {"maxKm": 5, "feePaise": 4900},
+    {"maxKm": 6, "feePaise": 5700},
+    {"maxKm": 7, "feePaise": 6500},
+    {"maxKm": 9, "feePaise": 7300}
+  ],
+  "deliveryAbove9KmPaise": {"baseFeePaise": 7300, "extraPerKmPaise": 800}
 }'::jsonb)
 on conflict (id) do nothing;
 
@@ -353,6 +363,13 @@ where id = 1
   and config->>'platformGstPaise' in ('259', '270')
   and config->>'codFeePaise' = '300'
   and config->>'codGstPaise' in ('54', '72');
+
+-- Backfill delivery slab config on existing rows that predate the field.
+update pricing_config
+set config = config
+  || '{"deliverySlabsPaise":[{"maxKm":2,"feePaise":2500},{"maxKm":3,"feePaise":3300},{"maxKm":4,"feePaise":4100},{"maxKm":5,"feePaise":4900},{"maxKm":6,"feePaise":5700},{"maxKm":7,"feePaise":6500},{"maxKm":9,"feePaise":7300}],"deliveryAbove9KmPaise":{"baseFeePaise":7300,"extraPerKmPaise":800}}'::jsonb
+where id = 1
+  and (config ? 'deliverySlabsPaise') = false;
 
 insert into coupons (code, title, sub, off, percent, cap, min_order, free_ship) values
   ('OXRO500', 'Flat Rs.500 OFF', 'On orders above Rs.2,999', 500, false, 0, 2999, false),

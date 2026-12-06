@@ -707,6 +707,8 @@ class _InvoiceViewState extends State<InvoiceView> {
           const SizedBox(height: 12),
           if (summary != null) ...[
             _billRow('Item total', summary.itemTotalPaise),
+            if (summary.productDiscountPaise > 0)
+              _billRow('Product Discount', -summary.productDiscountPaise),
             _billRow('GST (govt. taxes)', summary.totalGstPaise),
             _billRow(
               'Delivery partner fee',
@@ -715,11 +717,12 @@ class _InvoiceViewState extends State<InvoiceView> {
                   ? 'FREE'
                   : null,
             ),
+            if (summary.smallCartFeePaise > 0)
+              _billRow('Small Cart Fee', summary.smallCartFeePaise),
             _billRow('Platform fee', summary.platformFeePaise),
             if (summary.hasPayOnDelivery)
               _billRow('Pay on delivery fee', summary.payOnDeliveryFeePaise),
-            if (summary.productDiscountPaise > 0)
-              _billRow('Coupon', -summary.productDiscountPaise),
+
             const SizedBox(height: 4),
             const SizedBox(
               height: 1,
