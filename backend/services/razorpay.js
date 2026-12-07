@@ -31,16 +31,25 @@ function authHeader() {
  * @returns {Promise<{ok: boolean, status: number, data: object}>}
  * @throws {{code: 'not_configured'|'unreachable'}}
  */
-async function call(path, { method = 'GET', body } = {}) {
+async function call(path, { method = 'GET', body, query } = {}) {
   const auth = authHeader();
   if (!auth) {
     const err = new Error('Razorpay is not configured on the server');
     err.code = 'not_configured';
     throw err;
   }
+  let url = `${API_BASE}${path}`;
+  if (query && typeof query === 'object') {
+    const qs = new URLSearchParams();
+    for (const [k, v] of Object.entries(query)) {
+      if (v !== undefined && v !== null && v !== '') qs.set(k, String(v));
+    }
+    const s = qs.toString();
+    if (s) url += `?${s}`;
+  }
   let res;
   try {
-    res = await fetchImpl(`${API_BASE}${path}`, {
+    res = await fetchImpl(url, {
       method,
       headers: { 'Content-Type': 'application/json', Authorization: auth },
       body: body === undefined ? undefined : JSON.stringify(body),
@@ -93,10 +102,36 @@ function createToken({ number, expiryMonth, expiryYear, cvv, name, contact, emai
   });
 }
 
+function createCustomer({ name, email, contact, notes, fail_existing = 0 } = {}) {
+  return call('/customers', {
+    method: 'POST',
+    body: { name, email, contact, notes, fail_existing },
+  });
+}
+
+function fetchCustomers({ email, contact, count = 100 } = {}) {
+  return call('/customers', { method: 'GET', query: { email, contact, count } });
+}
+
+function fetchCustomerTokens(customerId) {
+  return call(`/customers/${encodeURIComponent(customerId)}/tokens`);
+}
+
+function deleteCustomerToken(customerId, tokenId) {
+  return call(
+    `/customers/${encodeURIComponent(customerId)}/tokens/${encodeURIComponent(tokenId)}`,
+    { method: 'DELETE' },
+  );
+}
+
 module.exports = {
   isConfigured,
   createOrder,
   getPayment,
   createToken,
+  createCustomer,
+  fetchCustomers,
+  fetchCustomerTokens,
+  deleteCustomerToken,
   setFetchForTests,
 };

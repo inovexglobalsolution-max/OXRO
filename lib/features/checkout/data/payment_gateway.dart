@@ -7,6 +7,8 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import 'package:oxro/app/api/api_client.dart';
 import 'package:oxro/app/api/customer_identity.dart';
+import 'package:oxro/features/account/data/profile_store.dart';
+import 'package:oxro/features/address/data/address_store.dart';
 import 'package:oxro/features/checkout/data/gateway_config.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
 import 'package:oxro/features/checkout/data/upi_intent.dart';
@@ -62,6 +64,76 @@ class PaymentGateway {
     debugOpenCalled = false;
     debugLastOpenOptions = null;
     razorpayTimeout = const Duration(seconds: 20);
+  }
+
+  /// Builds Razorpay checkout options. Prefill keeps the checkout from asking
+  /// for contact details again (screenshot flow).
+  static Map<String, dynamic> buildRazorpayOptions({
+    required String keyId,
+    required int amountPaise,
+    required String razorpayOrderId,
+    required PaymentMethod method,
+    String? name,
+    String? email,
+    String? contact,
+    String? customerId,
+    bool rememberCustomer = false,
+  }) {
+    final methodOptions = switch (method) {
+      PaymentMethod.card => {'card': true},
+      PaymentMethod.upi => {'upi': true},
+      PaymentMethod.wallet => {'wallet': true},
+      _ => {'upi': true, 'card': true, 'netbanking': true, 'wallet': true},
+    };
+    final options = <String, dynamic>{
+      'key': keyId,
+      'amount': amountPaise,
+      'currency': 'INR',
+      'name': 'OXRO',
+      'description': 'Food order payment',
+      'order_id': razorpayOrderId,
+      'method': methodOptions,
+      'retry': {'enabled': false},
+    };
+    if (customerId != null && customerId.trim().isNotEmpty) {
+      options['customer_id'] = customerId.trim();
+      options['remember_customer'] = rememberCustomer;
+      // Saved-card reuse can require CVV/OTP; don't auto-close checkout.
+      options['timeout'] = 300;
+    }
+    final prefill = <String, dynamic>{
+      if (name != null && name.trim().isNotEmpty) 'name': name.trim(),
+      if (email != null && email.trim().isNotEmpty) 'email': email.trim(),
+      if (contact != null && contact.trim().isNotEmpty)
+        'contact': contact.trim(),
+    };
+    if (prefill.isNotEmpty) options['prefill'] = prefill;
+    return options;
+  }
+
+  static String? _sanitizePhone(String? raw) {
+    if (raw == null) return null;
+    final digits = raw.replaceAll(RegExp(r'\D'), '');
+    if (digits.length == 10) return digits;
+    if (digits.length == 12 && digits.startsWith('91')) {
+      return digits.substring(2);
+    }
+    if (digits.length > 10) return digits.substring(digits.length - 10);
+    return null;
+  }
+
+  static Map<String, String?> resolvePrefill() {
+    final profile = ProfileStore.instance;
+    final address = AddressStore.instance.address;
+    final name = profile.name?.trim().isNotEmpty == true
+        ? profile.name!.trim()
+        : (address?.name.trim().isNotEmpty == true
+              ? address!.name.trim()
+              : null);
+    final email = profile.email?.trim();
+    final contact =
+        _sanitizePhone(profile.phone) ?? _sanitizePhone(address?.phone);
+    return {'name': name, 'email': email, 'contact': contact};
   }
 
   /// Test hook: when true (and [CustomerIdentity.networkEnabled] is false,
@@ -197,22 +269,39 @@ class PaymentGateway {
         if (!completer.isCompleted) completer.complete(null);
       });
 
-      final methodOptions = switch (method) {
-        PaymentMethod.card => {'card': true},
-        PaymentMethod.upi => {'upi': true},
-        PaymentMethod.wallet => {'wallet': true},
-        _ => {'upi': true, 'card': true, 'netbanking': true, 'wallet': true},
-      };
-      final options = <String, dynamic>{
-        'key': keyId,
-        'amount': amountPaise,
-        'currency': 'INR',
-        'name': 'OXRO',
-        'description': 'Food order payment',
-        'order_id': razorpayOrderId,
-        'method': methodOptions,
-        'retry': {'enabled': false},
-      };
+      final prefill = resolvePrefill();
+      String? razorpayCustomerId;
+      if (method == PaymentMethod.card && CustomerIdentity.networkEnabled) {
+        try {
+          final custRes = await client.post(
+            '/checkout/razorpay-customer',
+            body: {
+              'name': prefill['name'],
+              'email': prefill['email'],
+              'contact': prefill['contact'],
+            },
+            timeout: const Duration(seconds: 15),
+          );
+          if (custRes.statusCode == 200) {
+            final m = jsonDecode(custRes.body) as Map<String, dynamic>;
+            final id = m['razorpayCustomerId']?.toString();
+            if (id != null && id.isNotEmpty) razorpayCustomerId = id;
+          }
+        } catch (_) {
+          // Continue without customer_id; checkout can still take card payment.
+        }
+      }
+      final options = buildRazorpayOptions(
+        keyId: keyId,
+        amountPaise: amountPaise,
+        razorpayOrderId: razorpayOrderId,
+        method: method,
+        name: prefill['name'],
+        email: prefill['email'],
+        contact: prefill['contact'],
+        customerId: razorpayCustomerId,
+        rememberCustomer: method == PaymentMethod.card,
+      );
       debugOpenCalled = true;
       debugLastOpenOptions = Map<String, dynamic>.from(options);
       debugPrint(

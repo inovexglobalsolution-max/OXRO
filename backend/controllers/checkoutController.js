@@ -9,12 +9,105 @@ const pricingStore = require('../services/pricingStore');
 const catalogStore = require('../services/catalogStore');
 const cardStore = require('../services/cardStore');
 const razorpay = require('../services/razorpay');
+const razorpayCustomerStore = require('../services/razorpayCustomerStore');
 const {
   calculateBill,
   toLegacyBill,
   smallCartFeePaiseFor,
 } = require('../services/billCalculator');
 const { customerIdFrom } = require('../utils/request');
+
+function razorpayErrorMessage(result, fallback) {
+  const d = (result && result.data) || {};
+  return (d.error && d.error.description) || d.error || d.message || fallback;
+}
+
+function mapRazorpayToken(t) {
+  const card = (t && (t.card || t)) || {};
+  const network = String(card.network || card.card_type || card.brand || card.sub_type || card.type || 'unknown').toLowerCase();
+  const last4 = String(card.last4 || card.last_four || '').slice(-4);
+  const expMonth = Number(card.expiry_month || card.exp_month || 1) || 1;
+  const expYearRaw = Number(card.expiry_year || card.exp_year || 2030) || 2030;
+  const expYear = expYearRaw < 100 ? 2000 + expYearRaw : expYearRaw;
+  return {
+    tokenId: String(t.token_id || t.id || '').trim(),
+    cardType: /debit/i.test(String(card.type || card.sub_type || card.card_type || '')) ? 'Debit Card' : 'Credit Card',
+    holderName: String(card.name || card.holder_name || t.name || '').trim(),
+    last4,
+    brand: network,
+    network,
+    expiryMonth: expMonth,
+    expiryYear: expYear,
+  };
+}
+
+async function ensureRazorpayCustomer(customerId, body = {}) {
+  const existing = await razorpayCustomerStore.get(customerId);
+  if (existing && existing.razorpayCustomerId) return existing.razorpayCustomerId;
+
+  const contact = digitsOnly(body.phone || body.contact || '');
+  const email = String(body.email || '').trim();
+  if (razorpay.isConfigured() && (contact || email)) {
+    try {
+      const found = await razorpay.fetchCustomers({ contact: contact || undefined, email: email || undefined, count: 5 });
+      if (found.ok) {
+        const items = (found.data && (found.data.items || found.data)) || [];
+        const hit = Array.isArray(items) ? items.find((x) => x && x.id) : null;
+        if (hit && hit.id) {
+          await razorpayCustomerStore.put(customerId, hit.id);
+          return String(hit.id);
+        }
+      }
+    } catch (_) {}
+  }
+
+  if (!razorpay.isConfigured()) {
+    const localId = cust_local_;
+    await razorpayCustomerStore.put(customerId, localId);
+    return localId;
+  }
+
+  const name = String(body.name || body.cardHolderName || 'OXRO Customer').trim() || 'OXRO Customer';
+  const created = await razorpay.createCustomer({
+    name,
+    email: email || undefined,
+    contact: contact || undefined,
+    notes: { oxroCustomerId: String(customerId) },
+    fail_existing: 0,
+  });
+  if (!created.ok || !(created.data && created.data.id)) {
+    const err = new Error(razorpayErrorMessage(created, 'Could not create Razorpay customer'));
+    err.status = 502;
+    err.code = 'razorpay_error';
+    throw err;
+  }
+  await razorpayCustomerStore.put(customerId, created.data.id);
+  return String(created.data.id);
+}
+
+async function syncSavedCards(customerId, razorpayCustomerId) {
+  if (!razorpay.isConfigured()) {
+    const result = await cardStore.list(customerId);
+    return { cards: (result && result.cards) || [], synced: false };
+  }
+  try {
+    const tokensRes = await razorpay.fetchCustomerTokens(razorpayCustomerId);
+    if (!tokensRes.ok) {
+      const result = await cardStore.list(customerId);
+      return { cards: (result && result.cards) || [], synced: false, warning: razorpayErrorMessage(tokensRes, 'Could not fetch saved cards') };
+    }
+    const items = (tokensRes.data && (tokensRes.data.items || tokensRes.data)) || [];
+    for (const t of (Array.isArray(items) ? items : [])) {
+      const mapped = mapRazorpayToken(t);
+      if (!mapped.tokenId) continue;
+      await cardStore.saveTokenCard(customerId, mapped);
+    }
+  } catch (_) {
+    // Fall back to local masked list.
+  }
+  const result = await cardStore.list(customerId);
+  return { cards: (result && result.cards) || [], synced: true };
+}
 
 async function computeServerBill(itemSubtotalPaise) {
   const cfg = await pricingStore.get();
@@ -343,7 +436,7 @@ const checkoutController = {
       if (!keySecret || !keyId) {
         return res.status(500).json({ error: 'Razorpay is not configured on the server' });
       }
-      const expected = crypto.createHmac('sha256', keySecret).update(`${proof.razorpayOrderId}|${proof.razorpayPaymentId}`).digest('hex');
+      const expected = crypto.createHmac('sha256', keySecret).update(String(proof.razorpayOrderId) + '|' + String(proof.razorpayPaymentId)).digest('hex');
       if (expected !== proof.razorpaySignature) {
         return res.status(400).json({ error: 'Payment signature verification failed', code: 'payment_verification_failed' });
       }
@@ -492,10 +585,124 @@ const checkoutController = {
   listCards: async (req, res) => {
     try {
       const customerId = customerIdFrom(req);
+      const existing = await razorpayCustomerStore.get(customerId);
+      if (existing && existing.razorpayCustomerId && razorpay.isConfigured()) {
+        const synced = await syncSavedCards(customerId, existing.razorpayCustomerId);
+        return res.status(200).json({ cards: synced.cards || [], synced: synced.synced, warning: synced.warning || null });
+      }
       const out = await cardStore.list(customerId);
-      return res.status(200).json(out);
+      return res.status(200).json({ ...(out || { cards: [] }), synced: false });
     } catch (e) {
       return res.status(e.status || 500).json({ error: e.message || 'Could not list cards' });
+    }
+  },
+
+  razorpayCustomer: async (req, res) => {
+    try {
+      const customerId = customerIdFrom(req);
+      const body = req.body || {};
+      const razorpayCustomerId = await ensureRazorpayCustomer(customerId, body);
+      return res.json({ customerId, razorpayCustomerId, keyId: process.env.RAZORPAY_KEY_ID || '' });
+    } catch (err) {
+      if (err && (err.code === 'not_configured' || err.code === 'unreachable')) {
+        return res.status(503).json({ error: err.message, code: err.code });
+      }
+      if (err && err.status) return res.status(err.status).json({ error: err.message, code: err.code || 'razorpay_error' });
+      return res.status(500).json({ error: err.message || 'Could not resolve Razorpay customer' });
+    }
+  },
+
+  syncCards: async (req, res) => {
+    try {
+      const customerId = customerIdFrom(req);
+      const body = req.body || {};
+      const razorpayCustomerId = body.razorpayCustomerId || (await ensureRazorpayCustomer(customerId, body));
+      const synced = await syncSavedCards(customerId, razorpayCustomerId);
+      return res.json({ razorpayCustomerId, cards: synced.cards || [], synced: synced.synced, warning: synced.warning || null });
+    } catch (err) {
+      if (err && (err.code === 'not_configured' || err.code === 'unreachable')) {
+        return res.status(503).json({ error: err.message, code: err.code });
+      }
+      if (err && err.status) return res.status(err.status).json({ error: err.message, code: err.code || 'razorpay_error' });
+      return res.status(500).json({ error: err.message || 'Could not sync saved cards' });
+    }
+  },
+
+  createCardRegistrationOrder: async (req, res) => {
+    try {
+      const customerId = customerIdFrom(req);
+      const body = req.body || {};
+      const amountPaise = isNonNegInt(body.amountPaise) && body.amountPaise > 0 ? body.amountPaise : 100;
+      if (amountPaise < 100 || amountPaise > 50000) {
+        return res.status(400).json({ error: 'amountPaise must be between 100 and 50000' });
+      }
+      const razorpayCustomerId = await ensureRazorpayCustomer(customerId, body);
+      const result = await razorpay.createOrder({
+        amountPaise,
+        receipt: String(body.receipt || cardreg_).slice(0, 40),
+        notes: { purpose: 'card_registration', oxroCustomerId: String(customerId) },
+      });
+      if (!result.ok) {
+        const d = result.data || {};
+        return res.status(502).json({
+          error: (d.error && d.error.description) || 'Could not create card registration order',
+          code: 'razorpay_error',
+        });
+      }
+      const order = result.data || {};
+      return res.status(201).json({
+        keyId: process.env.RAZORPAY_KEY_ID || '',
+        razorpayOrderId: order.id,
+        amount: order.amount,
+        currency: order.currency || 'INR',
+        razorpayCustomerId,
+      });
+    } catch (err) {
+      if (err && (err.code === 'not_configured' || err.code === 'unreachable')) {
+        return res.status(503).json({ error: err.message, code: err.code });
+      }
+      if (err && err.status) return res.status(err.status).json({ error: err.message, code: err.code || 'razorpay_error' });
+      return res.status(500).json({ error: err.message || 'Could not create card registration order' });
+    }
+  },
+
+  verifyCardRegistration: async (req, res) => {
+    try {
+      const body = req.body || {};
+      const { razorpayOrderId, razorpayPaymentId, razorpaySignature } = body;
+      if (!razorpayOrderId || !razorpayPaymentId || !razorpaySignature) {
+        return res.status(400).json({ error: 'Missing payment verification fields' });
+      }
+      const keySecret = process.env.RAZORPAY_KEY_SECRET;
+      if (!keySecret) return res.status(503).json({ error: 'Razorpay is not configured on the server' });
+      const expected = crypto.createHmac('sha256', keySecret).update(String(razorpayOrderId) + '|' + String(razorpayPaymentId)).digest('hex');
+      if (expected !== String(razorpaySignature)) {
+        return res.status(400).json({ error: 'Payment verification failed', code: 'payment_verification_failed' });
+      }
+      try {
+        const payment = await razorpay.getPayment(razorpayPaymentId);
+        if (payment.ok) {
+          const p = payment.data || {};
+          if (p.order_id && String(p.order_id) !== String(razorpayOrderId)) {
+            return res.status(400).json({ error: 'Payment does not match order', code: 'payment_mismatch' });
+          }
+          const st = String(p.status || '').toLowerCase();
+          if (st && !['captured', 'authorized'].includes(st)) {
+            return res.status(402).json({ error: 'Payment not captured (status: ' + st + ')', code: 'payment_not_captured' });
+          }
+        }
+      } catch (_) {}
+
+      const customerId = customerIdFrom(req);
+      const razorpayCustomerId = body.razorpayCustomerId || (await ensureRazorpayCustomer(customerId, body));
+      const synced = await syncSavedCards(customerId, razorpayCustomerId);
+      return res.json({ ok: true, verified: true, razorpayCustomerId, cards: synced.cards || [], synced: synced.synced, warning: synced.warning || null });
+    } catch (err) {
+      if (err && (err.code === 'not_configured' || err.code === 'unreachable')) {
+        return res.status(503).json({ error: err.message, code: err.code });
+      }
+      if (err && err.status) return res.status(err.status).json({ error: err.message, code: err.code || 'razorpay_error' });
+      return res.status(500).json({ error: err.message || 'Could not verify card registration' });
     }
   },
 
@@ -613,6 +820,18 @@ const checkoutController = {
   deleteCard: async (req, res) => {
     try {
       const customerId = customerIdFrom(req);
+      const existing = await cardStore.getById(customerId, req.params.id);
+      if (existing && existing.error) return res.status(existing.code || 404).json({ error: existing.error });
+      const card = existing.card;
+      // Best-effort delete from Razorpay token vault when configured.
+      try {
+        const rc = await razorpayCustomerStore.get(customerId);
+        if (rc && rc.razorpayCustomerId && card && card.tokenId && razorpay.isConfigured()) {
+          await razorpay.deleteCustomerToken(rc.razorpayCustomerId, card.tokenId);
+        }
+      } catch (_) {
+        // Keep local delete authoritative for app UX; Razorpay token may already be gone.
+      }
       const out = await cardStore.remove(customerId, req.params.id);
       if (out && out.error) return res.status(out.code || 400).json({ error: out.error });
       return res.status(200).json({ ok: true });

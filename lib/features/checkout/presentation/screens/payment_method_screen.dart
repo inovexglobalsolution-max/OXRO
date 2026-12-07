@@ -9,6 +9,7 @@ import 'package:oxro/app/widgets/payment_brand_icons.dart';
 import 'package:oxro/features/checkout/data/card_network.dart';
 import 'package:oxro/features/checkout/data/card_token_service.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
+import 'package:oxro/features/checkout/data/razorpay_card_service.dart';
 import 'package:oxro/features/checkout/data/saved_card.dart';
 import 'package:oxro/features/checkout/presentation/widgets/cod_smart_change_dialog.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
@@ -48,7 +49,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
   }
 
   Future<void> _loadSavedCards() async {
-    final cards = await CardTokenService.instance.list();
+    final cards = await RazorpayCardService.instance.syncCards();
     if (!mounted) return;
     PaymentStore.instance.setSavedCards(cards);
   }
@@ -64,6 +65,65 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
     PaymentStore.instance.select(m, label: label, upiApp: upiApp, card: card);
     setState(() {});
     _anim.forward(from: 0.0);
+  }
+
+  Future<void> _startCardSaveFlow() async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Save card securely'),
+        content: const Text(
+          'You will enter card details inside Razorpay secure checkout. '
+          'OXRO will not store your card number or CVV. '
+          'If required by your bank/Razorpay, complete OTP/authentication. '
+          'Continue to save this card for future payments?',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Continue'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true || !mounted) return;
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => const Center(child: CircularProgressIndicator()),
+    );
+    try {
+      final cards = await RazorpayCardService.instance.addCardViaRazorpay(
+        context: context,
+      );
+      if (!mounted) return;
+      Navigator.of(context).pop(); // loader
+      PaymentStore.instance.setSavedCards(cards);
+      if (cards.isNotEmpty) {
+        final latest = cards.first;
+        PaymentStore.instance.select(
+          PaymentMethod.card,
+          label: latest.displayLabel,
+          card: latest,
+        );
+      }
+      setState(() {});
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Card saved securely. Select it and confirm order.'),
+        ),
+      );
+    } catch (e) {
+      if (!mounted) return;
+      Navigator.of(context).pop(); // loader
+      ScaffoldMessenger.of(context).showSnackBar(
+        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
+      );
+    }
   }
 
   String _recommendedIcon(PaymentMethod m) => switch (m) {
@@ -381,33 +441,13 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                     iconAsset: 'assets/images/payment_methods/visa.svg',
                     label: 'Add Credit Card',
                     selected: selectedLabel == 'Credit Card',
-                    onTap: () async {
-                      final card = await Navigator.of(context).push<SavedCard>(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              const CardEntryScreen(cardType: 'Credit Card'),
-                        ),
-                      );
-                      if (!mounted || card == null) return;
-                      PaymentStore.instance.addSavedCard(card);
-                      _pick(PaymentMethod.card, card.displayLabel, card: card);
-                    },
+                    onTap: _startCardSaveFlow,
                   ),
                   _PremiumRow(
                     iconAsset: 'assets/images/payment_methods/mastercard.svg',
                     label: 'Add Debit Card',
                     selected: selectedLabel == 'Debit Card',
-                    onTap: () async {
-                      final card = await Navigator.of(context).push<SavedCard>(
-                        MaterialPageRoute(
-                          builder: (_) =>
-                              const CardEntryScreen(cardType: 'Debit Card'),
-                        ),
-                      );
-                      if (!mounted || card == null) return;
-                      PaymentStore.instance.addSavedCard(card);
-                      _pick(PaymentMethod.card, card.displayLabel, card: card);
-                    },
+                    onTap: _startCardSaveFlow,
                   ),
                   if (payStore.savedCards.isNotEmpty) ...[
                     const SizedBox(height: 4),
@@ -418,11 +458,15 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                         selected:
                             selectedMethod == PaymentMethod.card &&
                             payStore.selectedCard?.id == card.id,
-                        onTap: () => _pick(
-                          PaymentMethod.card,
-                          card.displayLabel,
-                          card: card,
-                        ),
+                        onTap: () {
+                          HapticFeedback.selectionClick();
+                          PaymentStore.instance.select(
+                            PaymentMethod.card,
+                            label: card.displayLabel,
+                            card: card,
+                          );
+                          setState(() {});
+                        },
                       ),
                   ] else
                     Padding(

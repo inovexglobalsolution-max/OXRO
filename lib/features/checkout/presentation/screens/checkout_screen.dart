@@ -148,8 +148,15 @@ class _CheckoutScreenState extends State<CheckoutScreen>
   bool get _reduceMotion => MediaQuery.disableAnimationsOf(context);
 
   Future<void> _openPaymentMethods() async {
-    await pushScreen(context, const PaymentMethodScreen());
-    if (mounted) setState(() {});
+    final autoPay = await pushScreen<bool>(
+      context,
+      const PaymentMethodScreen(),
+    );
+    if (!mounted) return;
+    setState(() {});
+    if (autoPay == true) {
+      await _placeOrder();
+    }
   }
 
   void _toggleBill() {
@@ -228,10 +235,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     // Empty-bag guard: never charge shipping on zero items.
     if (CartStore.instance.count == 0) {
       if (!mounted) return;
-      showOxroSnack(
-        context,
-        'Your bag is empty - add items first.',
-      );
+      showOxroSnack(context, 'Your bag is empty - add items first.');
       return;
     }
     // Address guard: specific popup, then 14 screen on confirmation.
@@ -304,10 +308,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
         if (!ok) {
           if (!mounted) return;
           setState(() => _placing = false);
-          showOxroSnack(
-            context,
-            'Insufficient wallet balance - top up',
-          );
+          showOxroSnack(context, 'Insufficient wallet balance - top up');
           return;
         }
       }
@@ -2356,10 +2357,7 @@ class _CustomTipDialogState extends State<_CustomTipDialog> {
   void _apply() {
     final value = int.tryParse(_controller.text.trim()) ?? 0;
     if (value < 1 || value > 2000) {
-      setState(
-        () => _error =
-            'Enter an amount between Rs 1 and Rs 2000',
-      );
+      setState(() => _error = 'Enter an amount between Rs 1 and Rs 2000');
       return;
     }
     Navigator.of(context).pop(value);
@@ -2399,8 +2397,7 @@ class _CustomTipDialogState extends State<_CustomTipDialog> {
               LengthLimitingTextInputFormatter(4),
             ],
             decoration: InputDecoration(
-              prefixText:
-                  'Rs',
+              prefixText: 'Rs',
               hintText: 'Enter amount',
               errorText: _error,
               filled: true,

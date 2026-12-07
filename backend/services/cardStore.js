@@ -233,6 +233,118 @@ async function setDefault(customerId, cardId) {
   return { card: view(data) };
 }
 
+async function getById(customerId, cardId) {
+  const id = idKey(cardId);
+  const sb = getSupabase();
+  if (!sb) {
+    const cur = book(customerId).get(id);
+    return cur ? { card: view(cur) } : { error: 'Card not found', code: 404 };
+  }
+  await ensureCustomer(customerId);
+  const { data, error } = await sb
+    .from('payment_methods')
+    .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,expiry_month,expiry_year,payment_token,is_default,created_at,updated_at')
+    .eq('id', id)
+    .eq('user_id', customerId)
+    .maybeSingle();
+  if (error) throw dbError(error, 'cards.get');
+  if (!data) return { error: 'Card not found', code: 404 };
+  return { card: view(data) };
+}
+
+async function saveTokenCard(customerId, card) {
+  // Upserts a Razorpay-sourced token card (no PAN/CVV). tokenId is the Razorpay token id.
+  const token = String(card.tokenId || card.paymentToken || '').trim();
+  if (!token) return { error: 'Card token is required', code: 400 };
+  const now = new Date().toISOString();
+  const wantsDefault = !!card.isDefault;
+  const sb = getSupabase();
+  if (!sb) {
+    const b = book(customerId);
+    const existing = [...b.values()].find((v) => String(v.payment_token) === token);
+    const row = {
+      id: (existing && existing.id) || randomUUID(),
+      user_id: customerId,
+      card_type: normalizeCardType(card.cardType),
+      card_holder_name: String(card.holderName || card.cardHolderName || '').trim(),
+      card_last_four: String(card.last4 || card.cardLastFour || '').slice(-4),
+      card_brand: normalizeBrand(card.brand || card.network),
+      expiry_month: normalizeMonth(card.expiryMonth),
+      expiry_year: normalizeYear(card.expiryYear),
+      payment_token: token,
+      is_default: wantsDefault || !!(existing && existing.is_default),
+      created_at: (existing && existing.created_at) || now,
+      updated_at: now,
+    };
+    if (wantsDefault) {
+      for (const [k, v] of b.entries()) b.set(k, { ...v, is_default: false, updated_at: now });
+      row.is_default = true;
+    } else if (!row.is_default && ![...b.values()].some((v) => v.is_default)) {
+      row.is_default = true;
+    }
+    b.set(row.id, row);
+    return { card: view(row) };
+  }
+  await ensureCustomer(customerId);
+  const { data: found, error: findErr } = await sb
+    .from('payment_methods')
+    .select('id,is_default')
+    .eq('user_id', customerId)
+    .eq('payment_token', token)
+    .maybeSingle();
+  if (findErr) throw dbError(findErr, 'cards.findToken');
+  const row = {
+    user_id: customerId,
+    card_type: normalizeCardType(card.cardType),
+    card_holder_name: String(card.holderName || card.cardHolderName || '').trim(),
+    card_last_four: String(card.last4 || card.cardLastFour || '').slice(-4),
+    card_brand: normalizeBrand(card.brand || card.network),
+    expiry_month: normalizeMonth(card.expiryMonth),
+    expiry_year: normalizeYear(card.expiryYear),
+    payment_token: token,
+    updated_at: now,
+  };
+  if (wantsDefault) {
+    const { error: clearErr } = await sb
+      .from('payment_methods')
+      .update({ is_default: false, updated_at: now })
+      .eq('user_id', customerId)
+      .eq('is_default', true);
+    if (clearErr) throw dbError(clearErr, 'cards.clearDefault');
+    row.is_default = true;
+  } else if (found) {
+    row.is_default = !!found.is_default;
+  } else {
+    const { data: existing, error: exErr } = await sb
+      .from('payment_methods')
+      .select('id')
+      .eq('user_id', customerId)
+      .eq('is_default', true)
+      .limit(1);
+    if (exErr) throw dbError(exErr, 'cards.defaultLookup');
+    row.is_default = !(existing && existing.length);
+  }
+  if (found) {
+    const { data, error } = await sb
+      .from('payment_methods')
+      .update(row)
+      .eq('id', found.id)
+      .eq('user_id', customerId)
+      .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,expiry_month,expiry_year,payment_token,is_default,created_at,updated_at')
+      .single();
+    if (error) throw dbError(error, 'cards.updateToken');
+    return { card: view(data) };
+  }
+  const insert = { id: randomUUID(), created_at: now, ...row };
+  const { data, error } = await sb
+    .from('payment_methods')
+    .insert(insert)
+    .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,expiry_month,expiry_year,payment_token,is_default,created_at,updated_at')
+    .single();
+  if (error) throw dbError(error, 'cards.saveToken');
+  return { card: view(data) };
+}
+
 async function remove(customerId, cardId) {
   const id = idKey(cardId);
   const sb = getSupabase();
@@ -276,4 +388,4 @@ async function remove(customerId, cardId) {
   return { ok: true };
 }
 
-module.exports = { list, save, update, setDefault, remove, normalizeCardType, legacyCardType };
+module.exports = { list, save, getById, saveTokenCard, update, setDefault, remove, normalizeCardType, legacyCardType, view };

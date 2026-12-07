@@ -16,19 +16,35 @@ Future<void> _settle(WidgetTester tester) async {
   }
 }
 
-Future<void> _openDebit(WidgetTester tester) async {
-  await tester.pumpWidget(const MaterialApp(home: PaymentMethodScreen()));
-  await _settle(tester);
-  final addDebit = find.text('Add Debit Card');
-  await tester.scrollUntilVisible(
-    addDebit,
-    300,
-    scrollable: find.byType(Scrollable).first,
+Future<SavedCard?> _openDebit(WidgetTester tester) async {
+  SavedCard? result;
+  await tester.pumpWidget(
+    MaterialApp(
+      home: Builder(
+        builder: (context) => Scaffold(
+          body: Center(
+            child: TextButton(
+              key: const ValueKey('open_debit'),
+              onPressed: () async {
+                result = await Navigator.of(context).push<SavedCard>(
+                  MaterialPageRoute(
+                    builder: (_) =>
+                        const CardEntryScreen(cardType: 'Debit Card'),
+                  ),
+                );
+              },
+              child: const Text('open'),
+            ),
+          ),
+        ),
+      ),
+    ),
   );
   await _settle(tester);
-  await tester.tap(addDebit);
+  await tester.tap(find.byKey(const ValueKey('open_debit')));
   await _settle(tester);
   expect(find.text('Debit Card Details'), findsOneWidget);
+  return result;
 }
 
 Future<void> _enterValidCard(
@@ -125,8 +141,33 @@ void main() {
     },
   );
 
-  testWidgets('Case 1: Visa detected and saves masked card', (tester) async {
-    await _openDebit(tester);
+  testWidgets('Case 1: Visa detected and returns masked card', (tester) async {
+    SavedCard? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                key: const ValueKey('open_debit'),
+                onPressed: () async {
+                  result = await Navigator.of(context).push<SavedCard>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const CardEntryScreen(cardType: 'Debit Card'),
+                    ),
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('open_debit')));
+    await _settle(tester);
     await _enterValidCard(tester, number: '4111111111111111');
     expect(find.byKey(const ValueKey('card_network_badge')), findsOneWidget);
     expect(find.text('Visa'), findsWidgets);
@@ -138,31 +179,81 @@ void main() {
     await _settle(tester);
 
     expect(find.text('Debit Card Details'), findsNothing);
-    expect(find.textContaining('•••• 1111'), findsWidgets);
-    expect(PaymentStore.instance.paymentLabel, contains('•••• 1111'));
-    expect(PaymentStore.instance.paymentLabel, contains('Visa'));
+    expect(result, isNotNull);
+    expect(result!.last4, '1111');
+    expect(result!.brand.toLowerCase(), contains('visa'));
   });
 
   testWidgets('Case 2: Mastercard detected', (tester) async {
-    await _openDebit(tester);
+    SavedCard? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                key: const ValueKey('open_debit'),
+                onPressed: () async {
+                  result = await Navigator.of(context).push<SavedCard>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const CardEntryScreen(cardType: 'Debit Card'),
+                    ),
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('open_debit')));
+    await _settle(tester);
     await _enterValidCard(tester, number: '5555555555554444');
     expect(find.text('Mastercard'), findsWidgets);
     expect(find.byKey(const ValueKey('card_network_badge')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('card_save_button')));
     await _settle(tester);
-    expect(find.textContaining('•••• 4444'), findsWidgets);
-    expect(PaymentStore.instance.paymentLabel, contains('Mastercard'));
+    expect(result?.last4, '4444');
+    expect(result?.brand.toLowerCase(), contains('master'));
   });
 
   testWidgets('Case 3: RuPay detected', (tester) async {
-    await _openDebit(tester);
+    SavedCard? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                key: const ValueKey('open_debit'),
+                onPressed: () async {
+                  result = await Navigator.of(context).push<SavedCard>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const CardEntryScreen(cardType: 'Debit Card'),
+                    ),
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('open_debit')));
+    await _settle(tester);
     await _enterValidCard(tester, number: '6521517302913991');
     expect(find.text('RuPay'), findsWidgets);
     expect(find.byKey(const ValueKey('card_network_badge')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('card_save_button')));
     await _settle(tester);
-    expect(PaymentStore.instance.paymentLabel, contains('RuPay'));
-    expect(PaymentStore.instance.paymentLabel, contains('•••• 3991'));
+    expect(result?.last4, '3991');
+    expect(result?.brand.toLowerCase(), contains('rupay'));
   });
 
   testWidgets('Case 4: incomplete number shows no incorrect network', (
@@ -214,9 +305,7 @@ void main() {
     expect(find.text('Enter a valid CVV'), findsOneWidget);
   });
 
-  testWidgets('Case 8: valid card saves and returns to payment screen', (
-    tester,
-  ) async {
+  testWidgets('Case 8: valid card tokenizes and pops result', (tester) async {
     CardTokenService.debugTokenize =
         ({
           required String number,
@@ -236,7 +325,32 @@ void main() {
             tokenId: 'tok_test_1',
           );
         };
-    await _openDebit(tester);
+    SavedCard? result;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => Scaffold(
+            body: Center(
+              child: TextButton(
+                key: const ValueKey('open_debit'),
+                onPressed: () async {
+                  result = await Navigator.of(context).push<SavedCard>(
+                    MaterialPageRoute(
+                      builder: (_) =>
+                          const CardEntryScreen(cardType: 'Debit Card'),
+                    ),
+                  );
+                },
+                child: const Text('open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('open_debit')));
+    await _settle(tester);
     await _enterValidCard(tester, number: '4111111111111111');
     expect(
       tester
@@ -252,23 +366,51 @@ void main() {
     await tester.pump(const Duration(milliseconds: 250));
     await _settle(tester);
     expect(find.text('Debit Card Details'), findsNothing);
-    expect(find.text('Add Debit Card'), findsOneWidget);
+    expect(result?.last4, '1111');
   });
 
-  testWidgets('Case 9: saved card appears, masked, selectable', (tester) async {
-    await _openDebit(tester);
-    await _enterValidCard(tester, number: '4111111111111111');
-    await tester.tap(find.byKey(const ValueKey('card_save_button')));
+  testWidgets('Case 9: saved card appears masked in payment methods screen', (
+    tester,
+  ) async {
+    CardTokenService.debugSavedCards = const [
+      SavedCard(
+        id: '1',
+        network: CardNetwork.visa,
+        last4: '1111',
+        cardType: 'Debit Card',
+        tokenId: 'token',
+      ),
+    ];
+    addTearDown(CardTokenService.resetForTests);
+    PaymentStore.instance.setSavedCards(const [
+      SavedCard(
+        id: '1',
+        network: CardNetwork.visa,
+        last4: '1111',
+        cardType: 'Debit Card',
+        tokenId: 'token',
+      ),
+    ]);
+    await tester.pumpWidget(const MaterialApp(home: PaymentMethodScreen()));
     await _settle(tester);
 
-    final cardFinder = find.textContaining('•••• 1111');
-    expect(cardFinder, findsWidgets);
+    final cardFinder = find.byKey(const ValueKey('saved_card_1'));
+    if (cardFinder.evaluate().isEmpty) {
+      await tester.scrollUntilVisible(
+        find.text('SAVED CARDS'),
+        300,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await _settle(tester);
+    }
+    expect(find.byKey(const ValueKey('saved_card_1')), findsOneWidget);
     expect(find.textContaining('4111 1111'), findsNothing);
 
-    await tester.tap(cardFinder.first);
+    await tester.tap(find.byKey(const ValueKey('saved_card_1')));
     await _settle(tester);
+    // Tapping a saved card selects it for checkout (Razorpay opens on Confirm Order).
     expect(PaymentStore.instance.method.name, 'card');
-    expect(PaymentStore.instance.paymentLabel, contains('•••• 1111'));
+    expect(PaymentStore.instance.selectedCard?.id, '1');
   });
 
   testWidgets('Case 10: backend failure shows real error, no fake saved card', (

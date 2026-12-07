@@ -96,6 +96,15 @@ create table if not exists wallet_transactions (
 );
 create index if not exists idx_wallet_tx_customer on wallet_transactions (customer_id, created_at desc);
 
+-- ============================================================ razorpay_customers
+-- Maps an OXRO customer to a Razorpay customer (used for saved-card tokens).
+create table if not exists razorpay_customers (
+  customer_id text primary key references customers (customer_id) on delete cascade,
+  razorpay_customer_id text not null unique,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+
 -- ============================================================ smart change
 create table if not exists smart_change_transactions (
   txn_id text primary key,
