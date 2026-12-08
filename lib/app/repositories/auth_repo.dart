@@ -1,6 +1,8 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:google_sign_in/google_sign_in.dart';
 import 'package:http/http.dart' as http;
 
@@ -63,12 +65,18 @@ class AuthRepo {
 
   /// Interactive Google sign-in. Returns `(error, email, name)` — exactly one
   /// of error/email is non-null.
+  /// Interactive Google sign-in. Returns `(error, email, name)` - exactly one
+  /// of error/email is non-null.
   Future<(String?, String?, String?)> googleSignIn() async {
     if (!CustomerIdentity.networkEnabled) {
       return (null, 'test@example.com', 'Test User');
     }
     if (_googleServerClientId.isEmpty) {
-      return ('Google sign-in is not configured', null, null);
+      return (
+        'Google sign-in is not configured. Rebuild with GOOGLE_SERVER_CLIENT_ID.',
+        null,
+        null,
+      );
     }
     try {
       if (!_googleReady) {
@@ -80,7 +88,11 @@ class AuthRepo {
       final account = await GoogleSignIn.instance.authenticate();
       final idToken = account.authentication.idToken;
       if (idToken == null || idToken.isEmpty) {
-        return ('Could not get Google token', null, null);
+        return (
+          'Google account selected, but no ID token was returned. Check the Web OAuth client ID and rebuild the app.',
+          null,
+          null,
+        );
       }
       final res = await _client.post(
         '/auth/google',
@@ -95,18 +107,64 @@ class AuthRepo {
       final name = decoded['name'] as String?;
       return (null, email, name);
     } on GoogleSignInException catch (e) {
-      if (e.code == GoogleSignInExceptionCode.canceled) {
-        return ('Google sign-in cancelled', null, null);
-      }
       final detail = e.description?.trim();
-      if (detail != null && detail.isNotEmpty) {
-        return ('Google sign-in failed: $detail', null, null);
+      debugPrint(
+        'GoogleSignInException code=${e.code.name} description=${detail ?? ''}',
+      );
+      switch (e.code) {
+        case GoogleSignInExceptionCode.canceled:
+          return (
+            'Google sign-in was cancelled. If you selected an account, check Android OAuth SHA-1/SHA-256, package name (com.example.oxro), and the Web client ID.',
+            null,
+            null,
+          );
+        case GoogleSignInExceptionCode.interrupted:
+          return (
+            'Google sign-in was interrupted. Please try again.',
+            null,
+            null,
+          );
+        case GoogleSignInExceptionCode.clientConfigurationError:
+        case GoogleSignInExceptionCode.providerConfigurationError:
+          return (
+            'Google sign-in configuration error. Check Android OAuth SHA/package and GOOGLE_SERVER_CLIENT_ID.',
+            null,
+            null,
+          );
+        case GoogleSignInExceptionCode.uiUnavailable:
+          return (
+            'Google sign-in could not open. Please try again from an active screen.',
+            null,
+            null,
+          );
+        case GoogleSignInExceptionCode.userMismatch:
+          return ('Google account mismatch. Please try again.', null, null);
+        case GoogleSignInExceptionCode.unknownError:
+          return (
+            detail != null && detail.isNotEmpty
+                ? 'Google sign-in failed: $detail'
+                : 'Google sign-in failed. Please try again.',
+            null,
+            null,
+          );
       }
-      return ('Google sign-in failed (${e.code.name})', null, null);
+    } on PlatformException catch (e) {
+      debugPrint(
+        'GoogleSignIn PlatformException code=${e.code} message=${e.message ?? ''}',
+      );
+      final msg = (e.message ?? '').trim();
+      return (
+        msg.isNotEmpty
+            ? 'Google sign-in failed: $msg'
+            : 'Google sign-in failed (${e.code}).',
+        null,
+        null,
+      );
     } on TimeoutException {
-      return ('Server is taking too long — try again', null, null);
+      return ('Server is taking too long - try again', null, null);
     } catch (e) {
-      return ('Google sign-in failed: $e', null, null);
+      debugPrint('Google sign-in unexpected error: $e');
+      return ('Google sign-in failed. Please try again.', null, null);
     }
   }
 
