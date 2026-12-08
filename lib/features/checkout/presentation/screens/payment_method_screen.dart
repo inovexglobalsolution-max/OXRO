@@ -66,63 +66,10 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
     _anim.forward(from: 0.0);
   }
 
-  Future<void> _startCardSaveFlow() async {
-    final confirm = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Save card securely'),
-        content: const Text(
-          'You will enter card details inside Razorpay secure checkout. '
-          'A small ₹1 card verification may be authorized to save the card; it is not your food order payment. '
-          'OXRO will not store your card number or CVV. '
-          'Continue to save this card for future payments?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(ctx, false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(ctx, true),
-            child: const Text('Continue'),
-          ),
-        ],
-      ),
-    );
-    if (confirm != true || !mounted) return;
-    showDialog<void>(
-      context: context,
-      barrierDismissible: false,
-      builder: (_) => const Center(child: CircularProgressIndicator()),
-    );
-    try {
-      final cards = await RazorpayCardService.instance.addCardViaRazorpay(
-        context: context,
-      );
-      if (!mounted) return;
-      Navigator.of(context).pop(); // loader
-      PaymentStore.instance.setSavedCards(cards);
-      if (cards.isNotEmpty) {
-        final latest = cards.first;
-        PaymentStore.instance.select(
-          PaymentMethod.card,
-          label: latest.displayLabel,
-          card: latest,
-        );
-      }
-      setState(() {});
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Card saved securely. Select it and confirm order.'),
-        ),
-      );
-    } catch (e) {
-      if (!mounted) return;
-      Navigator.of(context).pop(); // loader
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(content: Text(e.toString().replaceFirst('Exception: ', ''))),
-      );
-    }
+  void _pickAndPay(PaymentMethod m, String label, {SavedCard? card}) {
+    _pick(m, label, card: card);
+    if (!mounted) return;
+    Navigator.of(context).pop(true);
   }
 
   String _recommendedIcon(PaymentMethod m) => switch (m) {
@@ -431,13 +378,13 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                     iconAsset: 'assets/images/payment_methods/visa.svg',
                     label: 'Add Credit Card',
                     selected: selectedLabel == 'Credit Card',
-                    onTap: _startCardSaveFlow,
+                    onTap: () => _pickAndPay(PaymentMethod.card, 'Credit Card'),
                   ),
                   _PremiumRow(
                     iconAsset: 'assets/images/payment_methods/mastercard.svg',
                     label: 'Add Debit Card',
                     selected: selectedLabel == 'Debit Card',
-                    onTap: _startCardSaveFlow,
+                    onTap: () => _pickAndPay(PaymentMethod.card, 'Debit Card'),
                   ),
                   if (payStore.savedCards.isNotEmpty) ...[
                     const SizedBox(height: 4),

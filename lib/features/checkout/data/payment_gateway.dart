@@ -321,7 +321,8 @@ class PaymentGateway {
         email: prefill['email'],
         contact: prefill['contact'],
         customerId: razorpayCustomerId,
-        rememberCustomer: false,
+        rememberCustomer:
+            method == PaymentMethod.card && razorpayCustomerId != null,
       );
       debugOpenCalled = true;
       debugLastOpenOptions = Map<String, dynamic>.from(options);
