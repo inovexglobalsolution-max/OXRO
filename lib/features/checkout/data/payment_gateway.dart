@@ -80,7 +80,14 @@ class PaymentGateway {
     bool rememberCustomer = false,
   }) {
     final methodOptions = switch (method) {
-      PaymentMethod.card => {'card': true},
+      PaymentMethod.card => {
+        'card': true,
+        'upi': false,
+        'netbanking': false,
+        'wallet': false,
+        'emi': false,
+        'paylater': false,
+      },
       PaymentMethod.upi => {'upi': true},
       PaymentMethod.wallet => {'wallet': true},
       _ => {'upi': true, 'card': true, 'netbanking': true, 'wallet': true},
