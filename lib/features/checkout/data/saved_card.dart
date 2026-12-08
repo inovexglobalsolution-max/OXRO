@@ -9,8 +9,6 @@ class SavedCard {
     this.tokenId,
     this.userId,
     this.cardHolderName = '',
-    this.expiryMonth = 1,
-    this.expiryYear = 2030,
     this.paymentToken,
     this.isDefault = false,
   });
@@ -22,8 +20,6 @@ class SavedCard {
   final String? tokenId;
   final String? userId;
   final String cardHolderName;
-  final int expiryMonth;
-  final int expiryYear;
   final String? paymentToken;
   final bool isDefault;
 
@@ -33,8 +29,6 @@ class SavedCard {
       cardType.toLowerCase().contains('debit') ? 'debit_card' : 'credit_card';
   String get cardBrand => network.name;
   String get brand => network.name;
-  String get expiryLabel =>
-      '${expiryMonth.toString().padLeft(2, '0')}/${(expiryYear % 100).toString().padLeft(2, '0')}';
 
   SavedCard copyWith({bool? isDefault}) => SavedCard(
     id: id,
@@ -44,8 +38,6 @@ class SavedCard {
     tokenId: tokenId,
     userId: userId,
     cardHolderName: cardHolderName,
-    expiryMonth: expiryMonth,
-    expiryYear: expiryYear,
     paymentToken: paymentToken,
     isDefault: isDefault ?? this.isDefault,
   );
@@ -60,8 +52,6 @@ class SavedCard {
     'cardType': cardType,
     'type': type,
     'cardHolderName': cardHolderName,
-    'expiryMonth': expiryMonth,
-    'expiryYear': expiryYear,
     'paymentToken': paymentToken ?? tokenId,
     'tokenId': tokenId ?? paymentToken,
     'isDefault': isDefault,
@@ -104,8 +94,6 @@ class SavedCard {
                   (j['holderName'] as String?) ??
                   '')
               .trim(),
-      expiryMonth: (j['expiryMonth'] as num?)?.toInt() ?? 1,
-      expiryYear: (j['expiryYear'] as num?)?.toInt() ?? 2030,
       isDefault: j['isDefault'] == true,
     );
   }

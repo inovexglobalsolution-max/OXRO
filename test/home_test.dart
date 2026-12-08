@@ -198,6 +198,31 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('Mic button opens voice sheet and suggestion searches', (
+    tester,
+  ) async {
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await _settle(tester);
+
+    await tester.tap(find.byKey(const ValueKey('food_mic')));
+    await _settle(tester);
+
+    expect(find.byKey(const ValueKey('voice_mic_btn')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice_status')), findsOneWidget);
+    expect(find.byKey(const ValueKey('voice_type_btn')), findsOneWidget);
+
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('voice_q_Masala Dosa')),
+    );
+    await tester.tap(find.byKey(const ValueKey('voice_q_Masala Dosa')));
+    await _settle(tester);
+
+    expect(find.byKey(const ValueKey('search_field')), findsOneWidget);
+    expect(find.text('Masala Dosa'), findsWidgets);
+    expect(tester.takeException(), isNull);
+    await _dispose(tester);
+  });
+
   testWidgets('Home search hint rotates dish names', (tester) async {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
     await _settle(tester);

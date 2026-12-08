@@ -6,6 +6,8 @@ import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
 import 'package:oxro/features/offers/data/offer_store.dart';
 import 'package:oxro/features/offers/data/restaurant_offer.dart';
+import 'package:oxro/features/home/data/food_filter.dart';
+import 'package:oxro/features/home/data/food_preference_store.dart';
 import 'package:oxro/features/restaurants/data/restaurant.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 import 'package:oxro/features/restaurants/presentation/screens/restaurant_screen.dart';
@@ -83,7 +85,15 @@ class _OffersScreenState extends State<OffersScreen> {
                     ),
                   );
                 }
-                if (_store.offers.isEmpty) {
+                final pref = FoodPreferenceStore.instance.activeFilter;
+                final offers = pref == null
+                    ? _store.offers
+                    : _store.offers.where((o) {
+                        final r = _restaurantFor(o);
+                        return r == null ||
+                            restaurantMatchesPreference(r, pref);
+                      }).toList();
+                if (offers.isEmpty) {
                   return _emptyState(context);
                 }
                 return RefreshIndicator(
@@ -100,10 +110,10 @@ class _OffersScreenState extends State<OffersScreen> {
                       context.padX,
                       24,
                     ),
-                    itemCount: _store.offers.length,
+                    itemCount: offers.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 12),
                     itemBuilder: (context, i) {
-                      final offer = _store.offers[i];
+                      final offer = offers[i];
                       return _OfferCard(
                         offer: offer,
                         restaurant: _restaurantFor(offer),

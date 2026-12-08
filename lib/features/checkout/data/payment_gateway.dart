@@ -171,6 +171,8 @@ class PaymentGateway {
     PaymentMethod method,
     int amountPaise, {
     BuildContext? context,
+    String? oxroOrderId,
+    Map<String, Object?>? quoteInputs,
   }) async {
     if (method == PaymentMethod.cod) return ChargeResult.cod;
 
@@ -185,7 +187,12 @@ class PaymentGateway {
         debugLastUpiUri = _buildIntentUri(amountPaise, upiApp: upiApp);
         if (debugLaunchFails) {
           // Launch failed -> caller falls back to the Razorpay mock (success).
-          return ChargeResult.paid;
+          return const ChargeResult(
+            success: true,
+            razorpayOrderId: 'mock_order',
+            razorpayPaymentId: 'mock_pay',
+            razorpaySignature: 'mock_sig',
+          );
         }
         return ChargeResult(
           success: true,
@@ -198,7 +205,12 @@ class PaymentGateway {
         _failNext = false;
         return ChargeResult.failed;
       }
-      return ChargeResult.paid;
+      return const ChargeResult(
+        success: true,
+        razorpayOrderId: 'mock_order',
+        razorpayPaymentId: 'mock_pay',
+        razorpaySignature: 'mock_sig',
+      );
     }
 
     // Direct UPI intent: hand the bill straight to the chosen UPI app.
@@ -225,12 +237,15 @@ class PaymentGateway {
     debugPrint('PaymentGateway: baseUrl=${client.baseUrl}');
     try {
       // 1. Create Razorpay order server-side (key_secret never leaves backend).
+      final createBody = <String, Object?>{
+        'amountPaise': amountPaise,
+        'receipt': 'oxro_${DateTime.now().millisecondsSinceEpoch}',
+        'orderId': oxroOrderId,
+        ...?quoteInputs,
+      };
       final createRes = await client.post(
         '/checkout/razorpay-order',
-        body: {
-          'amountPaise': amountPaise,
-          'receipt': 'oxro_${DateTime.now().millisecondsSinceEpoch}',
-        },
+        body: createBody,
         timeout: const Duration(seconds: 30),
       );
       if (createRes.statusCode != 201) {
@@ -242,7 +257,13 @@ class PaymentGateway {
       final created = jsonDecode(createRes.body) as Map<String, dynamic>;
       final keyId = created['keyId'] as String?;
       final razorpayOrderId = created['razorpayOrderId'] as String?;
-      if (keyId == null || razorpayOrderId == null) {
+      final serverAmount = (created['amount'] as num?)?.toInt();
+      if (keyId == null ||
+          razorpayOrderId == null ||
+          serverAmount != amountPaise) {
+        debugPrint(
+          'PaymentGateway: create order mismatch serverAmount=$serverAmount expected=$amountPaise',
+        );
         return ChargeResult.failed;
       }
 
@@ -300,7 +321,7 @@ class PaymentGateway {
         email: prefill['email'],
         contact: prefill['contact'],
         customerId: razorpayCustomerId,
-        rememberCustomer: method == PaymentMethod.card,
+        rememberCustomer: false,
       );
       debugOpenCalled = true;
       debugLastOpenOptions = Map<String, dynamic>.from(options);

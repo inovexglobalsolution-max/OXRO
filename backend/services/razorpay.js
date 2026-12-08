@@ -128,7 +128,6 @@ module.exports = {
   isConfigured,
   createOrder,
   getPayment,
-  createToken,
   createCustomer,
   fetchCustomers,
   fetchCustomerTokens,

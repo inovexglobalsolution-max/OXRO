@@ -15,6 +15,7 @@ import 'package:oxro/app/widgets/section_header.dart';
 import 'package:oxro/app/widgets/shimmer.dart';
 import 'package:oxro/features/bag/presentation/screens/bag_screen.dart';
 import 'package:oxro/features/detail/presentation/screens/product_detail_screen.dart';
+import 'package:oxro/features/home/data/food_filter.dart';
 import 'package:oxro/features/home/data/food_preference_store.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/restaurants/data/restaurant.dart';
@@ -518,8 +519,12 @@ class _SearchScreenState extends State<SearchScreen>
   Widget _suggestionsOverlay(BuildContext context) {
     final query = _ctrl.text.trim();
     final active = _focus.hasFocus && query.isNotEmpty && _searching;
+    final pref = FoodPreferenceStore.instance.activeFilter;
     final items = active
-        ? SearchRepo.dishSuggestions(query, limit: 7)
+        ? SearchRepo.dishSuggestions(
+            query,
+            limit: 7,
+          ).where((p) => productMatchesFoodFilter(p, pref)).toList()
         : const <Product>[];
     return Positioned(
       left: context.padX,
@@ -578,8 +583,8 @@ class _SearchScreenState extends State<SearchScreen>
                   const Icon(
                     Icons.auto_awesome_rounded,
                     size: 16,
-                         color: OxroColors.buttonBlue,
-                       ),
+                    color: OxroColors.buttonBlue,
+                  ),
                   const SizedBox(width: 7),
                   Text(
                     'Dish suggestions',
@@ -719,7 +724,7 @@ class _SearchScreenState extends State<SearchScreen>
         margin: const EdgeInsets.only(right: 8, bottom: 6),
         padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
         decoration: BoxDecoration(
-           color: active ? OxroColors.buttonBlue : OxroColors.lightGrey,
+          color: active ? OxroColors.buttonBlue : OxroColors.lightGrey,
           borderRadius: BorderRadius.circular(20),
         ),
         child: Text(
@@ -764,10 +769,10 @@ class _SearchScreenState extends State<SearchScreen>
                       vertical: 8,
                     ),
                     decoration: BoxDecoration(
-                       color: OxroColors.buttonBlue.withValues(alpha: 0.08),
+                      color: OxroColors.buttonBlue.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(20),
                       border: Border.all(
-                         color: OxroColors.buttonBlue.withValues(alpha: 0.25),
+                        color: OxroColors.buttonBlue.withValues(alpha: 0.25),
                       ),
                     ),
                     child: Text(
@@ -930,7 +935,7 @@ class _SearchScreenState extends State<SearchScreen>
             child: Container(
               padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 10),
               decoration: BoxDecoration(
-                 gradient: OxroColors.buttonBlueGradient,
+                gradient: OxroColors.buttonBlueGradient,
                 borderRadius: BorderRadius.circular(20),
               ),
               child: const Text(

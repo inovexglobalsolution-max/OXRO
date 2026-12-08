@@ -104,7 +104,7 @@ void main() {
     expect(PaymentStore.instance.upiApp, isNull);
   });
 
-  testWidgets('Payment screen tags UPI tiles with app ids', (tester) async {
+  testWidgets('Payment screen UPI tiles select UPI without direct intent', (tester) async {
     tester.view.physicalSize = const Size(390, 1600);
     tester.view.devicePixelRatio = 1.0;
     addTearDown(tester.view.resetPhysicalSize);
@@ -114,119 +114,53 @@ void main() {
 
     await tester.tap(find.text('Google Pay (GPay)').first);
     await _settle(tester);
-    expect(PaymentStore.instance.upiApp, 'gpay');
+    expect(PaymentStore.instance.method, PaymentMethod.upi);
+    expect(PaymentStore.instance.paymentLabel, 'Google Pay');
+    expect(PaymentStore.instance.upiApp, isNull);
 
     await tester.pumpWidget(const MaterialApp(home: PaymentMethodScreen()));
     await _settle(tester);
     await tester.tap(find.text('PhonePe').first);
     await _settle(tester);
-    expect(PaymentStore.instance.upiApp, 'phonepe');
-
-    await tester.pumpWidget(const MaterialApp(home: PaymentMethodScreen()));
-    await _settle(tester);
-    await tester.tap(find.text('WhatsApp Pay').first);
-    await _settle(tester);
-    expect(PaymentStore.instance.upiApp, 'whatsapp');
+    expect(PaymentStore.instance.upiApp, isNull);
 
     await _dispose(tester);
   });
 
-  testWidgets('GPay checkout: intent URI + I\'ve paid places the order', (
-    tester,
-  ) async {
+  testWidgets('GPay checkout uses verified payment and never shows manual UTR sheet', (tester) async {
     CartStore.instance.add(_p);
     AddressStore.instance.save(_addr);
-    PaymentStore.instance.select(
-      PaymentMethod.upi,
-      label: 'Google Pay',
-      upiApp: 'gpay',
-    );
-    PaymentGateway.instance.debugForceUpiIntent = true;
+    PaymentStore.instance.select(PaymentMethod.upi, label: 'Google Pay');
     await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
     await _frames(tester);
 
-    expect(find.byKey(const ValueKey('checkout_place_order')), findsOneWidget);
     await tester.tap(find.byKey(const ValueKey('checkout_place_order')));
-    await _frames(tester, 4);
+    await _frames(tester, 8);
 
-    // The direct intent fired with the exact bill amount — Razorpay was
-    // not consulted (no server order would have been created).
-    expect(PaymentGateway.instance.debugLastUpiUri, isNotNull);
-    final uri = Uri.parse(PaymentGateway.instance.debugLastUpiUri!);
-    expect(uri.queryParameters['pa'], 'oxro@okaxis');
-    expect(uri.queryParameters['am'], '806.00');
-    expect(uri.queryParameters['cu'], 'INR');
-    expect(find.byKey(const ValueKey('upi_paid_sheet')), findsOneWidget);
-    expect(find.text('Complete payment'), findsOneWidget);
-    expect(find.textContaining('Google Pay'), findsWidgets);
-
-    // The customer confirms in the sheet with a UTR reference.
-    await tester.enterText(
-      find.byKey(const ValueKey('upi_utr')),
-      '123456789012',
-    );
-    await tester.tap(find.byKey(const ValueKey('upi_paid_confirm')));
-    await _frames(tester, 6);
-
+    expect(find.byKey(const ValueKey('upi_paid_sheet')), findsNothing);
+    expect(find.byKey(const ValueKey('upi_utr')), findsNothing);
+    expect(find.byKey(const ValueKey('upi_paid_confirm')), findsNothing);
     expect(find.byKey(const ValueKey('payment_success_tick')), findsOneWidget);
-    expect(find.text('Payment Successful!'), findsOneWidget);
     expect(CartStore.instance.count, 0);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });
 
-  testWidgets('GPay checkout: cancel keeps the bag, no order placed', (
-    tester,
-  ) async {
+  testWidgets('Unverified payment result never places order', (tester) async {
     CartStore.instance.add(_p);
     AddressStore.instance.save(_addr);
-    PaymentStore.instance.select(
-      PaymentMethod.upi,
-      label: 'Google Pay',
-      upiApp: 'gpay',
-    );
-    PaymentGateway.instance.debugForceUpiIntent = true;
+    PaymentStore.instance.select(PaymentMethod.upi, label: 'Google Pay');
+    PaymentGateway.instance.failNextForTests();
     await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
     await _frames(tester);
 
     await tester.tap(find.byKey(const ValueKey('checkout_place_order')));
-    await _frames(tester, 4);
-    expect(find.byKey(const ValueKey('upi_paid_sheet')), findsOneWidget);
-
-    await tester.tap(find.byKey(const ValueKey('upi_paid_cancel')));
+    await tester.pump(const Duration(milliseconds: 1500));
     await _frames(tester, 4);
 
-    // Cancel = no payment confirmed: bag untouched, order not placed.
-    expect(find.byKey(const ValueKey('upi_paid_sheet')), findsNothing);
+    expect(find.byKey(const ValueKey('payment_failed')), findsOneWidget);
     expect(find.byKey(const ValueKey('payment_success_tick')), findsNothing);
     expect(CartStore.instance.count, 1);
-    expect(tester.takeException(), isNull);
-    await _dispose(tester);
-  });
-
-  testWidgets('Direct-intent failure falls back to the Razorpay mock', (
-    tester,
-  ) async {
-    CartStore.instance.add(_p);
-    AddressStore.instance.save(_addr);
-    PaymentStore.instance.select(
-      PaymentMethod.upi,
-      label: 'Google Pay',
-      upiApp: 'gpay',
-    );
-    PaymentGateway.instance.debugForceUpiIntent = true;
-    PaymentGateway.instance.debugLaunchFails = true;
-    await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
-    await _frames(tester);
-
-    await tester.tap(find.byKey(const ValueKey('checkout_place_order')));
-    await _frames(tester, 6);
-
-    // Launch failed → caller treats it as a successful (mocked) Razorpay
-    // charge — the unverified sheet does not appear.
-    expect(find.byKey(const ValueKey('upi_paid_sheet')), findsNothing);
-    expect(find.byKey(const ValueKey('payment_success_tick')), findsOneWidget);
-    expect(CartStore.instance.count, 0);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });

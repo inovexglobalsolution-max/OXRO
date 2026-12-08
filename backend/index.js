@@ -15,6 +15,8 @@ app.use(cors());
 // Razorpay webhook needs the raw body for signature verification.
 app.use('/wallet/razorpay-webhook', express.raw({ type: '*/*' }));
 app.use('/api/wallet/razorpay-webhook', express.raw({ type: '*/*' }));
+app.use('/checkout/razorpay-webhook', express.raw({ type: '*/*' }));
+app.use('/api/checkout/razorpay-webhook', express.raw({ type: '*/*' }));
 app.use('/voice/webhook', express.raw({ type: '*/*' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));

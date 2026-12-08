@@ -149,7 +149,7 @@ function calculateBill({
   };
 }
 
-function toLegacyBill(summary, { tipPaise = 0, discountPaise = 0 } = {}) {
+function toLegacyBill(summary, { tipPaise = 0, discountPaise = 0, donationPaise = 0 } = {}) {
   return {
     itemSubtotalPaise: summary.itemTotalPaise,
     packagingPaise: summary.packagingPaise || 0,
@@ -161,7 +161,7 @@ function toLegacyBill(summary, { tipPaise = 0, discountPaise = 0 } = {}) {
     discountPaise: Math.max(0, Math.round(discountPaise)),
     grandTotalPaise: summary.grandTotalPaise,
     configVersion: summary.configVersion,
-    donationPaise: 0,
+    donationPaise: Math.max(0, Math.round(donationPaise)),
   };
 }
 

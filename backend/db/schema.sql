@@ -78,6 +78,43 @@ create table if not exists orders (
 );
 create index if not exists idx_orders_customer_created on orders (customer_id, created_at desc);
 create index if not exists idx_orders_status on orders (status);
+alter table if exists orders add column if not exists razorpay_order_id text;
+alter table if exists orders add column if not exists razorpay_payment_id text;
+alter table if exists orders add column if not exists razorpay_signature text;
+alter table if exists orders add column if not exists payment_verified_at timestamptz;
+create unique index if not exists uq_orders_razorpay_payment
+  on orders (razorpay_payment_id) where razorpay_payment_id is not null;
+
+create table if not exists payment_events (
+  event_id text primary key,
+  source text not null default 'razorpay_webhook',
+  event_type text not null default '',
+  payment_id text,
+  razorpay_order_id text,
+  order_id text,
+  payload jsonb not null default '{}'::jsonb,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_payment_events_payment on payment_events (payment_id);
+create index if not exists idx_payment_events_order on payment_events (razorpay_order_id);
+alter table payment_events enable row level security;
+
+create table if not exists payment_attempts (
+  razorpay_order_id text primary key,
+  customer_id text not null references customers (customer_id),
+  order_id text,
+  amount_paise bigint not null check (amount_paise > 0),
+  status text not null default 'created' check (status in ('created','verified','consumed','failed')),
+  razorpay_payment_id text,
+  razorpay_signature text,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now(),
+  verified_at timestamptz
+);
+create unique index if not exists uq_payment_attempts_payment_id
+  on payment_attempts (razorpay_payment_id) where razorpay_payment_id is not null;
+create index if not exists idx_payment_attempts_customer on payment_attempts (customer_id, created_at desc);
+alter table payment_attempts enable row level security;
 
 -- ============================================================ wallets
 create table if not exists wallets (
@@ -675,7 +712,7 @@ alter table support_calls enable row level security;
 
 -- ============================================================ Unified payment methods
 -- Stores both Credit Cards and Debit Cards in one table.
--- Only tokenized/reference data is stored. Never store PAN/CVV/PIN/OTP.
+-- Only tokenized/reference data is stored. Never store PAN/CVV/PIN/OTP/expiry.
 create extension if not exists pgcrypto;
 create table if not exists payment_methods (
   id uuid primary key default gen_random_uuid(),
@@ -684,8 +721,6 @@ create table if not exists payment_methods (
   card_holder_name text not null default '',
   card_last_four text not null,
   card_brand text not null default 'unknown',
-  expiry_month integer not null default 1 check (expiry_month between 1 and 12),
-  expiry_year integer not null default 2030,
   payment_token text not null,
   is_default boolean not null default false,
   created_at timestamptz not null default now(),

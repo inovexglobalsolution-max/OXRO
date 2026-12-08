@@ -54,7 +54,7 @@ void main() {
     expect(store.activeFilter, isNull);
   });
 
-  testWidgets('Veg toggle cycles Default -> Veg -> Non-Veg -> Default', (
+  testWidgets('Veg toggle opens popup and applies selected mode', (
     tester,
   ) async {
     await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
@@ -64,18 +64,41 @@ void main() {
 
     await tester.tap(find.byKey(const ValueKey('home_veg_mode')));
     await _settle(tester);
+    expect(find.byKey(const ValueKey('veg_sheet')), findsOneWidget);
+
+    await tester.tap(find.byKey(const ValueKey('food_pref_veg')));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('veg_ok')));
+    await _settle(tester);
     expect(FoodPreferenceStore.instance.vegOnly, isTrue);
+    expect(find.byKey(const ValueKey('veg_success_msg')), findsOneWidget);
+    // Let the transition auto-dismiss.
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
     expect(find.text('VEG'), findsWidgets);
 
     await tester.tap(find.byKey(const ValueKey('home_veg_mode')));
     await _settle(tester);
+    expect(find.byKey(const ValueKey('veg_sheet')), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('food_pref_nonveg')));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('veg_ok')));
+    await _settle(tester);
     expect(FoodPreferenceStore.instance.nonVegOnly, isTrue);
+    for (var i = 0; i < 12; i++) {
+      await tester.pump(const Duration(milliseconds: 300));
+    }
     expect(find.text('NON-VEG'), findsWidgets);
 
+    // Cancel keeps the current mode.
     await tester.tap(find.byKey(const ValueKey('home_veg_mode')));
     await _settle(tester);
-    expect(FoodPreferenceStore.instance.enabled, isFalse);
-    expect(FoodPreferenceStore.instance.activeFilter, isNull);
+    await tester.tap(find.byKey(const ValueKey('food_pref_veg')));
+    await _settle(tester);
+    await tester.tap(find.byKey(const ValueKey('veg_cancel')));
+    await _settle(tester);
+    expect(FoodPreferenceStore.instance.nonVegOnly, isTrue);
     expect(tester.takeException(), isNull);
     await _dispose(tester);
   });

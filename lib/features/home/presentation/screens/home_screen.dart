@@ -42,6 +42,7 @@ import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/listing/data/product_repo.dart';
 import 'package:oxro/features/listing/presentation/screens/product_listing_screen.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'package:permission_handler/permission_handler.dart';
 import 'package:speech_to_text/speech_to_text.dart';
 
 import 'package:oxro/features/home/presentation/widgets/delivery_rating.dart';
@@ -557,21 +558,21 @@ class _HomeScreenState extends State<HomeScreen>
                 color: Colors.white,
                 borderRadius: BorderRadius.circular(10),
               ),
-               child: Text(
-                 ad.cta,
-                 maxLines: 1,
-                 overflow: TextOverflow.ellipsis,
-                 style: TextStyle(
-                   fontSize: 12,
-                   fontWeight: FontWeight.w800,
-                   color: OxroColors.buttonBlue,
-                  ),
+              child: Text(
+                ad.cta,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 12,
+                  fontWeight: FontWeight.w800,
+                  color: OxroColors.buttonBlue,
                 ),
               ),
-                ],
-              ),
-           ),
-         );
+            ),
+          ],
+        ),
+      ),
+    );
   }
 
   /// Recently-viewed thumbnail (no AddButton/Hero — rails own the keys).
@@ -783,7 +784,11 @@ class _HomeScreenState extends State<HomeScreen>
 
   Widget _homeTab() {
     if (_useLegacyHome) return _legacyHomeTab();
-    return FoodHomeTab(key: _foodHomeKey, onTab: _switchTab);
+    return FoodHomeTab(
+      key: _foodHomeKey,
+      onTab: _switchTab,
+      onVoice: () => _openVoiceSheet(context),
+    );
   }
 
   Widget _legacyHomeTab() {
@@ -1110,13 +1115,13 @@ class _HomeScreenState extends State<HomeScreen>
                             height: 52,
                             alignment: Alignment.center,
                             decoration: BoxDecoration(
-                               gradient: OxroColors.buttonBlueGradient,
-                               borderRadius: BorderRadius.circular(16),
+                              gradient: OxroColors.buttonBlueGradient,
+                              borderRadius: BorderRadius.circular(16),
                               boxShadow: [
                                 BoxShadow(
-                                   color: OxroColors.buttonBlue.withValues(
-                                     alpha: 0.28,
-                                   ),
+                                  color: OxroColors.buttonBlue.withValues(
+                                    alpha: 0.28,
+                                  ),
                                   blurRadius: 10,
                                   offset: const Offset(0, 3),
                                 ),
@@ -1153,8 +1158,8 @@ class _HomeScreenState extends State<HomeScreen>
                           width: double.infinity,
                           padding: EdgeInsets.all(context.rs(12)),
                           decoration: BoxDecoration(
-                   gradient: OxroColors.buttonBlueGradient,
-                   borderRadius: BorderRadius.circular(14),
+                            gradient: OxroColors.buttonBlueGradient,
+                            borderRadius: BorderRadius.circular(14),
                           ),
                           child: Text(
                             'Welcome to OXRO, ${widget.welcomeName}! 🎉',
@@ -1447,7 +1452,8 @@ class _HomeScreenState extends State<HomeScreen>
                                                       child: Text(
                                                         b.cta,
                                                         style: TextStyle(
-                                                          color: OxroColors.buttonBlue,
+                                                          color: OxroColors
+                                                              .buttonBlue,
                                                           fontSize: context.rs(
                                                             10,
                                                           ),
@@ -2301,8 +2307,20 @@ class _VoiceSheetState extends State<_VoiceSheet>
     _pulse = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 1200),
-    )..repeat(reverse: true);
+    );
     _init();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    final reduce = MediaQuery.maybeOf(context)?.disableAnimations ?? false;
+    if (reduce) {
+      _pulse.value = 0.5;
+      _pulse.stop();
+    } else if (!_pulse.isAnimating) {
+      _pulse.repeat(reverse: true);
+    }
   }
 
   Future<void> _init() async {
@@ -2343,8 +2361,22 @@ class _VoiceSheetState extends State<_VoiceSheet>
 
   Future<void> _start() async {
     if (!_available || _listening) return;
+    try {
+      final permission = await Permission.microphone.request();
+      if (!permission.isGranted) {
+        if (mounted) {
+          setState(() {
+            _status = 'Mic blocked — allow permission';
+            _listening = false;
+          });
+        }
+        return;
+      }
+    } catch (_) {
+      // Best-effort: speech_to_text may still request on some platforms.
+    }
     setState(() {
-      _status = 'Listening… say “running shoes”';
+      _status = 'Listening… say "Chicken Biryani"';
     });
     try {
       await _stt.listen(

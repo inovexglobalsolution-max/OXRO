@@ -98,11 +98,15 @@ class AuthRepo {
       if (e.code == GoogleSignInExceptionCode.canceled) {
         return ('Google sign-in cancelled', null, null);
       }
-      return ('Google sign-in failed — try again', null, null);
+      final detail = e.description?.trim();
+      if (detail != null && detail.isNotEmpty) {
+        return ('Google sign-in failed: $detail', null, null);
+      }
+      return ('Google sign-in failed (${e.code.name})', null, null);
     } on TimeoutException {
       return ('Server is taking too long — try again', null, null);
-    } catch (_) {
-      return ('Could not reach server — check connection', null, null);
+    } catch (e) {
+      return ('Google sign-in failed: $e', null, null);
     }
   }
 

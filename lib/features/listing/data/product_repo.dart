@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:oxro/app/data/food_media.dart';
 import 'package:oxro/features/detail/data/dish_options.dart';
+import 'package:oxro/features/home/data/food_diet.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 
 /// Mock catalogue for 08 Product Listing (food dishes).
@@ -129,46 +130,12 @@ class ProductRepo {
   ///
   /// "Veggie" tokenises to `veggie`, so it is not mistaken for an egg dish.
   static ({bool veg, bool egg}) _dietFor(String name) {
-    final tokens = name.toLowerCase().split(RegExp(r'[^a-z]+'));
-    bool has(Set<String> words) => tokens.any(words.contains);
-
-    const eggWords = {'egg', 'eggs', 'omelette', 'omelet', 'bhurji'};
-    const nonVegWords = {
-      'chicken',
-      'mutton',
-      'lamb',
-      'goat',
-      'beef',
-      'pork',
-      'fish',
-      'prawn',
-      'prawns',
-      'shrimp',
-      'crab',
-      'lobster',
-      'squid',
-      'seafood',
-      'kebab',
-      'kebabs',
-      'tikka',
-      'nihari',
-      'haleem',
-      'keema',
-      'pepperoni',
-      'salami',
-      'sausage',
-      'bacon',
-      'ham',
-      'meat',
-      'zinger',
-      'ilish',
-      'mangsho',
-      'macher',
+    final tag = classifyFoodName(name);
+    return switch (tag) {
+      FoodDietTag.egg => (veg: false, egg: true),
+      FoodDietTag.nonVeg => (veg: false, egg: false),
+      FoodDietTag.veg => (veg: true, egg: false),
     };
-
-    if (has(eggWords)) return (veg: false, egg: true);
-    if (has(nonVegWords)) return (veg: false, egg: false);
-    return (veg: true, egg: false);
   }
 
   static List<Product> _build(String ns, String leaf, IconData icon) {

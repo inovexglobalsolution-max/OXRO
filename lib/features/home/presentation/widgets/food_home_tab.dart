@@ -22,7 +22,7 @@ import 'package:oxro/features/detail/presentation/screens/product_detail_screen.
 import 'package:oxro/features/home/data/food_preference_store.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/home/presentation/widgets/dish_spotlight.dart';
-import 'package:oxro/features/home/presentation/widgets/oxro_carousel.dart';
+import 'package:oxro/features/home/presentation/widgets/oxro_promo_hero.dart';
 import 'package:oxro/features/home/presentation/widgets/schedule_sheet.dart';
 import 'package:oxro/features/location/data/geo_store.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
@@ -35,9 +35,10 @@ import 'package:oxro/features/search/presentation/screens/search_screen.dart';
 import 'package:oxro/features/wallet/presentation/screens/wallet_screen.dart';
 
 class FoodHomeTab extends StatefulWidget {
-  const FoodHomeTab({super.key, required this.onTab});
+  const FoodHomeTab({super.key, required this.onTab, this.onVoice});
 
   final ValueChanged<int> onTab;
+  final VoidCallback? onVoice;
 
   @override
   State<FoodHomeTab> createState() => FoodHomeTabState();
@@ -49,11 +50,11 @@ class FoodHomeTabState extends State<FoodHomeTab>
   late final AnimationController _entry;
   late final Animation<double> _headerFade;
   late final Animation<Offset> _headerSlide;
-  bool _scrolled = false;
   RestaurantFilters _filters = const RestaurantFilters();
   DeliverySchedule? _schedule;
   String _activeStop = 'All';
   Timer? _cuisineTapTimer;
+  OxroPromo _heroSlide = oxroPromos.first;
 
   static const _cuisineStops = [
     _CuisineStop(
@@ -102,7 +103,7 @@ class FoodHomeTabState extends State<FoodHomeTab>
   @override
   void initState() {
     super.initState();
-    _scrollCtrl = ScrollController()..addListener(_onScroll);
+    _scrollCtrl = ScrollController();
     _entry = AnimationController(
       vsync: this,
       duration: const Duration(milliseconds: 760),
@@ -147,11 +148,6 @@ class FoodHomeTabState extends State<FoodHomeTab>
   RestaurantFilters get _effectiveFilters => _filters.copyWith(
     foodPreference: FoodPreferenceStore.instance.activeFilter,
   );
-
-  void _onScroll() {
-    final next = _scrollCtrl.hasClients && _scrollCtrl.offset > 20;
-    if (next != _scrolled && mounted) setState(() => _scrolled = next);
-  }
 
   List<Restaurant> get _feed =>
       filterRestaurants(RestaurantRepo.all, _effectiveFilters);
@@ -307,9 +303,9 @@ class FoodHomeTabState extends State<FoodHomeTab>
 
   void _openPromo(OxroPromo promo) {
     switch (promo.id) {
-      case 'biryani_video':
-      case 'feast':
-      case 'prime':
+      case 'breakfast':
+      case 'chicken':
+      case 'combos':
         _openOffers();
     }
   }
@@ -324,13 +320,48 @@ class FoodHomeTabState extends State<FoodHomeTab>
     final feed = _feed;
     final repeats = _repeatItems;
     final fastDishes = _fastDishes();
+    final heroColors = _heroSlide.colors;
     return CustomScrollView(
       key: const ValueKey('home_scroll'),
       controller: _scrollCtrl,
       slivers: [
-        _header(context),
+        SliverAppBar(
+          pinned: true,
+          toolbarHeight: 124,
+          backgroundColor: heroColors[1],
+          surfaceTintColor: Colors.transparent,
+          elevation: 0,
+          titleSpacing: 0,
+          flexibleSpace: AnimatedContainer(
+            duration: const Duration(milliseconds: 500),
+            curve: Curves.easeInOut,
+            decoration: BoxDecoration(
+              gradient: LinearGradient(
+                begin: Alignment.topLeft,
+                end: Alignment.bottomRight,
+                colors: heroColors,
+                stops: const [0, .52, 1],
+              ),
+            ),
+          ),
+          title: Padding(
+            padding: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+            child: _headerContent(context),
+          ),
+        ),
         SliverToBoxAdapter(
-          child: _Reveal(delayMs: 30, child: _bannerCarousel(context)),
+          child: _Reveal(
+            delayMs: 30,
+            child: OxroPromoHero(
+              key: const ValueKey('home_promo_hero'),
+              onPromoTap: _openPromo,
+              onSlideChanged: (p) {
+                if (mounted && p.id != _heroSlide.id) {
+                  setState(() => _heroSlide = p);
+                }
+              },
+            ),
+          ),
         ),
         SliverToBoxAdapter(
           child: Padding(
@@ -574,263 +605,253 @@ class FoodHomeTabState extends State<FoodHomeTab>
     );
   }
 
-  Widget _header(BuildContext context) {
-    final palette = _headerPaletteFor(homeBanners.first);
-    final ink = palette.ink;
-    final inkSoft = palette.inkSoft;
-    final pillBg = palette.pillBg;
-    final pillBorder = palette.pillBorder;
-    return SliverAppBar(
-      pinned: true,
-      toolbarHeight: 138,
-      backgroundColor: _scrolled ? palette.scrolled : palette.top,
-      surfaceTintColor: Colors.transparent,
-      elevation: _scrolled ? 7 : 0,
-      shadowColor: const Color(0x33075F70),
-      titleSpacing: 0,
-      flexibleSpace: _HeaderWash(palette: palette),
-      title: FadeTransition(
-        opacity: _headerFade,
-        child: SlideTransition(
-          position: _headerSlide,
-          child: Padding(
-            padding: EdgeInsets.fromLTRB(context.padX, 8, context.padX, 0),
-            child: Column(
-              mainAxisSize: MainAxisSize.min,
-              mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                Row(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        key: const ValueKey('food_location'),
-                        onTap: () => pushScreen(
-                          context,
-                          const AddressSelectionScreen(manageMode: true),
-                        ),
-                        behavior: HitTestBehavior.opaque,
-                        child: ListenableBuilder(
-                          listenable: Listenable.merge([
-                            AddressStore.instance,
-                            GeoStore.instance,
-                          ]),
-                          builder: (context, _) {
-                            final addr = AddressStore.instance;
-                            final a = addr.hasValid ? addr.address : null;
-                            final city = (GeoStore.instance.place.city ?? '')
-                                .trim();
-                            final title = a != null
-                                ? (a.label.trim().isEmpty ? 'Home' : a.label)
-                                : (city.isNotEmpty ? city : 'Set location');
-                            final line = a != null
-                                ? '${a.line}, ${a.city}'
-                                : (city.isNotEmpty
-                                      ? GeoStore.instance.place.displayLine
-                                      : 'Set your delivery address');
-                            return Row(
-                              children: [
-                                Icon(
-                                  Icons.location_on_rounded,
-                                  size: 21,
-                                  color: ink,
-                                ),
-                                const SizedBox(width: 4),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    mainAxisSize: MainAxisSize.min,
-                                    children: [
-                                      Row(
-                                        children: [
-                                          Flexible(
-                                            child: Text(
-                                              title,
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                              style: TextStyle(
-                                                fontSize: 17,
-                                                fontWeight: FontWeight.w800,
-                                                height: 1.1,
-                                                color: ink,
-                                              ),
-                                            ),
-                                          ),
-                                          Icon(
-                                            Icons.keyboard_arrow_down_rounded,
-                                            size: 19,
-                                            color: ink,
-                                          ),
-                                        ],
-                                      ),
-                                      const SizedBox(height: 2),
-                                      Text(
-                                        line,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: TextStyle(
-                                          fontSize: 11.5,
-                                          fontWeight: FontWeight.w500,
-                                          color: inkSoft,
-                                        ),
-                                      ),
-                                    ],
-                                  ),
-                                ),
-                              ],
-                            );
-                          },
-                        ),
+  Widget _headerContent(BuildContext context) {
+    const ink = Colors.white;
+    final inkSoft = Colors.white.withValues(alpha: 0.82);
+    final pillBg = Colors.white.withValues(alpha: 0.14);
+    final pillBorder = Colors.white.withValues(alpha: 0.24);
+    return FadeTransition(
+      opacity: _headerFade,
+      child: SlideTransition(
+        position: _headerSlide,
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(0, 4, 0, 0),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            mainAxisAlignment: MainAxisAlignment.center,
+            children: [
+              Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      key: const ValueKey('food_location'),
+                      onTap: () => pushScreen(
+                        context,
+                        const AddressSelectionScreen(manageMode: true),
                       ),
-                    ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      key: const ValueKey('wallet_pill'),
-                      onTap: () => pushScreen(context, const WalletScreen()),
-                      behavior: HitTestBehavior.opaque,
-                      child: Container(
-                        width: 38,
-                        height: 38,
-                        alignment: Alignment.center,
-                        decoration: BoxDecoration(
-                          color: pillBg,
-                          shape: BoxShape.circle,
-                          border: Border.all(color: pillBorder),
-                        ),
-                        child: Icon(
-                          Icons.account_balance_wallet_outlined,
-                          size: 19,
-                          color: ink,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    GestureDetector(
-                      key: const ValueKey('profile_btn'),
-                      onTap: () => widget.onTab(4),
                       behavior: HitTestBehavior.opaque,
                       child: ListenableBuilder(
-                        listenable: ProfileStore.instance,
+                        listenable: Listenable.merge([
+                          AddressStore.instance,
+                          GeoStore.instance,
+                        ]),
                         builder: (context, _) {
-                          final name = ProfileStore.instance.displayName;
-                          return Container(
-                            width: 38,
-                            height: 38,
-                            padding: const EdgeInsets.all(2),
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(
-                                color: Colors.white.withValues(alpha: 0.75),
-                                width: 1.5,
-                              ),
-                            ),
-                            child: ProfileAvatar(
-                              size: 34,
-                              backgroundColor: OxroColors.premiumBurgundy,
-                              fallback: Center(
-                                child: Text(
-                                  name.isEmpty ? 'O' : name[0].toUpperCase(),
-                                  style: const TextStyle(
-                                    color: Colors.white,
-                                    fontSize: 14,
-                                    fontWeight: FontWeight.w800,
-                                  ),
-                                ),
-                              ),
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                  ],
-                ),
-                const SizedBox(height: 8),
-                Row(
-                  children: [
-                    Expanded(
-                      child: GestureDetector(
-                        key: const ValueKey('food_search'),
-                        onTap: () => pushScreen(context, const SearchScreen()),
-                        behavior: HitTestBehavior.opaque,
-                        child: Container(
-                          height: 52,
-                          padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
-                          decoration: BoxDecoration(
-                            color: Colors.white,
-                            borderRadius: BorderRadius.circular(14),
-                            boxShadow: const [
-                              BoxShadow(
-                                color: Color(0x1A075F70),
-                                blurRadius: 16,
-                                offset: Offset(0, 6),
-                              ),
-                            ],
-                          ),
-                          child: Row(
+                          final addr = AddressStore.instance;
+                          final a = addr.hasValid ? addr.address : null;
+                          final city = (GeoStore.instance.place.city ?? '')
+                              .trim();
+                          final title = a != null
+                              ? (a.label.trim().isEmpty ? 'Home' : a.label)
+                              : (city.isNotEmpty ? city : 'Set location');
+                          final line = a != null
+                              ? '${a.line}, ${a.city}'
+                              : (city.isNotEmpty
+                                    ? GeoStore.instance.place.displayLine
+                                    : 'Set your delivery address');
+                          return Row(
                             children: [
-                              const Icon(
-                                Icons.search_rounded,
-                                size: 24,
-                                color: OxroColors.coral,
+                              Icon(
+                                Icons.location_on_rounded,
+                                size: 21,
+                                color: ink,
                               ),
-                              const SizedBox(width: 8),
+                              const SizedBox(width: 4),
                               Expanded(
-                                child: Row(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  mainAxisSize: MainAxisSize.min,
                                   children: [
-                                    Text(
-                                      'Search',
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        color: OxroColors.muted,
-                                        fontWeight: FontWeight.w500,
-                                      ),
+                                    Row(
+                                      children: [
+                                        Flexible(
+                                          child: Text(
+                                            title,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: const TextStyle(
+                                              fontSize: 17,
+                                              fontWeight: FontWeight.w800,
+                                              height: 1.1,
+                                              color: ink,
+                                            ),
+                                          ),
+                                        ),
+                                        const Icon(
+                                          Icons.keyboard_arrow_down_rounded,
+                                          size: 19,
+                                          color: ink,
+                                        ),
+                                      ],
                                     ),
-                                    const SizedBox(width: 4),
-                                    Expanded(
-                                      child: AnimatedSearchHint(
-                                        key: const ValueKey('food_search_hint'),
-                                        hintKey: 'food_search_hint',
-                                        items: [
-                                          for (final name
-                                              in SearchRepo.hintSuggestions)
-                                            '"$name"',
-                                        ],
-                                        fallback: '"Biryani"',
-                                        style: const TextStyle(
-                                          fontSize: 13,
-                                          color: Colors.black,
-                                          fontWeight: FontWeight.w700,
-                                        ),
-                                        emphasisStyle: const TextStyle(
-                                          fontSize: 13,
-                                          color: OxroColors.dark,
-                                          fontWeight: FontWeight.w800,
-                                        ),
+                                    const SizedBox(height: 2),
+                                    Text(
+                                      line,
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 11.5,
+                                        fontWeight: FontWeight.w500,
+                                        color: inkSoft,
                                       ),
                                     ),
                                   ],
                                 ),
                               ),
                             ],
+                          );
+                        },
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    key: const ValueKey('wallet_pill'),
+                    onTap: () => pushScreen(context, const WalletScreen()),
+                    behavior: HitTestBehavior.opaque,
+                    child: Container(
+                      width: 38,
+                      height: 38,
+                      alignment: Alignment.center,
+                      decoration: BoxDecoration(
+                        color: pillBg,
+                        shape: BoxShape.circle,
+                        border: Border.all(color: pillBorder),
+                      ),
+                      child: const Icon(
+                        Icons.account_balance_wallet_outlined,
+                        size: 19,
+                        color: ink,
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  GestureDetector(
+                    key: const ValueKey('profile_btn'),
+                    onTap: () => widget.onTab(4),
+                    behavior: HitTestBehavior.opaque,
+                    child: ListenableBuilder(
+                      listenable: ProfileStore.instance,
+                      builder: (context, _) {
+                        final name = ProfileStore.instance.displayName;
+                        return Container(
+                          width: 38,
+                          height: 38,
+                          padding: const EdgeInsets.all(2),
+                          decoration: BoxDecoration(
+                            color: Colors.white,
+                            shape: BoxShape.circle,
+                            border: Border.all(
+                              color: Colors.white.withValues(alpha: 0.75),
+                              width: 1.5,
+                            ),
                           ),
+                          child: ProfileAvatar(
+                            size: 34,
+                            backgroundColor: OxroColors.premiumBurgundy,
+                            fallback: Center(
+                              child: Text(
+                                name.isEmpty ? 'O' : name[0].toUpperCase(),
+                                style: const TextStyle(
+                                  color: Colors.white,
+                                  fontSize: 14,
+                                  fontWeight: FontWeight.w800,
+                                ),
+                              ),
+                            ),
+                          ),
+                        );
+                      },
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+              Row(
+                children: [
+                  Expanded(
+                    child: GestureDetector(
+                      key: const ValueKey('food_search'),
+                      onTap: () => pushScreen(context, const SearchScreen()),
+                      behavior: HitTestBehavior.opaque,
+                      child: Container(
+                        height: 52,
+                        padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+                        decoration: BoxDecoration(
+                          color: Colors.white,
+                          borderRadius: BorderRadius.circular(14),
+                          boxShadow: const [
+                            BoxShadow(
+                              color: Color(0x1A075F70),
+                              blurRadius: 16,
+                              offset: Offset(0, 6),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          children: [
+                            const Icon(
+                              Icons.search_rounded,
+                              size: 24,
+                              color: OxroColors.coral,
+                            ),
+                            const SizedBox(width: 8),
+                            Expanded(
+                              child: Row(
+                                children: [
+                                  Text(
+                                    'Search',
+                                    style: TextStyle(
+                                      fontSize: 13,
+                                      color: OxroColors.muted,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                  const SizedBox(width: 4),
+                                  Expanded(
+                                    child: AnimatedSearchHint(
+                                      key: const ValueKey('food_search_hint'),
+                                      hintKey: 'food_search_hint',
+                                      items: [
+                                        for (final name
+                                            in SearchRepo.hintSuggestions)
+                                          '"$name"',
+                                      ],
+                                      fallback: '"Biryani"',
+                                      style: const TextStyle(
+                                        fontSize: 13,
+                                        color: Colors.black,
+                                        fontWeight: FontWeight.w700,
+                                      ),
+                                      emphasisStyle: const TextStyle(
+                                        fontSize: 13,
+                                        color: OxroColors.dark,
+                                        fontWeight: FontWeight.w800,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
+                            ),
+                          ],
                         ),
                       ),
                     ),
-                    const SizedBox(width: 8),
-                    _MicButton(
-                      onTap: () => pushScreen(context, const SearchScreen()),
-                    ),
-                    const SizedBox(width: 6),
-                    _VegToggle(
-                      active: FoodPreferenceStore.instance.activeFilter,
-                      ink: ink,
-                      onTap: _onVegTap,
-                    ),
-                  ],
-                ),
-              ],
-            ),
+                  ),
+                  const SizedBox(width: 8),
+                  _MicButton(
+                    onTap:
+                        widget.onVoice ??
+                        () => pushScreen(context, const SearchScreen()),
+                  ),
+                  const SizedBox(width: 6),
+                  _VegToggle(
+                    active: FoodPreferenceStore.instance.activeFilter,
+                    ink: ink,
+                    onTap: _onVegTap,
+                  ),
+                ],
+              ),
+            ],
           ),
         ),
       ),
@@ -951,30 +972,6 @@ class FoodHomeTabState extends State<FoodHomeTab>
             ),
           );
         },
-      ),
-    );
-  }
-
-  Widget _bannerCarousel(BuildContext context) {
-    final palette = _headerPaletteFor(homeBanners.first);
-    return AnimatedContainer(
-      key: const ValueKey('home_promo_hero'),
-      duration: const Duration(milliseconds: 260),
-      clipBehavior: Clip.antiAlias,
-      decoration: BoxDecoration(
-        borderRadius: const BorderRadius.only(
-          bottomLeft: Radius.circular(40),
-          bottomRight: Radius.circular(40),
-        ),
-        gradient: LinearGradient(
-          begin: Alignment.topCenter,
-          end: Alignment.bottomCenter,
-          colors: [palette.top, palette.bottom],
-        ),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 8, 16, 8),
-        child: OxroCarousel(onPromoTap: _openPromo),
       ),
     );
   }
@@ -2056,144 +2053,6 @@ class _DealRestaurantCard extends StatelessWidget {
       ),
     );
   }
-}
-
-class _HeaderPalette {
-  const _HeaderPalette({
-    required this.top,
-    required this.bottom,
-    required this.scrolled,
-    required this.pattern,
-    required this.ink,
-    required this.inkSoft,
-    required this.pillBg,
-    required this.pillBorder,
-  });
-
-  final Color top;
-  final Color bottom;
-  final Color scrolled;
-  final Color pattern;
-  final Color ink;
-  final Color inkSoft;
-  final Color pillBg;
-  final Color pillBorder;
-}
-
-/// Header tint that echoes the active banner without copying it: the banner's
-/// hue is nudged a few degrees and pushed to a deep, muted tone.
-_HeaderPalette _headerPaletteFor(HomeBanner banner) {
-  if (banner.style == BannerStyle.premium) {
-    return _HeaderPalette(
-      top: OxroColors.premiumDeep,
-      bottom: OxroColors.premiumBurgundy,
-      scrolled: const Color(0xFF370A1B),
-      pattern: OxroColors.premiumCream,
-      ink: OxroColors.premiumCream,
-      inkSoft: OxroColors.premiumCream.withValues(alpha: 0.68),
-      pillBg: Colors.white.withValues(alpha: 0.14),
-      pillBorder: Colors.white.withValues(alpha: 0.24),
-    );
-  }
-  final base = banner.colors.isNotEmpty ? banner.colors.first : OxroColors.teal;
-  final deep = banner.colors.length > 1 ? banner.colors.last : base;
-  final hsl = HSLColor.fromColor(base);
-  final shifted = hsl
-      .withHue((hsl.hue + 8) % 360)
-      .withSaturation((hsl.saturation * 0.82).clamp(0.2, 0.78));
-  final top = Color.lerp(shifted.withLightness(0.34).toColor(), deep, 0.1)!;
-  final bottom = Color.lerp(shifted.withLightness(0.24).toColor(), deep, 0.12)!;
-  final scrolled = Color.lerp(
-    shifted.withLightness(0.2).toColor(),
-    deep,
-    0.12,
-  )!;
-  final useWhiteInk = top.computeLuminance() < 0.45;
-  final ink = useWhiteInk ? Colors.white : OxroColors.charcoal;
-  return _HeaderPalette(
-    top: top,
-    bottom: bottom,
-    scrolled: scrolled,
-    pattern: ink,
-    ink: ink,
-    inkSoft: ink.withValues(alpha: 0.7),
-    pillBg: useWhiteInk
-        ? Colors.white.withValues(alpha: 0.16)
-        : Colors.white.withValues(alpha: 0.38),
-    pillBorder: useWhiteInk
-        ? Colors.white.withValues(alpha: 0.24)
-        : Colors.black.withValues(alpha: 0.08),
-  );
-}
-
-class _HeaderWash extends StatelessWidget {
-  const _HeaderWash({required this.palette});
-
-  final _HeaderPalette palette;
-
-  @override
-  Widget build(BuildContext context) {
-    return Stack(
-      fit: StackFit.expand,
-      children: [
-        AnimatedContainer(
-          duration: const Duration(milliseconds: 320),
-          curve: Curves.easeOutCubic,
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topLeft,
-              end: Alignment.bottomRight,
-              colors: [palette.top, palette.bottom],
-            ),
-          ),
-        ),
-        TweenAnimationBuilder<Color?>(
-          tween: ColorTween(begin: palette.pattern, end: palette.pattern),
-          duration: const Duration(milliseconds: 320),
-          curve: Curves.easeOutCubic,
-          builder: (context, color, _) => CustomPaint(
-            painter: _HeaderPatternPainter(base: color ?? palette.pattern),
-          ),
-        ),
-      ],
-    );
-  }
-}
-
-class _HeaderPatternPainter extends CustomPainter {
-  const _HeaderPatternPainter({required this.base});
-
-  final Color base;
-
-  @override
-  void paint(Canvas canvas, Size size) {
-    final line = Paint()
-      ..color = base.withValues(alpha: 0.10)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1;
-    final dot = Paint()..color = base.withValues(alpha: 0.10);
-    final center = Offset(size.width - 24, size.height * 0.2);
-
-    for (var i = 1; i <= 5; i++) {
-      canvas.drawCircle(center, 18.0 * i, line);
-    }
-    for (var i = 0; i < 18; i++) {
-      final x = (i * 47.0) % size.width;
-      final y = 14.0 + ((i * 31.0) % (size.height - 28));
-      canvas.drawCircle(Offset(x, y), 1.6, dot);
-    }
-    canvas.drawArc(
-      Rect.fromCircle(center: Offset(10, size.height), radius: 68),
-      math.pi,
-      math.pi / 2,
-      false,
-      line,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant _HeaderPatternPainter oldDelegate) =>
-      oldDelegate.base != base;
 }
 
 class _DishRail extends StatelessWidget {

@@ -11,6 +11,8 @@ import 'package:oxro/app/widgets/press_scale.dart';
 import 'package:oxro/app/widgets/product_share.dart';
 import 'package:oxro/app/widgets/veg_mark.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
+import 'package:oxro/features/home/data/food_filter.dart';
+import 'package:oxro/features/home/data/food_preference_store.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/listing/data/product_repo.dart';
 import 'package:oxro/app/widgets/oxro_bottom_nav.dart';
@@ -206,11 +208,15 @@ class _ProductDetailScreenState extends State<ProductDetailScreen>
   Widget build(BuildContext context) {
     final p = widget.product;
     final isFood = p.restaurantId != null;
-    final similars = ProductRepo.allFor(
-      'pdp',
-      p.brand,
-      icon: p.icon,
-    ).where((s) => s.id != p.id).take(6).toList();
+    final pref = FoodPreferenceStore.instance.activeFilter;
+    final similars = filterProductsByPreference(
+      ProductRepo.allFor(
+        'pdp',
+        p.brand,
+        icon: p.icon,
+      ).where((s) => s.id != p.id),
+      pref,
+    ).take(6).toList();
     return Scaffold(
       backgroundColor: Colors.white,
       bottomNavigationBar: HideableOxroBottomNav(

@@ -1,4 +1,4 @@
-﻿import 'dart:async';
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
@@ -111,9 +111,13 @@ class _LoginScreenState extends State<LoginScreen>
     ).showSnackBar(SnackBar(content: Text(message)));
   }
 
-  Future<void> _finishDemo(String name, {String? email}) async {
+  Future<void> _finishDemo(
+    String name, {
+    String? email,
+    bool waitForMeal = true,
+  }) async {
     _meal.allowFinalBites();
-    if (!_reduceMotion) {
+    if (waitForMeal && !_reduceMotion) {
       for (var tick = 0; mounted && !_meal.finished && tick < 190; tick++) {
         await Future<void>.delayed(const Duration(milliseconds: 100));
       }
@@ -179,10 +183,8 @@ class _LoginScreenState extends State<LoginScreen>
         _message(error);
         return;
       }
-      final safeName = (name ?? '').trim().isEmpty
-          ? 'OXRO User'
-          : name!.trim();
-      await _finishDemo(safeName, email: email);
+      final safeName = (name ?? '').trim().isEmpty ? 'OXRO User' : name!.trim();
+      await _finishDemo(safeName, email: email, waitForMeal: false);
     } catch (_) {
       if (mounted) _message('Google sign-in failed. Please try again.');
     } finally {
@@ -200,9 +202,7 @@ class _LoginScreenState extends State<LoginScreen>
     animation: _intro,
     child: child,
     builder: (_, child) {
-      final t = ((_intro.value * 660 - delay) / 420)
-          .clamp(0.0, 1.0)
-          .toDouble();
+      final t = ((_intro.value * 660 - delay) / 420).clamp(0.0, 1.0).toDouble();
       final eased = Curves.easeOutCubic.transform(t);
       return Opacity(
         opacity: eased,
@@ -833,23 +833,19 @@ class _LoginScreenState extends State<LoginScreen>
     );
   }
 
-  Widget _social(
-    String file,
-    String name,
-    VoidCallback? action, {
-    Key? key,
-  }) => Material(
-    key: key,
-    color: Colors.white,
-    shape: const CircleBorder(side: BorderSide(color: _outline)),
-    elevation: 1,
-    child: IconButton(
-      tooltip: 'Continue with $name',
-      onPressed: action,
-      icon: Image.asset('$_asset$file', width: 20, height: 20),
-      constraints: const BoxConstraints.tightFor(width: 48, height: 48),
-    ),
-  );
+  Widget _social(String file, String name, VoidCallback? action, {Key? key}) =>
+      Material(
+        key: key,
+        color: Colors.white,
+        shape: const CircleBorder(side: BorderSide(color: _outline)),
+        elevation: 1,
+        child: IconButton(
+          tooltip: 'Continue with $name',
+          onPressed: action,
+          icon: Image.asset('$_asset$file', width: 20, height: 20),
+          constraints: const BoxConstraints.tightFor(width: 48, height: 48),
+        ),
+      );
 }
 
 class _GlowPainter extends CustomPainter {

@@ -1,4 +1,4 @@
-﻿'use strict';
+'use strict';
 
 const { randomUUID } = require('crypto');
 const { getSupabase, dbError, ensureCustomer } = require('../db/helpers');
@@ -37,21 +37,6 @@ function digitsOnly(value) {
   return String(value || '').replace(/\D/g, '');
 }
 
-function normalizeMonth(v) {
-  const n = Number(v);
-  if (Number.isInteger(n) && n >= 1 && n <= 12) return n;
-  return 1;
-}
-
-function normalizeYear(v) {
-  const raw = digitsOnly(v);
-  let n = Number(raw);
-  if (!Number.isInteger(n)) return 2030;
-  if (raw.length === 2) n = 2000 + n;
-  if (n < 2024 || n > 2099) return 2030;
-  return n;
-}
-
 function view(row) {
   const type = row.card_type || row.cardType || 'credit_card';
   const last4 = String(row.card_last_four || row.last4 || '').slice(-4);
@@ -67,14 +52,12 @@ function view(row) {
     cardBrand: brand,
     brand,
     network: brand,
-    expiryMonth: normalizeMonth(row.expiry_month ?? row.expiryMonth),
-    expiryYear: normalizeYear(row.expiry_year ?? row.expiryYear),
     paymentToken: row.payment_token || row.paymentToken || row.token_id || row.tokenId || null,
     tokenId: row.payment_token || row.paymentToken || row.token_id || row.tokenId || null,
     isDefault: !!(row.is_default ?? row.isDefault),
     createdAt: row.created_at || row.createdAt || null,
     updatedAt: row.updated_at || row.updatedAt || null,
-    maskedNumber: `•••• ${last4}`,
+    maskedNumber: '\u2022\u2022\u2022\u2022 ' + last4,
   };
 }
 
@@ -98,7 +81,7 @@ async function list(customerId) {
   await ensureCustomer(customerId);
   const { data, error } = await sb
     .from('payment_methods')
-    .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,expiry_month,expiry_year,payment_token,is_default,created_at,updated_at')
+    .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,payment_token,is_default,created_at,updated_at')
     .eq('user_id', customerId)
     .order('created_at', { ascending: false });
   if (error) throw dbError(error, 'cards.list');
@@ -115,8 +98,6 @@ async function save(customerId, card) {
     card_holder_name: String(card.holderName || card.cardHolderName || '').trim(),
     card_last_four: String(card.last4 || card.cardLastFour || '').slice(-4),
     card_brand: normalizeBrand(card.brand || card.network),
-    expiry_month: normalizeMonth(card.expiryMonth),
-    expiry_year: normalizeYear(card.expiryYear),
     payment_token: String(card.tokenId || card.paymentToken || card.token || '').trim(),
     is_default: wantsDefault,
     created_at: now,
@@ -154,7 +135,7 @@ async function save(customerId, card) {
   const { data, error } = await sb
     .from('payment_methods')
     .insert(row)
-    .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,expiry_month,expiry_year,payment_token,is_default,created_at,updated_at')
+    .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,payment_token,is_default,created_at,updated_at')
     .single();
   if (error) throw dbError(error, 'cards.save');
   return { card: view(data) };
@@ -167,8 +148,6 @@ async function update(customerId, cardId, patch) {
   if (patch.holderName !== undefined || patch.cardHolderName !== undefined) {
     updates.card_holder_name = String(patch.holderName ?? patch.cardHolderName ?? '').trim();
   }
-  if (patch.expiryMonth !== undefined) updates.expiry_month = normalizeMonth(patch.expiryMonth);
-  if (patch.expiryYear !== undefined) updates.expiry_year = normalizeYear(patch.expiryYear);
   if (patch.brand !== undefined || patch.cardBrand !== undefined || patch.network !== undefined) {
     updates.card_brand = normalizeBrand(patch.brand ?? patch.cardBrand ?? patch.network);
   }
@@ -190,7 +169,7 @@ async function update(customerId, cardId, patch) {
     .update(updates)
     .eq('id', id)
     .eq('user_id', customerId)
-    .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,expiry_month,expiry_year,payment_token,is_default,created_at,updated_at')
+    .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,payment_token,is_default,created_at,updated_at')
     .maybeSingle();
   if (error) throw dbError(error, 'cards.update');
   if (!data) return { error: 'Card not found', code: 404 };
@@ -227,7 +206,7 @@ async function setDefault(customerId, cardId) {
     .update({ is_default: true, updated_at: now })
     .eq('id', id)
     .eq('user_id', customerId)
-    .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,expiry_month,expiry_year,payment_token,is_default,created_at,updated_at')
+    .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,payment_token,is_default,created_at,updated_at')
     .single();
   if (error) throw dbError(error, 'cards.setDefault');
   return { card: view(data) };
@@ -243,7 +222,7 @@ async function getById(customerId, cardId) {
   await ensureCustomer(customerId);
   const { data, error } = await sb
     .from('payment_methods')
-    .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,expiry_month,expiry_year,payment_token,is_default,created_at,updated_at')
+    .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,payment_token,is_default,created_at,updated_at')
     .eq('id', id)
     .eq('user_id', customerId)
     .maybeSingle();
@@ -269,8 +248,6 @@ async function saveTokenCard(customerId, card) {
       card_holder_name: String(card.holderName || card.cardHolderName || '').trim(),
       card_last_four: String(card.last4 || card.cardLastFour || '').slice(-4),
       card_brand: normalizeBrand(card.brand || card.network),
-      expiry_month: normalizeMonth(card.expiryMonth),
-      expiry_year: normalizeYear(card.expiryYear),
       payment_token: token,
       is_default: wantsDefault || !!(existing && existing.is_default),
       created_at: (existing && existing.created_at) || now,
@@ -299,8 +276,6 @@ async function saveTokenCard(customerId, card) {
     card_holder_name: String(card.holderName || card.cardHolderName || '').trim(),
     card_last_four: String(card.last4 || card.cardLastFour || '').slice(-4),
     card_brand: normalizeBrand(card.brand || card.network),
-    expiry_month: normalizeMonth(card.expiryMonth),
-    expiry_year: normalizeYear(card.expiryYear),
     payment_token: token,
     updated_at: now,
   };
@@ -330,7 +305,7 @@ async function saveTokenCard(customerId, card) {
       .update(row)
       .eq('id', found.id)
       .eq('user_id', customerId)
-      .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,expiry_month,expiry_year,payment_token,is_default,created_at,updated_at')
+      .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,payment_token,is_default,created_at,updated_at')
       .single();
     if (error) throw dbError(error, 'cards.updateToken');
     return { card: view(data) };
@@ -339,7 +314,7 @@ async function saveTokenCard(customerId, card) {
   const { data, error } = await sb
     .from('payment_methods')
     .insert(insert)
-    .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,expiry_month,expiry_year,payment_token,is_default,created_at,updated_at')
+    .select('id,user_id,card_type,card_holder_name,card_last_four,card_brand,payment_token,is_default,created_at,updated_at')
     .single();
   if (error) throw dbError(error, 'cards.saveToken');
   return { card: view(data) };

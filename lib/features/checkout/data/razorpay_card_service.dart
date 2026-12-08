@@ -6,7 +6,6 @@ import 'package:razorpay_flutter/razorpay_flutter.dart';
 
 import 'package:oxro/app/api/api_client.dart';
 import 'package:oxro/app/api/customer_identity.dart';
-import 'package:oxro/features/checkout/data/card_token_service.dart';
 import 'package:oxro/features/checkout/data/payment_gateway.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
 import 'package:oxro/features/checkout/data/saved_card.dart';
@@ -38,7 +37,9 @@ class RazorpayCardService {
     final decoded = jsonDecode(res.body.isEmpty ? '{}' : res.body);
     final map = decoded is Map<String, dynamic> ? decoded : <String, dynamic>{};
     if (res.statusCode < 200 || res.statusCode >= 300) {
-      throw Exception((map['error'] ?? 'Request failed ()').toString());
+      throw Exception(
+        (map['error'] ?? 'Request failed (${res.statusCode})').toString(),
+      );
     }
     return map;
   }
@@ -60,9 +61,30 @@ class RazorpayCardService {
     return (id == null || id.isEmpty) ? null : id;
   }
 
+  Future<List<SavedCard>> _listCards() async {
+    try {
+      final res = await _api.get(
+        '/checkout/cards',
+        headers: {'X-Customer-Id': CustomerIdentity.customerId},
+        timeout: const Duration(seconds: 20),
+      );
+      if (res.statusCode != 200) return const <SavedCard>[];
+      final body = jsonDecode(res.body.isEmpty ? '{}' : res.body);
+      final list = body is Map<String, dynamic>
+          ? (body['cards'] as List? ?? const [])
+          : const [];
+      return list
+          .whereType<Map>()
+          .map((e) => SavedCard.fromJson(e.cast<String, dynamic>()))
+          .toList();
+    } catch (_) {
+      return const <SavedCard>[];
+    }
+  }
+
   Future<List<SavedCard>> syncCards() async {
     if (!CustomerIdentity.networkEnabled) {
-      return CardTokenService.instance.list();
+      return _listCards();
     }
     try {
       final prefill = _prefill();
@@ -82,7 +104,7 @@ class RazorpayCardService {
       return cards;
     } catch (_) {
       // Fall back to plain list endpoint.
-      final cards = await CardTokenService.instance.list();
+      final cards = await _listCards();
       PaymentStore.instance.setSavedCards(cards);
       return cards;
     }
@@ -109,11 +131,12 @@ class RazorpayCardService {
     final customerId = customer['razorpayCustomerId']?.toString();
     final keyId = customer['keyId']?.toString() ?? '';
 
+    const cardVerificationPaise = 100;
     final order = await _postJson(
       '/checkout/cards/registration-order',
       body: {
-        'amountPaise': 100,
-        'receipt': 'cardreg_',
+        'amountPaise': cardVerificationPaise,
+        'receipt': 'cardreg_${DateTime.now().millisecondsSinceEpoch}',
         'razorpayCustomerId': customerId,
         'name': prefill['name'],
         'email': prefill['email'],
@@ -124,7 +147,7 @@ class RazorpayCardService {
     final orderKey = (order['keyId']?.toString().isNotEmpty == true)
         ? order['keyId'].toString()
         : keyId;
-    final amount = (order['amount'] as num?)?.toInt() ?? 100;
+    final amount = (order['amount'] as num?)?.toInt() ?? cardVerificationPaise;
     if (orderId == null || orderId.isEmpty || orderKey.isEmpty) {
       throw Exception('Could not start secure card save.');
     }
@@ -141,7 +164,7 @@ class RazorpayCardService {
       }
     });
     rz.on(Razorpay.EVENT_PAYMENT_ERROR, (PaymentFailureResponse r) {
-      debugPrint('RazorpayCardService error:  ');
+      debugPrint('RazorpayCardService error: ${r.code} ${r.message}');
       if (!completer.isCompleted) completer.complete(null);
     });
     rz.on(Razorpay.EVENT_EXTERNAL_WALLET, (_) {
@@ -159,7 +182,7 @@ class RazorpayCardService {
       customerId: customerId,
       rememberCustomer: true,
     );
-    options['description'] = 'Card verification (save card)';
+    options['description'] = 'Card verification (save card only)';
     options['modal'] = {'confirm_close': true};
     rz.open(options);
 
@@ -198,5 +221,43 @@ class RazorpayCardService {
       );
     }
     return cards;
+  }
+
+  Future<SavedCard> setDefault(String cardId) async {
+    final res = await _api.post(
+      '/checkout/cards/$cardId/default',
+      headers: {
+        'X-Customer-Id': CustomerIdentity.customerId,
+        'X-HTTP-Method-Override': 'PATCH',
+      },
+      body: const <String, dynamic>{'_method': 'PATCH'},
+      timeout: const Duration(seconds: 20),
+    );
+    if (res.statusCode != 200) {
+      throw Exception(
+        (jsonDecode(res.body.isEmpty ? '{}' : res.body)
+                    as Map<String, dynamic>)['error']
+                ?.toString() ??
+            'Could not set default card.',
+      );
+    }
+    final j = jsonDecode(res.body) as Map<String, dynamic>;
+    return SavedCard.fromJson((j['card'] ?? j) as Map<String, dynamic>);
+  }
+
+  Future<void> deleteCard(String cardId) async {
+    final res = await _api.delete(
+      '/checkout/cards/$cardId',
+      headers: {'X-Customer-Id': CustomerIdentity.customerId},
+      timeout: const Duration(seconds: 20),
+    );
+    if (res.statusCode != 200 && res.statusCode != 204) {
+      throw Exception(
+        (jsonDecode(res.body.isEmpty ? '{}' : res.body)
+                    as Map<String, dynamic>)['error']
+                ?.toString() ??
+            'Could not delete card.',
+      );
+    }
   }
 }

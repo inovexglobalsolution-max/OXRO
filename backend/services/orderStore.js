@@ -40,6 +40,10 @@ function fromRow(r) {
     billSummary: r.bill && r.bill.billSummary ? r.bill.billSummary : null,
     paymentMethod: r.payment_method,
     paymentStatus: r.payment_status,
+    razorpayOrderId: r.razorpay_order_id ?? null,
+    razorpayPaymentId: r.razorpay_payment_id ?? null,
+    razorpaySignature: r.razorpay_signature ?? null,
+    paymentVerifiedAt: r.payment_verified_at ?? null,
     smartChangeTxnId: r.smart_change_txn_id,
     deliveryAddressSnapshot: r.delivery_address_snapshot ?? null,
     deliveryInstructions: r.delivery_instructions ?? null,
@@ -61,6 +65,10 @@ function toRow(o) {
     bill: o.billSummary ? { ...o.bill, billSummary: o.billSummary } : o.bill,
     payment_method: o.paymentMethod || null,
     payment_status: o.paymentStatus || null,
+    razorpay_order_id: o.razorpayOrderId || null,
+    razorpay_payment_id: o.razorpayPaymentId || null,
+    razorpay_signature: o.razorpaySignature || null,
+    payment_verified_at: o.paymentVerifiedAt || null,
     smart_change_txn_id: o.smartChangeTxnId || null,
     delivery_address_snapshot: o.deliveryAddressSnapshot || null,
     delivery_instructions: o.deliveryInstructions || null,
@@ -267,7 +275,44 @@ function resetForTests() {
   orders.clear();
 }
 
+async function markPaidByRazorpayOrder({ razorpayOrderId, razorpayPaymentId, razorpaySignature }) {
+  const now = new Date().toISOString();
+  const sb = getSupabase();
+  if (!sb) {
+    for (const [id, o] of orders.entries()) {
+      if (o.razorpayOrderId === razorpayOrderId) {
+        const next = { ...o, paymentStatus: 'paid', razorpayPaymentId, razorpaySignature, paymentVerifiedAt: now, updatedAt: now };
+        orders.set(id, next);
+        return next;
+      }
+    }
+    return null;
+  }
+  const { data, error } = await sb.from('orders').update({ payment_status: 'paid', razorpay_payment_id: razorpayPaymentId, razorpay_signature: razorpaySignature, payment_verified_at: now, updated_at: now }).eq('razorpay_order_id', razorpayOrderId).select('*').maybeSingle();
+  if (error) return null;
+  return fromRow(data);
+}
+
+async function markPaymentFailedByRazorpayOrder({ razorpayOrderId }) {
+  const now = new Date().toISOString();
+  const sb = getSupabase();
+  if (!sb) {
+    for (const [id, o] of orders.entries()) {
+      if (o.razorpayOrderId === razorpayOrderId) {
+        const next = { ...o, paymentStatus: 'failed', updatedAt: now };
+        orders.set(id, next);
+        return next;
+      }
+    }
+    return null;
+  }
+  const { data, error } = await sb.from('orders').update({ payment_status: 'pending', updated_at: now }).eq('razorpay_order_id', razorpayOrderId).select('*').maybeSingle();
+  if (error) return null;
+  return fromRow(data);
+}
 module.exports = {
+  markPaidByRazorpayOrder,
+  markPaymentFailedByRazorpayOrder,
   create,
   get,
   listByCustomer,

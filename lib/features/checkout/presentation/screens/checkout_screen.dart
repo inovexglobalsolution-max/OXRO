@@ -13,7 +13,6 @@ import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
-import 'package:oxro/app/widgets/upi_paid_sheet.dart';
 import 'package:oxro/features/address/data/address_store.dart';
 import 'package:oxro/features/address/presentation/screens/address_selection_screen.dart';
 import 'package:oxro/features/address/presentation/widgets/address_required_dialog.dart';
@@ -247,7 +246,6 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       return;
     }
     setState(() => _placing = true);
-    String? upiUtr;
     ChargeResult? onlineCharge;
     try {
       final method = PaymentStore.instance.method;
@@ -269,10 +267,34 @@ class _CheckoutScreenState extends State<CheckoutScreen>
           ? _billSummary!.finalAmountPayablePaise + pay.donationPaise
           : pay.toPayPaise;
       if (method != PaymentMethod.cod && method != PaymentMethod.wallet) {
+        _orderAttemptId ??= _newOrderAttemptId();
+        final cartForQuote = CartStore.instance;
+        final restaurantIdForQuote = cartForQuote.restaurantId;
+        final quoteProducts = [
+          for (final l in cartForQuote.lines)
+            for (var i = 0; i < l.qty; i++)
+              {
+                'id': l.product.id,
+                'name': l.product.name,
+                'price': l.product.price,
+              },
+        ];
         final charge = await PaymentGateway.instance.charge(
           method,
           chargePaise,
           context: context,
+          oxroOrderId: _orderAttemptId,
+          quoteInputs: {
+            'products': quoteProducts,
+            'distanceKm':
+                RestaurantRepo.byId(restaurantIdForQuote ?? '')?.distanceKm ??
+                1.0,
+            'paymentMethod': method.name,
+            'tipPaise': pay.tipPaise,
+            'discountPaise': pay.discount * 100,
+            'donationPaise': pay.donationPaise,
+            'restaurantId': restaurantIdForQuote,
+          },
         );
         if (!charge.success) {
           if (!mounted) return;
@@ -281,21 +303,27 @@ class _CheckoutScreenState extends State<CheckoutScreen>
           return;
         }
         onlineCharge = charge;
-        // Direct UPI intent: the bill was handed to the UPI app with no
-        // server-side verification. Hold the order until the customer
-        // confirms the payment went through (or cancels, keeping the bag).
         if (charge.upiIntentLaunched) {
           if (!mounted) return;
-          upiUtr = await showUpiPaidSheet(
+          setState(() => _placing = false);
+          showOxroSnack(
             context,
-            amountPaise: chargePaise,
-            upiApp: charge.upiApp,
+            'Could not verify this payment. Please use a verified payment option.',
           );
+          return;
+        }
+        final hasVerifiedProof =
+            (charge.razorpayOrderId?.isNotEmpty ?? false) &&
+            (charge.razorpayPaymentId?.isNotEmpty ?? false) &&
+            (charge.razorpaySignature?.isNotEmpty ?? false);
+        if (!hasVerifiedProof) {
           if (!mounted) return;
-          if (upiUtr == null) {
-            // Customer cancelled - order not placed, bag kept.
-            return;
-          }
+          setState(() => _placing = false);
+          showOxroSnack(
+            context,
+            'Payment could not be verified. Please try again.',
+          );
+          return;
         }
       }
       if (!serverBacked &&
@@ -351,9 +379,6 @@ class _CheckoutScreenState extends State<CheckoutScreen>
         'configVersion': bill.configVersion,
         'donationPaise': bill.donationPaise,
       };
-      if (upiUtr != null && upiUtr.isNotEmpty) {
-        billMap['upiUtr'] = upiUtr;
-      }
       final scTxn = pay.hasCodSmartChange ? pay.codTxnId : null;
       final id = _orderAttemptId ??= _newOrderAttemptId();
       if (scTxn != null) {
@@ -489,8 +514,6 @@ class _CheckoutScreenState extends State<CheckoutScreen>
         'brand': selectedCard.cardBrand,
         'last4': selectedCard.last4,
         'holderName': selectedCard.cardHolderName,
-        'expiryMonth': selectedCard.expiryMonth,
-        'expiryYear': selectedCard.expiryYear,
         'paymentToken': selectedCard.paymentToken ?? selectedCard.tokenId,
         'isDefault': selectedCard.isDefault,
       };
