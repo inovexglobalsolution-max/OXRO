@@ -7,7 +7,6 @@ import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/checkout/data/payment_gateway.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
 import 'package:oxro/features/checkout/data/upi_intent.dart';
-import 'package:oxro/features/checkout/data/upi_payment_service.dart';
 import 'package:oxro/features/checkout/presentation/screens/checkout_screen.dart';
 import 'package:oxro/features/checkout/presentation/screens/payment_method_screen.dart';
 import 'package:oxro/features/home/data/home_data.dart';
@@ -59,12 +58,10 @@ void main() {
     PaymentStore.resetForTests();
     OrderStore.resetForTests();
     PaymentGateway.instance.resetForTests();
-    UpiPaymentService.instance.resetForTests();
   });
 
   tearDown(() {
     PaymentGateway.instance.resetForTests();
-    UpiPaymentService.instance.resetForTests();
   });
 
   test('buildUpiPayUri formats pa, am, cu, tr, tn', () {
@@ -107,76 +104,65 @@ void main() {
     expect(PaymentStore.instance.upiApp, isNull);
   });
 
-  testWidgets('Payment screen UPI tiles select direct UPI app', (tester) async {
-    tester.view.physicalSize = const Size(390, 1600);
-    tester.view.devicePixelRatio = 1.0;
-    addTearDown(tester.view.resetPhysicalSize);
-    addTearDown(tester.view.resetDevicePixelRatio);
-    await tester.pumpWidget(const MaterialApp(home: PaymentMethodScreen()));
-    await _settle(tester);
+  testWidgets(
+    'Payment screen UPI tiles select Razorpay UPI (no direct intent)',
+    (tester) async {
+      tester.view.physicalSize = const Size(390, 1600);
+      tester.view.devicePixelRatio = 1.0;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      await tester.pumpWidget(const MaterialApp(home: PaymentMethodScreen()));
+      await _settle(tester);
 
-    await tester.tap(find.text('Google Pay (GPay)').first);
-    await _settle(tester);
-    expect(PaymentStore.instance.method, PaymentMethod.upi);
-    expect(PaymentStore.instance.paymentLabel, 'Google Pay');
-    expect(PaymentStore.instance.upiApp, 'gpay');
+      await tester.tap(find.text('Google Pay (GPay)').first);
+      await _settle(tester);
+      expect(PaymentStore.instance.method, PaymentMethod.upi);
+      expect(PaymentStore.instance.paymentLabel, 'Google Pay');
+      expect(PaymentStore.instance.upiApp, isNull);
 
-    await tester.pumpWidget(const MaterialApp(home: PaymentMethodScreen()));
-    await _settle(tester);
-    await tester.tap(find.text('PhonePe').first);
-    await _settle(tester);
-    expect(PaymentStore.instance.upiApp, 'phonepe');
+      await tester.pumpWidget(const MaterialApp(home: PaymentMethodScreen()));
+      await _settle(tester);
+      await tester.tap(find.text('PhonePe').first);
+      await _settle(tester);
+      expect(PaymentStore.instance.upiApp, isNull);
 
-    await _dispose(tester);
-  });
+      await _dispose(tester);
+    },
+  );
 
-  testWidgets('Direct UPI launch + verified backend status places order', (
+  testWidgets('GPay uses Razorpay verified flow (no manual UTR)', (
     tester,
   ) async {
     CartStore.instance.add(_p);
     AddressStore.instance.save(_addr);
-    PaymentStore.instance.select(
-      PaymentMethod.upi,
-      label: 'Google Pay',
-      upiApp: 'gpay',
-    );
-    UpiPaymentService.instance.resetForTests();
-    UpiPaymentService.instance.debugStatus = 'success';
-    await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
-    await _frames(tester);
-
-    await tester.tap(find.byKey(const ValueKey('checkout_place_order')));
-    await tester.pump();
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
-    await tester.pump(const Duration(milliseconds: 300));
-
-    expect(UpiPaymentService.instance.debugLastUpiApp, 'gpay');
-    expect(find.byKey(const ValueKey('payment_success_tick')), findsOneWidget);
-    expect(CartStore.instance.count, 0);
-    expect(tester.takeException(), isNull);
-    // Drain the 2s auto-nav timer.
-    await tester.pump(const Duration(seconds: 3));
-    await tester.pump(const Duration(milliseconds: 300));
-    await _dispose(tester);
-  });
-
-  testWidgets('Pending/unverified UPI never places order', (tester) async {
-    CartStore.instance.add(_p);
-    AddressStore.instance.save(_addr);
-    PaymentStore.instance.select(
-      PaymentMethod.upi,
-      label: 'Google Pay',
-      upiApp: 'gpay',
-    );
-    UpiPaymentService.instance.resetForTests();
-    UpiPaymentService.instance.debugStatus = 'pending';
+    PaymentStore.instance.select(PaymentMethod.upi, label: 'Google Pay');
     await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
     await _frames(tester);
 
     await tester.tap(find.byKey(const ValueKey('checkout_place_order')));
     await _frames(tester, 8);
 
+    expect(find.byKey(const ValueKey('payment_success_tick')), findsOneWidget);
+    expect(CartStore.instance.count, 0);
+    expect(tester.takeException(), isNull);
+    await tester.pump(const Duration(seconds: 3));
+    await tester.pump(const Duration(milliseconds: 300));
+    await _dispose(tester);
+  });
+
+  testWidgets('Failed payment never places order', (tester) async {
+    CartStore.instance.add(_p);
+    AddressStore.instance.save(_addr);
+    PaymentStore.instance.select(PaymentMethod.upi, label: 'Google Pay');
+    PaymentGateway.instance.failNextForTests();
+    await tester.pumpWidget(const MaterialApp(home: CheckoutScreen()));
+    await _frames(tester);
+
+    await tester.tap(find.byKey(const ValueKey('checkout_place_order')));
+    await tester.pump(const Duration(milliseconds: 1500));
+    await _frames(tester, 4);
+
+    expect(find.byKey(const ValueKey('payment_failed')), findsOneWidget);
     expect(find.byKey(const ValueKey('payment_success_tick')), findsNothing);
     expect(CartStore.instance.count, 1);
     expect(tester.takeException(), isNull);
