@@ -729,3 +729,44 @@ create table if not exists payment_methods (
 create index if not exists idx_payment_methods_user on payment_methods (user_id, created_at desc);
 create unique index if not exists idx_payment_methods_default on payment_methods (user_id) where is_default;
 alter table payment_methods enable row level security;
+
+-- ============================================================ UPI payment attempts (PayU S2S intent, server-verified only)
+create table if not exists upi_payment_attempts (
+  txnid text primary key,
+  customer_id text not null references customers (id),
+  order_ref text,
+  order_id text references orders (id),
+  amount_paise integer not null check (amount_paise > 0),
+  currency text not null default 'INR',
+  upi_app text,
+  status text not null default 'created'
+    check (status in ('created','initiated','pending','success','failed','cancelled','verification_required')),
+  intent_uri text,
+  provider_ref text,
+  error_code text,
+  webhook_event_id text,
+  notified boolean not null default false,
+  verified_at timestamptz,
+  meta jsonb,
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_upi_attempts_customer on upi_payment_attempts (customer_id);
+create index if not exists idx_upi_attempts_status on upi_payment_attempts (status);
+create index if not exists idx_upi_attempts_order on upi_payment_attempts (order_id);
+alter table upi_payment_attempts enable row level security;
+
+-- Partner notifications (restaurant partner app polls DB/API)
+create table if not exists partner_notifications (
+  id text primary key,
+  restaurant_id text,
+  order_id text not null references orders (id) on delete cascade,
+  customer_id text not null references customers (id),
+  kind text not null default 'order_paid',
+  payload jsonb,
+  read_at timestamptz,
+  created_at timestamptz not null default now()
+);
+create index if not exists idx_partner_notifications_restaurant on partner_notifications (restaurant_id, created_at desc);
+create index if not exists idx_partner_notifications_order on partner_notifications (order_id);
+alter table partner_notifications enable row level security;

@@ -251,7 +251,8 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                     subtitle: 'Recommended UPI app',
                     badge: 'RECOMMENDED',
                     selected: selectedLabel == 'Google Pay',
-                    onTap: () => _pick(PaymentMethod.upi, 'Google Pay'),
+                    onTap: () =>
+                        _pick(PaymentMethod.upi, 'Google Pay', upiApp: 'gpay'),
                   ),
                   _PremiumRow(
                     iconAsset:
@@ -260,7 +261,8 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                     subtitle: 'Recommended UPI app',
                     badge: 'RECOMMENDED',
                     selected: selectedLabel == 'PhonePe',
-                    onTap: () => _pick(PaymentMethod.upi, 'PhonePe'),
+                    onTap: () =>
+                        _pick(PaymentMethod.upi, 'PhonePe', upiApp: 'phonepe'),
                   ),
 
                   // UPI Payments
@@ -271,7 +273,8 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                     label: 'Google Pay (GPay)',
                     subtitle: 'Fast, secure UPI payments',
                     selected: selectedLabel == 'Google Pay',
-                    onTap: () => _pick(PaymentMethod.upi, 'Google Pay'),
+                    onTap: () =>
+                        _pick(PaymentMethod.upi, 'Google Pay', upiApp: 'gpay'),
                   ),
                   _PremiumRow(
                     iconAsset:
@@ -279,7 +282,8 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                     label: 'PhonePe',
                     subtitle: 'Fast, secure UPI payments',
                     selected: selectedLabel == 'PhonePe',
-                    onTap: () => _pick(PaymentMethod.upi, 'PhonePe'),
+                    onTap: () =>
+                        _pick(PaymentMethod.upi, 'PhonePe', upiApp: 'phonepe'),
                   ),
                   _PremiumRow(
                     iconAsset:
@@ -287,7 +291,11 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                     label: 'WhatsApp Pay',
                     subtitle: 'Fast, secure UPI payments',
                     selected: selectedLabel == 'WhatsApp Pay',
-                    onTap: () => _pick(PaymentMethod.upi, 'WhatsApp Pay'),
+                    onTap: () => _pick(
+                      PaymentMethod.upi,
+                      'WhatsApp Pay',
+                      upiApp: 'whatsapp',
+                    ),
                   ),
                   _PremiumRow(
                     iconAsset:
@@ -295,14 +303,15 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
                     label: 'Paytm',
                     subtitle: 'Fast, secure UPI payments',
                     selected: selectedLabel == 'Paytm',
-                    onTap: () => _pick(PaymentMethod.upi, 'Paytm'),
+                    onTap: () =>
+                        _pick(PaymentMethod.upi, 'Paytm', upiApp: 'paytm'),
                   ),
                   _PremiumRow(
                     iconAsset: 'assets/images/payment_methods/upi_official.svg',
                     label: 'Other UPI Apps',
                     subtitle: 'Pay with any UPI app',
                     selected: selectedLabel == 'UPI',
-                    onTap: () => _pick(PaymentMethod.upi, 'UPI'),
+                    onTap: () => _pick(PaymentMethod.upi, 'UPI', upiApp: 'any'),
                   ),
                   // UPI ID entry
                   Padding(

@@ -14,6 +14,7 @@ import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
 import 'package:oxro/features/address/data/address_store.dart';
+import 'package:oxro/features/account/data/profile_store.dart';
 import 'package:oxro/features/address/presentation/screens/address_selection_screen.dart';
 import 'package:oxro/features/address/presentation/widgets/address_required_dialog.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
@@ -21,6 +22,8 @@ import 'package:oxro/app/api/customer_identity.dart';
 import 'package:oxro/app/repositories/order_repo.dart';
 import 'package:oxro/app/repositories/smart_change_repo.dart';
 import 'package:oxro/features/checkout/data/payment_gateway.dart';
+import 'package:oxro/features/checkout/data/upi_payment_service.dart';
+import 'package:oxro/features/checkout/presentation/widgets/upi_payment_sheet.dart';
 import 'package:oxro/features/checkout/presentation/screens/payment_method_screen.dart';
 import 'package:oxro/features/checkout/presentation/widgets/foundation_card.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
@@ -279,6 +282,127 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                 'price': l.product.price,
               },
         ];
+        if (method == PaymentMethod.upi &&
+            pay.upiApp != null &&
+            pay.upiApp!.isNotEmpty) {
+          final upiApp = pay.upiApp!;
+          final create = await UpiPaymentService.instance.create(
+            quoteInputs: {
+              'products': quoteProducts,
+              'distanceKm':
+                  RestaurantRepo.byId(restaurantIdForQuote ?? '')?.distanceKm ??
+                  1.0,
+              'paymentMethod': 'upi',
+              'tipPaise': pay.tipPaise,
+              'discountPaise': pay.discount * 100,
+              'donationPaise': pay.donationPaise,
+              'restaurantId': restaurantIdForQuote,
+              'restaurantName': cartForQuote.restaurantName,
+              'orderId': _orderAttemptId,
+              'cutleryOptIn': cartForQuote.cutleryOptIn,
+              'instructions': cartForQuote.instructions.isEmpty
+                  ? null
+                  : cartForQuote.instructions,
+              'deliveryAddressSnapshot': AddressStore.instance.address
+                  ?.toOrderSnapshot(),
+              'firstname': ProfileStore.instance.name,
+              'email': ProfileStore.instance.email,
+              'phone': ProfileStore.instance.phone,
+            },
+            upiApp: upiApp,
+            orderId: _orderAttemptId,
+          );
+          if (!create.ok ||
+              create.txnid == null ||
+              create.intentUriData == null) {
+            if (!mounted) return;
+            setState(() => _placing = false);
+            showOxroSnack(
+              context,
+              create.error ?? 'Could not start UPI payment.',
+            );
+            return;
+          }
+          final launched = await UpiPaymentService.instance.launch(
+            intentUriData: create.intentUriData!,
+            upiApp: upiApp,
+          );
+          if (!launched) {
+            if (!mounted) return;
+            setState(() => _placing = false);
+            showOxroSnack(
+              context,
+              'Could not open UPI app. Please try another app.',
+            );
+            return;
+          }
+          if (!CustomerIdentity.networkEnabled) {
+            final mockSuccess = UpiPaymentService.instance.isDebugSuccess;
+            if (!mounted) return;
+            if (mockSuccess) {
+              _orderAttemptId = null;
+              cartForQuote.clear();
+              PaymentStore.instance.clearCoupon();
+              PaymentStore.instance.setTipPaise(0);
+              PaymentStore.instance.setDonationPaise(0);
+              setState(() => _placing = false);
+              replaceScreen(context, _PaymentResult(orderId: create.txnid!));
+              return;
+            }
+            setState(() => _placing = false);
+            await _showPaymentFailure();
+            return;
+          }
+          if (!mounted) return;
+          final sheetResult = await showModalBottomSheet<UpiSheetResult>(
+            context: context,
+            isScrollControlled: true,
+            backgroundColor: Colors.white,
+            shape: const RoundedRectangleBorder(
+              borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+            ),
+            builder: (_) => UpiPaymentSheet(
+              txnid: create.txnid!,
+              amountPaise: create.amountPaise ?? chargePaise,
+              upiLabel: pay.paymentLabel,
+            ),
+          );
+          if (!mounted) return;
+          if (sheetResult == UpiSheetResult.success) {
+            final status = await UpiPaymentService.instance.status(
+              create.txnid!,
+            );
+            if (status.isSuccess) {
+              _orderAttemptId = null;
+              await OrderStore.instance.load();
+              await WalletStore.instance.load();
+              if (!mounted) return;
+              cartForQuote.clear();
+              PaymentStore.instance.clearCoupon();
+              PaymentStore.instance.setTipPaise(0);
+              PaymentStore.instance.setDonationPaise(0);
+              replaceScreen(
+                context,
+                _PaymentResult(orderId: status.orderId ?? create.txnid!),
+              );
+              return;
+            }
+          }
+          if (!mounted) return;
+          setState(() => _placing = false);
+          if (sheetResult == UpiSheetResult.cancelled || sheetResult == null) {
+            showOxroSnack(
+              context,
+              'Payment not completed. Your order was not placed.',
+            );
+          } else {
+            showOxroSnack(
+              context,
+              'Payment not confirmed yet. If money was debited, it will be confirmed after verification.',
+            );
+          }
+          return;
+        }
         final charge = await PaymentGateway.instance.charge(
           method,
           chargePaise,

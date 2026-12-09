@@ -1,4 +1,4 @@
-require('dotenv').config();
+﻿require('dotenv').config();
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -17,6 +17,8 @@ app.use('/wallet/razorpay-webhook', express.raw({ type: '*/*' }));
 app.use('/api/wallet/razorpay-webhook', express.raw({ type: '*/*' }));
 app.use('/checkout/razorpay-webhook', express.raw({ type: '*/*' }));
 app.use('/api/checkout/razorpay-webhook', express.raw({ type: '*/*' }));
+app.use('/checkout/upi/webhook', express.raw({ type: '*/*' }));
+app.use('/api/checkout/upi/webhook', express.raw({ type: '*/*' }));
 app.use('/voice/webhook', express.raw({ type: '*/*' }));
 app.use(express.json());
 app.use(express.urlencoded({ extended: true }));
@@ -54,6 +56,7 @@ const voiceRoutes = require('./routes/voice');
 const assistantRoutes = require('./routes/assistant');
 const errorHandler = require('./middleware/errorHandler');
 const partnerAuthRoutes = require('./routes/partnerAuth');
+const partnerNotificationRoutes = require('./routes/partnerNotifications');
 
 app.use('/health', healthRoutes);
 app.use('/orders', ordersRoutes);
@@ -64,6 +67,8 @@ app.use('/profile', profileRoutes);
 app.use('/wallet', walletRoutes);
 app.use('/api/wallet', walletRoutes);app.use('/addresses', addressRoutes);
 app.use('/pricing', pricingRoutes);
+app.use('/checkout/upi', require('./routes/upiPayment'));
+app.use('/api/checkout/upi', require('./routes/upiPayment'));
 app.use('/checkout', checkoutRoutes);
 app.use('/search', searchRoutes);
 app.use('/smart-change', smartChangeRoutes);
@@ -82,7 +87,8 @@ app.use('/assistant', assistantRoutes);
 // Restaurant Partner App auth (additive; existing customer auth untouched)
 app.use('/partner/v1/auth', partnerAuthRoutes);
 app.use('/partner/v1/offers', partnerOfferRoutes);
-// order tracking endpoints — orders/:id/tracking, messages, instructions, assignment
+app.use('/partner/v1/notifications', partnerNotificationRoutes);
+// order tracking endpoints â€” orders/:id/tracking, messages, instructions, assignment
 app.use('/', trackingRoutes);
 app.use('/delivery-partners', deliveryPartnerRoutes);
 
@@ -105,3 +111,5 @@ if (require.main === module) {
 }
 
 module.exports = app;
+
+

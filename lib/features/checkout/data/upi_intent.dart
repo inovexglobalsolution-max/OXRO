@@ -36,16 +36,12 @@ Uri buildUpiPayUri({
 }
 
 /// Launches a UPI app with a prefilled pay request.
-///
-/// Order of attempts:
-/// 1. Package-targeted Android intent when [upiApp] is a known app
-///    (one-tap straight into that app).
-/// 2. Generic `upi://pay` external launch (system chooser).
-///
-/// Returns true when the intent was accepted by the platform. Fire-and-
-/// forget — Android gives no reliable payment-result payload, so callers
-/// must not treat this as proof of payment.
 Future<bool> launchUpiIntent(Uri uri, {String? upiApp}) async {
+  return launchUpiUri(uri.toString(), upiApp: upiApp);
+}
+
+/// Launches a provider-generated UPI intent/deeplink URI.
+Future<bool> launchUpiUri(String uri, {String? upiApp}) async {
   if (!Platform.isAndroid) return false;
 
   final package = upiApp == null ? null : kUpiAppPackages[upiApp];
@@ -53,19 +49,19 @@ Future<bool> launchUpiIntent(Uri uri, {String? upiApp}) async {
     try {
       final intent = AndroidIntent(
         action: 'android.intent.action.VIEW',
-        data: uri.toString(),
+        data: uri,
         package: package,
       );
       if (await intent.canResolveActivity() == true) {
         await intent.launch();
         return true;
       }
-      return await _launchGeneric(uri);
+      return await _launchGeneric(Uri.parse(uri));
     } on PlatformException catch (_) {
-      return _launchGeneric(uri);
+      return _launchGeneric(Uri.parse(uri));
     }
   }
-  return _launchGeneric(uri);
+  return _launchGeneric(Uri.parse(uri));
 }
 
 Future<bool> _launchGeneric(Uri uri) async {
