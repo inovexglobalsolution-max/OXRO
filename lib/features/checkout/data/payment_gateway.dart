@@ -125,9 +125,15 @@ class PaymentGateway {
         'whatsapp' => 'whatsapp',
         _ => null,
       };
+      final package = switch (upiApp) {
+        'gpay' => 'com.google.android.apps.nbu.paisa.user',
+        'phonepe' => 'com.phonepe.app',
+        'paytm' => 'net.one97.paytm',
+        'whatsapp' => 'com.whatsapp',
+        _ => null,
+      };
       if (app != null) {
         prefill['method'] = 'upi';
-        prefill['vpa'] = '';
         options['config'] = {
           'display': {
             'blocks': {
@@ -147,6 +153,11 @@ class PaymentGateway {
           },
         };
         options['_flow'] = 'intent';
+        options['_[flow]'] = 'intent';
+        if (package != null) {
+          options['preferred_apps_order'] = [package];
+          options['other_apps_order'] = <String>[];
+        }
       }
     }
     if (prefill.isNotEmpty) options['prefill'] = prefill;

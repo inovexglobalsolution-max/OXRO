@@ -254,6 +254,7 @@ class WalletTopUp {
       }
     });
 
+    final prefill = PaymentGateway.resolvePrefill();
     final options = PaymentGateway.buildRazorpayOptions(
       keyId: keyId,
       amountPaise: amountPaise,
@@ -261,6 +262,9 @@ class WalletTopUp {
       method: method,
       description: 'Wallet top-up',
       upiApp: upiApp,
+      name: prefill['name'],
+      email: prefill['email'],
+      contact: prefill['contact'],
     );
     razorpay.open(options);
 

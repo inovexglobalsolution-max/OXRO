@@ -10,9 +10,8 @@ import 'package:oxro/app/widgets/oxro_snack.dart';
 
 import 'package:oxro/app/widgets/payment_route_sheet.dart';
 
+import 'package:oxro/features/account/data/profile_store.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
-
-
 
 import 'package:oxro/features/home/data/home_data.dart';
 
@@ -151,6 +150,13 @@ class _WalletScreenState extends State<WalletScreen>
         method = PaymentMethod.upi;
         upiApp = null;
       }
+      final hasPhone =
+          ProfileStore.validatePhone(ProfileStore.instance.phone ?? '') == null;
+      if (!hasPhone) {
+        final phone = await _askMobileNumber();
+        if (phone == null || !mounted) return;
+        await ProfileStore.instance.updatePhone(phone);
+      }
     }
     setState(() => _processing = true);
     try {
@@ -190,6 +196,99 @@ class _WalletScreenState extends State<WalletScreen>
     } finally {
       if (mounted) setState(() => _processing = false);
     }
+  }
+
+  Future<String?> _askMobileNumber() async {
+    final ctrl = TextEditingController(text: ProfileStore.instance.phone ?? '');
+    String? error;
+    final result = await showModalBottomSheet<String>(
+      context: context,
+      isScrollControlled: true,
+      backgroundColor: Colors.white,
+      shape: const RoundedRectangleBorder(
+        borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
+      ),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setSheetState) => Padding(
+          padding: EdgeInsets.fromLTRB(
+            20,
+            14,
+            20,
+            20 + MediaQuery.viewInsetsOf(ctx).bottom,
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Center(
+                child: Container(
+                  width: 40,
+                  height: 4,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFE2E8F0),
+                    borderRadius: BorderRadius.circular(2),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              const Text(
+                'Mobile number for payment',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+              ),
+              const SizedBox(height: 6),
+              const Text(
+                'Razorpay needs this to continue securely.',
+                style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+              ),
+              const SizedBox(height: 14),
+              TextField(
+                controller: ctrl,
+                autofocus: true,
+                keyboardType: TextInputType.phone,
+                maxLength: 10,
+                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                decoration: InputDecoration(
+                  hintText: '10-digit mobile number',
+                  counterText: '',
+                  errorText: error,
+                  filled: true,
+                  fillColor: const Color(0xFFF8FAFC),
+                  border: OutlineInputBorder(
+                    borderRadius: BorderRadius.circular(14),
+                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+                  ),
+                ),
+              ),
+              const SizedBox(height: 14),
+              SizedBox(
+                width: double.infinity,
+                child: FilledButton(
+                  onPressed: () {
+                    final value = ctrl.text.trim();
+                    final err = ProfileStore.validatePhone(value);
+                    if (err != null) {
+                      setSheetState(() => error = err);
+                      return;
+                    }
+                    Navigator.of(ctx).pop(value);
+                  },
+                  style: FilledButton.styleFrom(
+                    backgroundColor: const Color(0xFF0F172A),
+                    padding: const EdgeInsets.symmetric(vertical: 14),
+                    shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(14),
+                    ),
+                  ),
+                  child: const Text('Continue to payment'),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+    ctrl.dispose();
+    return result;
   }
 
   @override
