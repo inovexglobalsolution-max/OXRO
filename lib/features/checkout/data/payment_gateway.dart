@@ -78,6 +78,8 @@ class PaymentGateway {
     String? contact,
     String? customerId,
     bool rememberCustomer = false,
+    String description = 'Food order payment',
+    String? upiApp,
   }) {
     final methodOptions = switch (method) {
       PaymentMethod.card => {
@@ -97,7 +99,7 @@ class PaymentGateway {
       'amount': amountPaise,
       'currency': 'INR',
       'name': 'OXRO',
-      'description': 'Food order payment',
+      'description': description,
       'order_id': razorpayOrderId,
       'method': methodOptions,
       'retry': {'enabled': false},
@@ -114,6 +116,39 @@ class PaymentGateway {
       if (contact != null && contact.trim().isNotEmpty)
         'contact': contact.trim(),
     };
+    // For Razorpay UPI intent flow, hint the chosen app.
+    if (method == PaymentMethod.upi && upiApp != null && upiApp.isNotEmpty) {
+      final app = switch (upiApp) {
+        'gpay' => 'google_pay',
+        'phonepe' => 'phonepe',
+        'paytm' => 'paytm',
+        'whatsapp' => 'whatsapp',
+        _ => null,
+      };
+      if (app != null) {
+        prefill['method'] = 'upi';
+        prefill['vpa'] = '';
+        options['config'] = {
+          'display': {
+            'blocks': {
+              'banks': {
+                'name': 'Pay via UPI',
+                'instruments': [
+                  {
+                    'method': 'upi',
+                    'flows': ['intent'],
+                    'apps': [app],
+                  },
+                ],
+              },
+            },
+            'sequence': ['block.banks'],
+            'preferences': {'show_default_blocks': false},
+          },
+        };
+        options['_flow'] = 'intent';
+      }
+    }
     if (prefill.isNotEmpty) options['prefill'] = prefill;
     return options;
   }

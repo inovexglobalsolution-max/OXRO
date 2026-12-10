@@ -6,7 +6,6 @@ import 'package:oxro/app/repositories/smart_change_repo.dart';
 import 'package:oxro/features/address/data/address_store.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
-import 'package:oxro/features/checkout/presentation/screens/checkout_screen.dart';
 import 'package:oxro/features/checkout/presentation/screens/payment_method_screen.dart';
 import 'package:oxro/features/checkout/presentation/widgets/cod_smart_change_dialog.dart';
 import 'package:oxro/features/home/data/home_data.dart';
@@ -150,6 +149,35 @@ void main() {
           .onPressed,
       isNotNull,
     );
+  });
+
+  testWidgets('COD uses server payable amount passed to payment screen', (
+    tester,
+  ) async {
+    _mockActivate();
+    CartStore.instance.add(_p320); // local total lower than server payable
+    AddressStore.instance.save(_addr);
+    await tester.pumpWidget(
+      const MaterialApp(home: PaymentMethodScreen(orderAmountPaise: 92600)),
+    );
+    await _frames(tester, 4);
+    await tester.scrollUntilVisible(
+      find.text('Cash on Delivery'),
+      300,
+      scrollable: find.byType(Scrollable).last,
+    );
+    await _frames(tester, 2);
+
+    await tester.tap(find.text('Cash on Delivery'));
+    await _frames(tester, 3);
+    await tester.tap(find.byKey(const ValueKey('sc_agree')));
+    await _frames(tester, 2);
+    await tester.tap(find.byKey(const ValueKey('cod_exact_cash_button')));
+    await _frames(tester, 2);
+    final field = tester.widget<TextField>(
+      find.byKey(const ValueKey('cod_cash_input')),
+    );
+    expect(field.controller?.text, '926');
   });
 
   testWidgets('X closes COD popup without selecting COD', (tester) async {

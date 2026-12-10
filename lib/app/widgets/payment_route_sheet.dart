@@ -29,10 +29,16 @@ const _routes = <({String id, String label, String sub, String? asset})>[
     asset: 'assets/images/payment_methods/whatsapp_official.svg',
   ),
   (
-    id: 'razorpay',
-    label: 'Card / NetBanking / Other UPI',
-    sub: 'Secure checkout via Razorpay',
+    id: 'card',
+    label: 'Credit / Debit Card',
+    sub: 'Enter card details securely via Razorpay',
     asset: 'assets/images/payment_methods/credit_card.png',
+  ),
+  (
+    id: 'razorpay',
+    label: 'NetBanking / Other UPI',
+    sub: 'Secure checkout via Razorpay',
+    asset: 'assets/images/payment_methods/upi.png',
   ),
 ];
 
@@ -107,11 +113,16 @@ class _PaymentRouteSheet extends StatelessWidget {
               ),
             ),
             SizedBox(height: context.rs(10)),
-            for (final route in _routes)
-              Padding(
-                key: ValueKey('payment_route_${route.id}'),
-                padding: const EdgeInsets.only(bottom: 8),
-                child: Material(
+            Flexible(
+              child: SingleChildScrollView(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    for (final route in _routes)
+                      Padding(
+                        key: ValueKey('payment_route_${route.id}'),
+                        padding: const EdgeInsets.only(bottom: 8),
+                        child: Material(
                   color: Colors.white,
                   shape: RoundedRectangleBorder(
                     borderRadius: BorderRadius.circular(20),
@@ -163,6 +174,10 @@ class _PaymentRouteSheet extends StatelessWidget {
                   ),
                 ),
               ),
+                  ],
+                ),
+              ),
+            ),
           ],
         ),
       ),

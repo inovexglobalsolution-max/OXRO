@@ -147,9 +147,13 @@ class _CheckoutScreenState extends State<CheckoutScreen>
   bool get _reduceMotion => MediaQuery.disableAnimationsOf(context);
 
   Future<void> _openPaymentMethods() async {
+    final pay = PaymentStore.instance;
+    final serverPayable = _billSummary == null
+        ? null
+        : _billSummary!.finalAmountPayablePaise + pay.donationPaise;
     final autoPay = await pushScreen<bool>(
       context,
-      const PaymentMethodScreen(),
+      PaymentMethodScreen(orderAmountPaise: serverPayable),
     );
     if (!mounted) return;
     setState(() {});
@@ -384,16 +388,21 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       if (scTxn != null) {
         try {
           await SmartChangeRepo.instance.linkOrder(txnId: scTxn, orderId: id);
-        } catch (_) {
+        } catch (e) {
           if (!mounted) return;
           setState(() => _placing = false);
+          pay.clearCodSmartChange();
           await showDialog<void>(
             context: context,
             barrierDismissible: false,
             builder: (ctx) => AlertDialog(
               key: const ValueKey('smart_change_failed'),
               title: const Text('Smart Change failed'),
-              content: const Text('Could not link Smart Change.'),
+              content: Text(
+                e is SmartChangeException
+                    ? e.message
+                    : 'Could not link Smart Change.',
+              ),
               actions: [
                 FilledButton(
                   key: const ValueKey('smart_change_failed_ok'),
@@ -429,6 +438,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
         );
         if (!mounted) return;
         if (!placed) {
+          pay.clearCodSmartChange();
           await _showOrderFailure(
             'Order could not be placed. Your bag and wallet were not changed. '
             'Try again or choose another method.',
@@ -592,7 +602,16 @@ class _CheckoutScreenState extends State<CheckoutScreen>
       if (CustomerIdentity.networkEnabled && _billSummary == null) {
         await _retryBill();
       }
-      if (mounted) await _placeOrder();
+      if (mounted) {
+        // After a failed COD attempt stale consent is cleared; re-open the
+        // payment screen so the customer confirms fresh cash again.
+        if (PaymentStore.instance.method == PaymentMethod.cod &&
+            !PaymentStore.instance.hasCodSmartChange) {
+          await _openPaymentMethods();
+        } else {
+          await _placeOrder();
+        }
+      }
     }
   }
 

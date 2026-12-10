@@ -59,8 +59,8 @@ class Address {
     if (state != null) 'state': state,
     if (landmark != null) 'landmark': landmark,
     'pin': pin,
-    if (latitude != null) 'latitude': latitude,
-    if (longitude != null) 'longitude': longitude,
+    if (hasCoordinates) 'latitude': latitude,
+    if (hasCoordinates) 'longitude': longitude,
   };
 
   Address copyWith({

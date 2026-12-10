@@ -6,9 +6,11 @@ import 'package:oxro_pricing/oxro_pricing.dart';
 
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/payment_brand_icons.dart';
+import 'package:oxro/app/repositories/order_repo.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/checkout/data/card_network.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
+import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 import 'package:oxro/features/checkout/data/razorpay_card_service.dart';
 import 'package:oxro/features/checkout/data/saved_card.dart';
 import 'package:oxro/features/checkout/presentation/widgets/cod_smart_change_dialog.dart';
@@ -28,7 +30,11 @@ const _stitchGreen = Color(0xFF059669);
 /// modern food-delivery flows. Keeps selection state in PaymentStore so
 /// checkout updates instantly when navigating back.
 class PaymentMethodScreen extends StatefulWidget {
-  const PaymentMethodScreen({super.key});
+  const PaymentMethodScreen({super.key, this.orderAmountPaise});
+
+  /// Server-confirmed payable amount (paise). When provided, COD Smart Change
+  /// uses this instead of the local estimate so exact-cash matches backend.
+  final int? orderAmountPaise;
 
   @override
   State<PaymentMethodScreen> createState() => _PaymentMethodScreenState();
@@ -85,19 +91,39 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
   /// - COD is never selected without a server-confirmed activation.
   Future<void> _selectCod(BuildContext context, PaymentStore pay) async {
     HapticFeedback.selectionClick();
-    final cartRevision = CartStore.instance.checkoutRevision;
+    final cart = CartStore.instance;
+    final cartRevision = cart.checkoutRevision;
+    var orderAmountPaise = widget.orderAmountPaise ?? pay.toPayPaise;
+    final summary = await OrderRepo().quoteBill(
+      products: [
+        for (final l in cart.lines)
+          for (var i = 0; i < l.qty; i++)
+            {'id': l.product.id, 'price': l.product.price},
+      ],
+      distanceKm:
+          RestaurantRepo.byId(cart.restaurantId ?? '')?.distanceKm ?? 0.0,
+      paymentMethod: 'cod',
+      tipPaise: pay.tipPaise,
+      discountPaise: pay.discount * 100,
+      restaurantId: cart.restaurantId,
+    );
+    if (summary != null) {
+      orderAmountPaise = summary.finalAmountPayablePaise + pay.donationPaise;
+    }
     // Consent valid for this quote + cart session -> no duplicate popup.
     if (pay.isCodConsentValidFor(
-      toPayPaise: pay.toPayPaise,
+      toPayPaise: orderAmountPaise,
       cartRevision: cartRevision,
     )) {
       _pick(PaymentMethod.cod, 'Cash on Delivery');
       return;
     }
+    if (!context.mounted) return;
     final result = await showDialog<CodSmartChangeResult>(
       context: context,
       barrierDismissible: false,
-      builder: (ctx) => CodSmartChangeDialog(orderAmountPaise: pay.toPayPaise),
+      builder: (ctx) =>
+          CodSmartChangeDialog(orderAmountPaise: orderAmountPaise),
     );
     if (!mounted) return;
     if (result == null || !result.confirmed || result.txnId == null) return;
@@ -105,7 +131,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
       txnId: result.txnId!,
       cashAmount: (result.cashAmountPaise ?? 0) / 100.0,
       walletCreditPaise: result.walletCreditPaise ?? 0,
-      consentAmountPaise: pay.toPayPaise,
+      consentAmountPaise: orderAmountPaise,
       cartRevision: cartRevision,
     );
     _pick(PaymentMethod.cod, 'Cash on Delivery');

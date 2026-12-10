@@ -8,6 +8,8 @@ import 'package:oxro_pricing/oxro_pricing.dart';
 
 import 'package:oxro/app/api/api_client.dart';
 import 'package:oxro/app/api/customer_identity.dart';
+import 'package:oxro/features/checkout/data/payment_gateway.dart';
+import 'package:oxro/features/checkout/data/payment_store.dart';
 
 /// Outcome of a wallet top-up attempt.
 enum WalletTopUpStatus { success, cancelled, failed, pending, error, offline }
@@ -73,7 +75,11 @@ class WalletTopUp {
   /// flow through [debugFlowOverride] (screens skip UI gates in that case).
   static bool get flowOverrideActive => debugFlowOverride != null;
 
-  static Future<WalletTopUpResult> run(int rupees) async {
+  static Future<WalletTopUpResult> run(
+    int rupees, {
+    PaymentMethod method = PaymentMethod.upi,
+    String? upiApp,
+  }) async {
     final validationError = WalletTopUp.validationError(rupees);
     if (validationError != null) {
       return WalletTopUpResult(
@@ -113,8 +119,15 @@ class WalletTopUp {
         );
       }
 
-      // 2. Official Razorpay Checkout — UPI (incl. GPay), cards, netbanking.
-      final checkout = await _openCheckout(keyId, orderId, amountPaise);
+      // 2. Official Razorpay Checkout - method-specific (card form / UPI app).
+      final checkout = await _openCheckout(
+        keyId,
+        orderId,
+        amountPaise,
+        method: method,
+        upiApp: upiApp,
+      );
+
       if (checkout.status != WalletTopUpStatus.success) {
         return WalletTopUpResult(
           status: checkout.status,
@@ -177,8 +190,10 @@ class WalletTopUp {
   static Future<_CheckoutOutcome> _openCheckout(
     String keyId,
     String orderId,
-    int amountPaise,
-  ) {
+    int amountPaise, {
+    PaymentMethod method = PaymentMethod.upi,
+    String? upiApp,
+  }) {
     final completer = Completer<_CheckoutOutcome>();
     final razorpay = Razorpay();
 
@@ -239,15 +254,15 @@ class WalletTopUp {
       }
     });
 
-    razorpay.open({
-      'key': keyId,
-      'amount': amountPaise,
-      'currency': 'INR',
-      'name': 'OXRO',
-      'description': 'Wallet top-up',
-      'order_id': orderId,
-      'method': {'upi': true, 'card': true, 'netbanking': true, 'wallet': true},
-    });
+    final options = PaymentGateway.buildRazorpayOptions(
+      keyId: keyId,
+      amountPaise: amountPaise,
+      razorpayOrderId: orderId,
+      method: method,
+      description: 'Wallet top-up',
+      upiApp: upiApp,
+    );
+    razorpay.open(options);
 
     return completer.future
         .timeout(

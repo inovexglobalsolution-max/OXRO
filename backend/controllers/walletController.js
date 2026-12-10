@@ -3,6 +3,7 @@
 const crypto = require('crypto');
 const store = require('../services/walletStore');
 const razorpay = require('../services/razorpay');
+const paymentAttemptStore = require('../services/paymentAttemptStore');
 const { customerIdFrom } = require('../utils/request');
 
 /** Top-up bounds — must match the Flutter hint (₹10–₹50,000). */
@@ -73,6 +74,12 @@ const walletController = {
       return razorpayErrorStatus(res, result.status, result.data, 'Razorpay order creation failed');
     }
     const keyId = process.env.RAZORPAY_KEY_ID;
+    await paymentAttemptStore.create({
+      razorpayOrderId: result.data.id,
+      customerId,
+      orderId: null,
+      amountPaise: amount,
+    });
     return res.status(201).json({
       razorpayOrderId: result.data.id,
       amount: result.data.amount,
@@ -146,6 +153,7 @@ const walletController = {
       orderId: razorpayOrderId,
     });
     if (result.duplicate) {
+      await paymentAttemptStore.markConsumed({ razorpayOrderId, razorpayPaymentId, customerId });
       // Replayed callback — no second credit; report the current balance.
       const ledger = await store.get(customerId);
       return res
@@ -157,6 +165,7 @@ const walletController = {
       result.balancePaise !== undefined
         ? result.balancePaise
         : (await store.get(customerId)).balancePaise;
+    await paymentAttemptStore.markConsumed({ razorpayOrderId, razorpayPaymentId, customerId });
     return res
       .status(200)
       .json({ verified: true, transaction: result.transaction, balancePaise });
