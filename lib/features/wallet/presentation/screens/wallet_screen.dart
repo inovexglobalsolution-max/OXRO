@@ -150,8 +150,8 @@ class _WalletScreenState extends State<WalletScreen>
         method = PaymentMethod.upi;
         upiApp = null;
       }
-      final hasPhone =
-          ProfileStore.validatePhone(ProfileStore.instance.phone ?? '') == null;
+      final p = (ProfileStore.instance.phone ?? '').trim();
+      final hasPhone = p.isNotEmpty && ProfileStore.validatePhone(p) == null;
       if (!hasPhone) {
         final phone = await _askMobileNumber();
         if (phone == null || !mounted) return;
@@ -199,96 +199,15 @@ class _WalletScreenState extends State<WalletScreen>
   }
 
   Future<String?> _askMobileNumber() async {
-    final ctrl = TextEditingController(text: ProfileStore.instance.phone ?? '');
-    String? error;
-    final result = await showModalBottomSheet<String>(
+    return showModalBottomSheet<String>(
       context: context,
       isScrollControlled: true,
       backgroundColor: Colors.white,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.vertical(top: Radius.circular(24)),
       ),
-      builder: (ctx) => StatefulBuilder(
-        builder: (ctx, setSheetState) => Padding(
-          padding: EdgeInsets.fromLTRB(
-            20,
-            14,
-            20,
-            20 + MediaQuery.viewInsetsOf(ctx).bottom,
-          ),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Center(
-                child: Container(
-                  width: 40,
-                  height: 4,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFE2E8F0),
-                    borderRadius: BorderRadius.circular(2),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              const Text(
-                'Mobile number for payment',
-                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-              ),
-              const SizedBox(height: 6),
-              const Text(
-                'Razorpay needs this to continue securely.',
-                style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: ctrl,
-                autofocus: true,
-                keyboardType: TextInputType.phone,
-                maxLength: 10,
-                inputFormatters: [FilteringTextInputFormatter.digitsOnly],
-                decoration: InputDecoration(
-                  hintText: '10-digit mobile number',
-                  counterText: '',
-                  errorText: error,
-                  filled: true,
-                  fillColor: const Color(0xFFF8FAFC),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(14),
-                    borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
-                  ),
-                ),
-              ),
-              const SizedBox(height: 14),
-              SizedBox(
-                width: double.infinity,
-                child: FilledButton(
-                  onPressed: () {
-                    final value = ctrl.text.trim();
-                    final err = ProfileStore.validatePhone(value);
-                    if (err != null) {
-                      setSheetState(() => error = err);
-                      return;
-                    }
-                    Navigator.of(ctx).pop(value);
-                  },
-                  style: FilledButton.styleFrom(
-                    backgroundColor: const Color(0xFF0F172A),
-                    padding: const EdgeInsets.symmetric(vertical: 14),
-                    shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(14),
-                    ),
-                  ),
-                  child: const Text('Continue to payment'),
-                ),
-              ),
-            ],
-          ),
-        ),
-      ),
+      builder: (_) => const _WalletMobileSheet(),
     );
-    ctrl.dispose();
-    return result;
   }
 
   @override
@@ -1210,6 +1129,118 @@ class _WalletScreenState extends State<WalletScreen>
             'Oxro Money can be used exclusively on Oxro.',
 
             style: TextStyle(fontSize: 13, color: _muted),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+class _WalletMobileSheet extends StatefulWidget {
+  const _WalletMobileSheet();
+
+  @override
+  State<_WalletMobileSheet> createState() => _WalletMobileSheetState();
+}
+
+class _WalletMobileSheetState extends State<_WalletMobileSheet> {
+  late final TextEditingController _ctrl;
+  String? _error;
+
+  @override
+  void initState() {
+    super.initState();
+    _ctrl = TextEditingController(text: ProfileStore.instance.phone ?? '');
+  }
+
+  @override
+  void dispose() {
+    _ctrl.dispose();
+    super.dispose();
+  }
+
+  void _submit() {
+    final value = _ctrl.text.trim();
+    final err = ProfileStore.validatePhone(value);
+    if (err != null || value.isEmpty) {
+      setState(() => _error = err ?? 'Enter valid 10-digit mobile');
+      return;
+    }
+    Navigator.of(context).pop(value);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return Padding(
+      padding: EdgeInsets.fromLTRB(
+        20,
+        14,
+        20,
+        20 + MediaQuery.viewInsetsOf(context).bottom,
+      ),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Center(
+            child: Container(
+              width: 40,
+              height: 4,
+              decoration: BoxDecoration(
+                color: const Color(0xFFE2E8F0),
+                borderRadius: BorderRadius.circular(2),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          const Text(
+            'Mobile number for payment',
+            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          const SizedBox(height: 6),
+          const Text(
+            'Razorpay needs this to continue securely.',
+            style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+          ),
+          const SizedBox(height: 14),
+          TextField(
+            key: const ValueKey('wallet_phone_input'),
+            controller: _ctrl,
+            autofocus: true,
+            keyboardType: TextInputType.phone,
+            maxLength: 10,
+            inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+            onChanged: (_) {
+              if (_error != null) setState(() => _error = null);
+            },
+            onSubmitted: (_) => _submit(),
+            decoration: InputDecoration(
+              hintText: '10-digit mobile number',
+              counterText: '',
+              errorText: _error,
+              filled: true,
+              fillColor: const Color(0xFFF8FAFC),
+              border: OutlineInputBorder(
+                borderRadius: BorderRadius.circular(14),
+                borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+              ),
+            ),
+          ),
+          const SizedBox(height: 14),
+          SizedBox(
+            width: double.infinity,
+            child: FilledButton(
+              key: const ValueKey('wallet_phone_continue'),
+              onPressed: _submit,
+              style: FilledButton.styleFrom(
+                backgroundColor: const Color(0xFF0F172A),
+                padding: const EdgeInsets.symmetric(vertical: 14),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
+              ),
+              child: const Text('Continue to payment'),
+            ),
           ),
         ],
       ),
