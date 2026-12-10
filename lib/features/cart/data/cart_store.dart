@@ -49,6 +49,7 @@ class CartStore extends ChangeNotifier {
     instance._cutleryOptIn = false;
     instance._bagSchedule = null;
     instance._serverEmpty = false;
+    instance._checkoutRevision = 0;
     instance.notifyListeners();
   }
 
@@ -57,6 +58,7 @@ class CartStore extends ChangeNotifier {
   bool _cutleryOptIn = false;
   DeliverySchedule? _bagSchedule;
   bool _serverEmpty = false;
+  int _checkoutRevision = 0;
 
   static String _key(int id, String? size) =>
       size == null || size.isEmpty ? '$id' : '${id}__$size';
@@ -235,7 +237,12 @@ class CartStore extends ChangeNotifier {
     }
   }
 
+  /// Increments whenever the bag contents/constraints change so checkout
+  /// can bind a COD Smart Change consent to the current cart session.
+  int get checkoutRevision => _checkoutRevision;
+
   void _changed() {
+    _checkoutRevision++;
     notifyListeners();
     _persist();
     _syncServerSnapshot();

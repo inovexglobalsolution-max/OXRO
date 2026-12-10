@@ -49,6 +49,7 @@ class PaymentStore extends ChangeNotifier {
     instance._codTxnId = null;
     instance._codWalletCreditPaise = 0;
     instance._codConsentAmountPaise = 0;
+    instance._codConsentCartRevision = -1;
     instance._savedCards = <SavedCard>[];
     instance._selectedCard = null;
     PricingConfigStore.instance.resetToInitial();
@@ -92,6 +93,9 @@ class PaymentStore extends ChangeNotifier {
 
   /// Smart Change: order amount (paise) the consent was granted against.
   int _codConsentAmountPaise = 0;
+
+  /// Cart revision the COD consent was granted for (stale after cart change).
+  int _codConsentCartRevision = -1;
 
   static const _kCoupon = 'oxro_coupon_v1';
 
@@ -223,9 +227,22 @@ class PaymentStore extends ChangeNotifier {
   /// Smart Change: order amount the consent was granted for (paise).
   int get codConsentAmountPaise => _codConsentAmountPaise;
 
+  /// Cart revision the COD consent was granted for.
+  int get codConsentCartRevision => _codConsentCartRevision;
+
   /// True once Smart Change consent is activated for the current COD flow.
   bool get hasCodSmartChange =>
       _codTxnId != null && _codCashAmount != null && _codCashAmount! > 0;
+
+  /// COD consent is valid only for the same cart revision and payable amount.
+  bool isCodConsentValidFor({
+    required int toPayPaise,
+    required int cartRevision,
+  }) {
+    return hasCodSmartChange &&
+        _codConsentAmountPaise == toPayPaise &&
+        _codConsentCartRevision == cartRevision;
+  }
 
   Coupon? get _applied => _coupon.isEmpty ? null : CouponStore.byCode(_coupon);
 
@@ -287,11 +304,13 @@ class PaymentStore extends ChangeNotifier {
     required double cashAmount,
     required int walletCreditPaise,
     required int consentAmountPaise,
+    int? cartRevision,
   }) {
     _codTxnId = txnId;
     _codCashAmount = cashAmount;
     _codWalletCreditPaise = walletCreditPaise;
     _codConsentAmountPaise = consentAmountPaise;
+    _codConsentCartRevision = cartRevision ?? _codConsentCartRevision;
     _codChangePreference = 'wallet';
     notifyListeners();
   }
@@ -299,7 +318,8 @@ class PaymentStore extends ChangeNotifier {
   void clearCodSmartChange() {
     if (_codCashAmount == null &&
         _codChangePreference == null &&
-        _codTxnId == null) {
+        _codTxnId == null &&
+        _codConsentCartRevision == -1) {
       return;
     }
     _codCashAmount = null;
@@ -307,6 +327,7 @@ class PaymentStore extends ChangeNotifier {
     _codTxnId = null;
     _codWalletCreditPaise = 0;
     _codConsentAmountPaise = 0;
+    _codConsentCartRevision = -1;
     notifyListeners();
   }
 
@@ -332,6 +353,7 @@ class PaymentStore extends ChangeNotifier {
       _codTxnId = null;
       _codWalletCreditPaise = 0;
       _codConsentAmountPaise = 0;
+      _codConsentCartRevision = -1;
     }
     notifyListeners();
   }

@@ -70,25 +70,19 @@ class _AddressSheetState extends State<AddressSheet> {
     super.initState();
     final a = widget.existing ?? AddressStore.instance.address;
     if (widget.existing == null) {
-      // Add mode: keep current default values empty for fresh entry,
-      // except when only one address exists (prefill convenience).
-      if (AddressStore.instance.items.length == 1 && a != null) {
-        _fill(a);
-      } else {
-        // Fresh entry: prefill detected city/address (GPS/IP, India-only).
-        final place = GeoStore.instance.place;
-        final detected = place.city?.trim() ?? '';
-        final line = place.area?.trim() ?? '';
-        if (detected.isNotEmpty) _city.text = detected;
-        if (line.isNotEmpty && _line.text.trim().isEmpty) _line.text = line;
-        final st = place.state?.trim() ?? '';
-        if (st.isNotEmpty && _state.text.trim().isEmpty) _state.text = st;
-        final pin = place.pin?.trim() ?? '';
-        if (pin.isNotEmpty && _pin.text.trim().isEmpty) _pin.text = pin;
-        if (place.hasCoordinates) {
-          _latitude = place.latitude;
-          _longitude = place.longitude;
-        }
+      // Fresh entry: prefill detected location only (never duplicate saved data).
+      final place = GeoStore.instance.place;
+      final detected = place.city?.trim() ?? '';
+      final line = place.area?.trim() ?? '';
+      if (detected.isNotEmpty) _city.text = detected;
+      if (line.isNotEmpty && _line.text.trim().isEmpty) _line.text = line;
+      final st = place.state?.trim() ?? '';
+      if (st.isNotEmpty && _state.text.trim().isEmpty) _state.text = st;
+      final pin = place.pin?.trim() ?? '';
+      if (pin.isNotEmpty && _pin.text.trim().isEmpty) _pin.text = pin;
+      if (place.hasCoordinates) {
+        _latitude = place.latitude;
+        _longitude = place.longitude;
       }
     } else {
       _fill(a!);
@@ -383,7 +377,7 @@ class _AddressSheetState extends State<AddressSheet> {
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            'Delivery pin: , ',
+                            'Delivery pin: ${_latitude!.toStringAsFixed(5)}, ${_longitude!.toStringAsFixed(5)}',
                             key: const ValueKey('addr_coords'),
                             style: const TextStyle(
                               fontSize: 11,

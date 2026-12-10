@@ -30,6 +30,19 @@ function validLng(n) {
   return Number.isFinite(n) && n >= -180 && n <= 180;
 }
 
+function normText(v) {
+  return String(v || '').trim().toLowerCase().replace(/\s+/g, ' ');
+}
+
+function signatureOf(address = {}) {
+  return [
+    normText(address.line),
+    normText(address.city),
+    String(address.pin || '').replace(/\D/g, ''),
+    normText(address.state),
+  ].join('|');
+}
+
 function normalize(data = {}, { partial = false } = {}) {
   const out = {};
   const str = (v) => String(v || '').trim();
@@ -134,31 +147,63 @@ async function list(customerId) {
 
 async function create(customerId, data = {}) {
   const sb = getSupabase();
+  const normalized = normalize(data);
+  const sig = signatureOf(normalized);
   if (!sb) {
     const b = book(customerId);
     const id = safeId(data.id, 'addr');
-    if (b.items.has(id)) return { error: 'Address already exists', code: 409 };
-    const address = { id, ...normalize(data) };
+    if (b.items.has(id)) return { address: view(b.items.get(id)), duplicate: true };
+    const existing = [...b.items.values()].find((a) => signatureOf(a) === sig);
+    if (existing) return { address: view(existing), duplicate: true };
+    const address = { id, ...normalized };
     b.items.set(id, address);
     if (b.defaultId == null) b.defaultId = id;
-    return { address };
+    return { address: view(address), duplicate: false };
   }
   await ensureCustomer(customerId);
   const id = safeId(data.id, 'addr');
   const exists = await sb
     .from('addresses')
-    .select('id')
+    .select('*')
     .eq('customer_id', customerId)
     .eq('id', id)
     .maybeSingle();
   if (exists.error) throw dbError(exists.error, 'address.exists');
-  if (exists.data) return { error: 'Address already exists', code: 409 };
-  const { data: row, error } = await sb
+  if (exists.data) return { address: fromRow(exists.data), duplicate: true };
+
+  const { data: rows, error: listErr } = await sb
     .from('addresses')
-    .insert({ id, customer_id: customerId, ...normalize(data) })
+    .select('*')
+    .eq('customer_id', customerId)
+    .order('created_at', { ascending: true });
+  if (listErr) throw dbError(listErr, 'address.dedupe');
+  const dup = (rows || []).find((r) => signatureOf(fromRow(r) || {}) === sig);
+  if (dup) return { address: fromRow(dup), duplicate: true };
+
+  let rowPayload = { id, customer_id: customerId, ...normalized, address_signature: sig };
+  let { data: row, error } = await sb
+    .from('addresses')
+    .insert(rowPayload)
     .select('*')
     .single();
-  if (error) throw dbError(error, 'address.create');
+  if (error && /address_signature/.test(error.message || '')) {
+    const fallback = { id, customer_id: customerId, ...normalized };
+    ({ data: row, error } = await sb.from('addresses').insert(fallback).select('*').single());
+  }
+  if (error) {
+    // Race-safe fallback: if a concurrent insert created the same address,
+    // return the existing row instead of failing the checkout flow.
+    const again = await sb
+      .from('addresses')
+      .select('*')
+      .eq('customer_id', customerId)
+      .order('created_at', { ascending: true });
+    if (!again.error) {
+      const raceDup = (again.data || []).find((r) => signatureOf(fromRow(r) || {}) === sig);
+      if (raceDup) return { address: fromRow(raceDup), duplicate: true };
+    }
+    throw dbError(error, 'address.create');
+  }
   const def = await _defaultId(sb, customerId);
   if (!def) {
     await sb
@@ -166,7 +211,7 @@ async function create(customerId, data = {}) {
       .update({ default_address_id: id, updated_at: new Date().toISOString() })
       .eq('customer_id', customerId);
   }
-  return { address: fromRow(row) };
+  return { address: fromRow(row), duplicate: false };
 }
 
 async function update(customerId, id, data = {}) {
@@ -176,16 +221,64 @@ async function update(customerId, id, data = {}) {
     const prev = b.items.get(id);
     if (!prev) return { error: 'Address not found', code: 404 };
     const next = { ...prev, ...normalize(data, { partial: true }), id };
+    const sig = signatureOf(next);
+    const dup = [...b.items.values()].find((a) => a.id !== id && signatureOf(a) === sig);
+    if (dup) {
+      b.items.delete(id);
+      if (b.defaultId === id) b.defaultId = dup.id;
+      return { address: view(dup), duplicate: true, removed: id };
+    }
     b.items.set(id, next);
-    return { address: next };
+    return { address: view(next) };
   }
-  const { data: row, error } = await sb
+  const { data: prevRow, error: prevErr } = await sb
     .from('addresses')
-    .update(normalize(data, { partial: true }))
+    .select('*')
+    .eq('customer_id', customerId)
+    .eq('id', id)
+    .maybeSingle();
+  if (prevErr) throw dbError(prevErr, 'address.update.get');
+  if (!prevRow) return { error: 'Address not found', code: 404 };
+
+  const next = { ...fromRow(prevRow), ...normalize(data, { partial: true }), id };
+  const sig = signatureOf(next);
+  const { data: rows, error: listErr } = await sb
+    .from('addresses')
+    .select('*')
+    .eq('customer_id', customerId)
+    .order('created_at', { ascending: true });
+  if (listErr) throw dbError(listErr, 'address.update.list');
+  const dup = (rows || []).find((r) => r.id !== id && signatureOf(fromRow(r) || {}) === sig);
+  if (dup) {
+    const del = await sb.from('addresses').delete().eq('customer_id', customerId).eq('id', id);
+    if (del.error) throw dbError(del.error, 'address.update.dedupeDelete');
+    const def = await _defaultId(sb, customerId);
+    if (def === id) {
+      await sb
+        .from('customers')
+        .update({ default_address_id: dup.id, updated_at: new Date().toISOString() })
+        .eq('customer_id', customerId);
+    }
+    return { address: fromRow(dup), duplicate: true, removed: id };
+  }
+
+  const patch = { ...normalize(data, { partial: true }), address_signature: sig };
+  let { data: row, error } = await sb
+    .from('addresses')
+    .update(patch)
     .eq('customer_id', customerId)
     .eq('id', id)
     .select('*')
     .maybeSingle();
+  if (error && /address_signature/.test(error.message || '')) {
+    ({ data: row, error } = await sb
+      .from('addresses')
+      .update(normalize(data, { partial: true }))
+      .eq('customer_id', customerId)
+      .eq('id', id)
+      .select('*')
+      .maybeSingle());
+  }
   if (error) throw dbError(error, 'address.update');
   if (!row) return { error: 'Address not found', code: 404 };
   return { address: fromRow(row) };

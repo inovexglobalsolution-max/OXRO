@@ -45,6 +45,7 @@ function fromRow(r) {
     razorpaySignature: r.razorpay_signature ?? null,
     paymentVerifiedAt: r.payment_verified_at ?? null,
     smartChangeTxnId: r.smart_change_txn_id,
+    cashAmountPaise: r.cash_amount_paise ?? null,
     deliveryAddressSnapshot: r.delivery_address_snapshot ?? null,
     deliveryInstructions: r.delivery_instructions ?? null,
   };
@@ -70,6 +71,7 @@ function toRow(o) {
     razorpay_signature: o.razorpaySignature || null,
     payment_verified_at: o.paymentVerifiedAt || null,
     smart_change_txn_id: o.smartChangeTxnId || null,
+    cash_amount_paise: o.cashAmountPaise ?? null,
     delivery_address_snapshot: o.deliveryAddressSnapshot || null,
     delivery_instructions: o.deliveryInstructions || null,
     created_at: o.createdAt || nowIso(),
@@ -99,15 +101,17 @@ async function create(order) {
     .insert(toRow(order))
     .select('*')
     .single();
-  // Live DB missing an additive jsonb column — retry without both so checkout
-  // never breaks; snapshot and delivery instructions are additive.
+  // Live DB missing an additive column — retry without additive fields.
   if (
     error &&
-    /delivery_address_snapshot|delivery_instructions/.test(error.message || '')
+    /delivery_address_snapshot|delivery_instructions|cash_amount_paise/.test(
+      error.message || '',
+    )
   ) {
     const rowNoAdditive = toRow(order);
     delete rowNoAdditive.delivery_address_snapshot;
     delete rowNoAdditive.delivery_instructions;
+    delete rowNoAdditive.cash_amount_paise;
     ({ data, error } = await sb
       .from('orders')
       .insert(rowNoAdditive)

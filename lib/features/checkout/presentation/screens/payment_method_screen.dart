@@ -6,6 +6,7 @@ import 'package:oxro_pricing/oxro_pricing.dart';
 
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/payment_brand_icons.dart';
+import 'package:oxro/features/cart/data/cart_store.dart';
 import 'package:oxro/features/checkout/data/card_network.dart';
 import 'package:oxro/features/checkout/data/payment_store.dart';
 import 'package:oxro/features/checkout/data/razorpay_card_service.dart';
@@ -84,8 +85,12 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
   /// - COD is never selected without a server-confirmed activation.
   Future<void> _selectCod(BuildContext context, PaymentStore pay) async {
     HapticFeedback.selectionClick();
-    // Consent already valid for the current quote -> no duplicate popup.
-    if (pay.hasCodSmartChange && pay.codConsentAmountPaise == pay.toPayPaise) {
+    final cartRevision = CartStore.instance.checkoutRevision;
+    // Consent valid for this quote + cart session -> no duplicate popup.
+    if (pay.isCodConsentValidFor(
+      toPayPaise: pay.toPayPaise,
+      cartRevision: cartRevision,
+    )) {
       _pick(PaymentMethod.cod, 'Cash on Delivery');
       return;
     }
@@ -101,6 +106,7 @@ class _PaymentMethodScreenState extends State<PaymentMethodScreen>
       cashAmount: (result.cashAmountPaise ?? 0) / 100.0,
       walletCreditPaise: result.walletCreditPaise ?? 0,
       consentAmountPaise: pay.toPayPaise,
+      cartRevision: cartRevision,
     );
     _pick(PaymentMethod.cod, 'Cash on Delivery');
   }

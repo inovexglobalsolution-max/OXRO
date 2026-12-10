@@ -40,7 +40,7 @@ const addressController = {
     if (geoError) return res.status(400).json({ error: geoError, code: 'invalid_geo' });
     const out = await store.create(customerIdFrom(req), req.body || {});
     if (out.error) return fail(res, out);
-    res.status(201).json({ address: out.address });
+    res.status(out.duplicate ? 200 : 201).json({ address: out.address, duplicate: !!out.duplicate });
   },
 
   update: async (req, res) => {

@@ -80,9 +80,7 @@ class _CodSmartChangeDialogState extends State<CodSmartChangeDialog> {
     _ctrl = TextEditingController(
       text: widget.initialCashPaise == null
           ? ''
-          : (widget.initialCashPaise! / 100).toStringAsFixed(
-              widget.initialCashPaise! % 100 == 0 ? 0 : 2,
-            ),
+          : _formatRupees(widget.initialCashPaise!),
     );
     _ctrl.addListener(_onCashChanged);
     _onCashChanged();
@@ -94,12 +92,28 @@ class _CodSmartChangeDialogState extends State<CodSmartChangeDialog> {
     super.dispose();
   }
 
+  static String _formatRupees(int paise) {
+    final whole = paise ~/ 100;
+    final part = paise % 100;
+    return part == 0 ? '$whole' : '$whole.${part.toString().padLeft(2, '0')}';
+  }
+
+  static int? _parsePaise(String raw) {
+    final t = raw.trim();
+    if (t.isEmpty) return null;
+    final match = RegExp(r'^(\d+)(?:\.(\d{0,2}))?$').firstMatch(t);
+    if (match == null) return null;
+    final rupees = int.tryParse(match.group(1)!);
+    if (rupees == null) return null;
+    final frac = (match.group(2) ?? '').padRight(2, '0');
+    final paise = int.tryParse(frac) ?? 0;
+    final total = rupees * 100 + paise;
+    return total > 0 ? total : null;
+  }
+
   void _onCashChanged() {
-    final t = _ctrl.text.trim();
-    final rupees = double.tryParse(t);
-    final valid = rupees != null && rupees > 0;
     setState(() {
-      _cashPaise = valid ? (rupees * 100).round() : null;
+      _cashPaise = _parsePaise(_ctrl.text);
     });
   }
 
@@ -108,6 +122,7 @@ class _CodSmartChangeDialogState extends State<CodSmartChangeDialog> {
   bool get _exactCash => _cashPaise != null && _cashPaise == _orderPaise;
   int? get _changePaise =>
       _cashPaise == null ? null : _cashPaise! - _orderPaise;
+  bool get _invalidCash => _ctrl.text.trim().isNotEmpty && _cashPaise == null;
 
   String _money(int paise) => Money.inr(paise);
 
@@ -174,18 +189,39 @@ class _CodSmartChangeDialogState extends State<CodSmartChangeDialog> {
   Widget build(BuildContext context) {
     return Dialog(
       key: const ValueKey('cod_smart_change'),
-      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 32),
+      insetPadding: const EdgeInsets.symmetric(horizontal: 24, vertical: 24),
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(24)),
       backgroundColor: Colors.white,
-      child: Padding(
-        padding: const EdgeInsets.all(22),
-        child: SingleChildScrollView(
-          child: switch (_step) {
-            _Step.consent => _consentStep(),
-            _Step.entry => _entryStep(context),
-            _Step.confirm => _confirmStep(context),
-            _Step.success => _successStep(context),
-          },
+      child: SingleChildScrollView(
+        child: Padding(
+          padding: const EdgeInsets.fromLTRB(22, 10, 10, 22),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Align(
+                alignment: Alignment.topRight,
+                child: IconButton(
+                  key: const ValueKey('sc_close'),
+                  visualDensity: VisualDensity.compact,
+                  icon: const Icon(Icons.close_rounded, color: _ckInk),
+                  onPressed: _submitting
+                      ? null
+                      : () => Navigator.of(
+                          context,
+                        ).pop(CodSmartChangeResult.declined),
+                ),
+              ),
+              Padding(
+                padding: const EdgeInsets.only(left: 0, right: 12),
+                child: switch (_step) {
+                  _Step.consent => _consentStep(),
+                  _Step.entry => _entryStep(context),
+                  _Step.confirm => _confirmStep(context),
+                  _Step.success => _successStep(context),
+                },
+              ),
+            ],
+          ),
         ),
       ),
     );
@@ -253,7 +289,7 @@ class _CodSmartChangeDialogState extends State<CodSmartChangeDialog> {
     );
   }
 
-  // ── Step 2: cash entry ─────────────────────────────────────────────
+  // -- Step 2: cash entry -------------------------------------------------
   Widget _entryStep(BuildContext context) {
     return Column(
       mainAxisSize: MainAxisSize.min,
@@ -276,12 +312,32 @@ class _CodSmartChangeDialogState extends State<CodSmartChangeDialog> {
           autofocus: true,
           keyboardType: const TextInputType.numberWithOptions(decimal: true),
           inputFormatters: [
-            FilteringTextInputFormatter.allow(RegExp(r'[0-9.]')),
+            FilteringTextInputFormatter.allow(RegExp(r'^\d*\.?\d{0,2}$')),
           ],
           decoration: InputDecoration(
             labelText: 'Cash Amount you will pay',
-            prefixText: '₹ ',
+            prefixText: '\u20B9 ',
             border: OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
+          ),
+        ),
+        const SizedBox(height: 10),
+        OutlinedButton(
+          key: const ValueKey('cod_exact_cash_button'),
+          style: OutlinedButton.styleFrom(
+            foregroundColor: _ckAccent,
+            side: const BorderSide(color: _ckAccent),
+            padding: const EdgeInsets.symmetric(vertical: 12),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(14),
+            ),
+          ),
+          onPressed: () {
+            _ctrl.text = _formatRupees(_orderPaise);
+            _onCashChanged();
+          },
+          child: const Text(
+            'EXACT CASH',
+            style: TextStyle(fontWeight: FontWeight.w900, fontSize: 14),
           ),
         ),
         if (_cashPaise != null) ...[
@@ -316,6 +372,22 @@ class _CodSmartChangeDialogState extends State<CodSmartChangeDialog> {
             ),
           ),
         ],
+        if (_invalidCash) ...[
+          const SizedBox(height: 12),
+          Container(
+            key: const ValueKey('cod_change_invalid'),
+            padding: const EdgeInsets.all(10),
+            decoration: BoxDecoration(
+              color: Colors.red.withValues(alpha: 0.08),
+              borderRadius: BorderRadius.circular(12),
+              border: Border.all(color: Colors.red),
+            ),
+            child: const Text(
+              'Enter a valid cash amount.',
+              style: TextStyle(color: Colors.red, fontWeight: FontWeight.w700),
+            ),
+          ),
+        ],
         if (_insufficient) ...[
           const SizedBox(height: 12),
           Container(
@@ -327,7 +399,7 @@ class _CodSmartChangeDialogState extends State<CodSmartChangeDialog> {
               border: Border.all(color: Colors.red),
             ),
             child: Text(
-              'Insufficient Cash — cash must be equal to or greater than '
+              'Insufficient Cash - cash must be equal to or greater than '
               'the order amount (${_money(_orderPaise)}).',
               style: const TextStyle(
                 color: Colors.red,
@@ -354,17 +426,10 @@ class _CodSmartChangeDialogState extends State<CodSmartChangeDialog> {
             style: TextStyle(fontWeight: FontWeight.w900, fontSize: 15),
           ),
         ),
-        const SizedBox(height: 8),
-        TextButton(
-          key: const ValueKey('sc_back'),
-          onPressed: () => setState(() => _step = _Step.consent),
-          child: const Text('Back'),
-        ),
       ],
     );
   }
 
-  // ── Step 3: final confirmation ─────────────────────────────────────
   Widget _confirmStep(BuildContext context) {
     final change = _changePaise ?? 0;
     final hasChange = change > 0;

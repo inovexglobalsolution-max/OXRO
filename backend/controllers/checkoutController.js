@@ -207,15 +207,17 @@ function sanitizeDeliverySnapshot(body) {
     const n = Number(v);
     return Number.isFinite(n) ? n : null;
   };
+  const latPresent = raw.latitude !== undefined && raw.latitude !== null && raw.latitude !== '';
+  const lngPresent = raw.longitude !== undefined && raw.longitude !== null && raw.longitude !== '';
   const lat = num(raw.latitude);
   const lng = num(raw.longitude);
-  if (lat === null && lng === null) {
-    return { snapshot: null, error: 'deliveryAddressSnapshot coordinates are required' };
+  if (latPresent && lat === null) return { snapshot: null, error: 'deliveryAddressSnapshot latitude is invalid' };
+  if (lngPresent && lng === null) return { snapshot: null, error: 'deliveryAddressSnapshot longitude is invalid' };
+  if (latPresent !== lngPresent) {
+    return { snapshot: null, error: 'both latitude and longitude are required' };
   }
-  if (lat === null) return { snapshot: null, error: 'deliveryAddressSnapshot latitude is invalid' };
-  if (lng === null) return { snapshot: null, error: 'deliveryAddressSnapshot longitude is invalid' };
-  if (lat < -90 || lat > 90) return { snapshot: null, error: 'deliveryAddressSnapshot latitude out of range' };
-  if (lng < -180 || lng > 180) return { snapshot: null, error: 'deliveryAddressSnapshot longitude out of range' };
+  if (lat !== null && (lat < -90 || lat > 90)) return { snapshot: null, error: 'deliveryAddressSnapshot latitude out of range' };
+  if (lng !== null && (lng < -180 || lng > 180)) return { snapshot: null, error: 'deliveryAddressSnapshot longitude out of range' };
   return {
     snapshot: {
       id: str(raw.id, 64),
@@ -416,6 +418,17 @@ const checkoutController = {
     const smartChangeTxnId = body.smartChangeTxnId
       ? String(body.smartChangeTxnId)
       : null;
+    const cashAmountPaise = body.cashAmountPaise === undefined || body.cashAmountPaise === null
+      ? null
+      : Number(body.cashAmountPaise);
+    if (paymentMethod === 'cod' && cashAmountPaise !== null) {
+      if (!Number.isInteger(cashAmountPaise) || cashAmountPaise < 0) {
+        return res.status(400).json({ error: 'cashAmountPaise must be a positive integer' });
+      }
+      if (cashAmountPaise < chargedPaise) {
+        return res.status(400).json({ error: 'cashAmountPaise must be >= payable amount' });
+      }
+    }
     if (smartChangeTxnId) {
       const txn = await smartChangeStore.get(smartChangeTxnId);
       if (!txn) {
@@ -425,6 +438,9 @@ const checkoutController = {
         return res.status(409).json({
           error: 'Smart Change transaction is not linked to this order',
         });
+      }
+      if (cashAmountPaise !== null && Number(txn.declaredCashPaise) !== cashAmountPaise) {
+        return res.status(400).json({ error: 'cashAmountPaise does not match Smart Change transaction' });
       }
     }
 
@@ -454,6 +470,7 @@ const checkoutController = {
       deliveredAt: null,
       bill,
       billSummary,
+      cashAmountPaise,
       paymentMethod,
       paymentStatus: paymentMethod === 'wallet' ? 'paid' : 'pending',
       smartChangeTxnId,

@@ -436,13 +436,14 @@ class _CheckoutScreenState extends State<CheckoutScreen>
           return;
         }
         _orderAttemptId = null;
-        if (scTxn != null) pay.clearCodSmartChange();
+        pay.clearCodSmartChange();
         await WalletStore.instance.load();
         if (!mounted) return;
         cart.clear();
         PaymentStore.instance.clearCoupon();
         PaymentStore.instance.setTipPaise(0);
         PaymentStore.instance.setDonationPaise(0);
+        PaymentStore.instance.select(PaymentMethod.upi);
         replaceScreen(context, _PaymentResult(orderId: id));
         return;
       }
@@ -459,13 +460,14 @@ class _CheckoutScreenState extends State<CheckoutScreen>
         deliveryAddressSnapshot: AddressStore.instance.address
             ?.toOrderSnapshot(),
       );
-      if (scTxn != null) pay.clearCodSmartChange();
+      pay.clearCodSmartChange();
       _orderAttemptId = null;
       cart.clear();
       // Stale-coupon guard: next order starts with no promo.
       PaymentStore.instance.clearCoupon();
       PaymentStore.instance.setTipPaise(0);
       PaymentStore.instance.setDonationPaise(0);
+      PaymentStore.instance.select(PaymentMethod.upi);
       if (!mounted) return;
       replaceScreen(context, _PaymentResult(orderId: id));
     } catch (e) {
@@ -523,8 +525,14 @@ class _CheckoutScreenState extends State<CheckoutScreen>
     if (instructions != null) body['instructions'] = instructions;
     if (cutleryOptIn != null) body['cutleryOptIn'] = cutleryOptIn;
     if (smartChangeTxnId != null) body['smartChangeTxnId'] = smartChangeTxnId;
+    final codCashPaise = PaymentStore.instance.codCashAmount == null
+        ? null
+        : (PaymentStore.instance.codCashAmount! * 100).round();
+    if (paymentMethod == PaymentMethod.cod && codCashPaise != null) {
+      body['cashAmountPaise'] = codCashPaise;
+    }
     final deliveryAddress = AddressStore.instance.address;
-    if (deliveryAddress != null && deliveryAddress.hasCoordinates) {
+    if (deliveryAddress != null) {
       body['deliveryAddressSnapshot'] = deliveryAddress.toOrderSnapshot();
     }
 

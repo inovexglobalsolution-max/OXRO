@@ -472,6 +472,8 @@ alter table addresses add column if not exists latitude double precision;
 alter table addresses add column if not exists longitude double precision;
 alter table addresses add column if not exists address_type text not null default 'home';
 alter table addresses add column if not exists is_default boolean not null default false;
+alter table addresses add column if not exists address_signature text;
+create unique index if not exists uq_addresses_customer_signature on addresses (customer_id, address_signature) where address_signature is not null and address_signature <> '';
 
 -- orders
 alter table orders add column if not exists subtotal_paise integer;
@@ -538,6 +540,7 @@ alter table dineout_bookings add column if not exists amount_paise integer;
 alter table orders add column if not exists small_cart_fee_paise integer;
 alter table orders add column if not exists tax_paise integer;
 alter table orders add column if not exists free_delivery_applied boolean not null default false;
+alter table orders add column if not exists cash_amount_paise integer;
 
 
 -- ============================================================ support tickets v2 (chatbot phase 1)

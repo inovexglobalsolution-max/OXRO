@@ -118,17 +118,17 @@ class AddressStore extends ChangeNotifier {
   static String _normalizeForSignature(String value) =>
       value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
 
-  static String _signature(Address a) => [
-    _normalizeForSignature(a.label),
-    _normalizeForSignature(a.name),
-    a.phone.replaceAll(RegExp(r'\D'), ''),
+  /// Content signature used for dedup (customer-scoped). Name/phone/label and
+  /// minor GPS drift are intentionally excluded so the same saved address is
+  /// not duplicated just because contact details or formatting changed.
+  static String signatureOf(Address a) => [
     _normalizeForSignature(a.line),
     _normalizeForSignature(a.city),
-    a.pin.trim(),
-    // Coordinates disambiguate same-text addresses on a different door/pin.
-    a.latitude?.toStringAsFixed(4) ?? '',
-    a.longitude?.toStringAsFixed(4) ?? '',
+    a.pin.replaceAll(RegExp(r'\D'), ''),
+    _normalizeForSignature(a.state ?? ''),
   ].join('|');
+
+  static String _signature(Address a) => signatureOf(a);
 
   static double? _toDouble(Object? v) {
     if (v == null) return null;
@@ -222,8 +222,21 @@ class AddressStore extends ChangeNotifier {
       return;
     }
     try {
+      final remote = await AddressRepo().fetchAddresses();
+      final existing = <String>{};
+      if (remote != null) {
+        final items = (remote['addresses'] as List?) ?? const [];
+        for (final e in items) {
+          if (e is! Map<String, dynamic>) continue;
+          final a = _fromMap(e);
+          if (a.id.isNotEmpty) existing.add(_signature(a));
+        }
+      }
       for (final a in _items.values) {
+        final sig = _signature(a);
+        if (existing.contains(sig)) continue;
         await AddressRepo().createAddress(_toMap(a));
+        existing.add(sig);
       }
       final def = _defaultId;
       if (def != null) {
@@ -433,12 +446,9 @@ class AddressStore extends ChangeNotifier {
       id = DateTime.now().microsecondsSinceEpoch.toString();
     }
     if (_items.containsKey(id)) {
-      final requested = id;
-      var suffix = 1;
-      while (_items.containsKey(id)) {
-        id = '${requested}_$suffix';
-        suffix += 1;
-      }
+      // Re-saving an existing id is an update, not a new record.
+      update(id, a.copyWith(id: id));
+      return id;
     }
     _items[id] = a.copyWith(id: id);
     _defaultId ??= id;
@@ -460,7 +470,7 @@ class AddressStore extends ChangeNotifier {
   void update(String id, Address a) {
     final current = _items[id];
     if (current == null) {
-      add(a.copyWith(id: id));
+      // Do not create a new address row on a failed/stale edit.
       return;
     }
 
@@ -473,8 +483,8 @@ class AddressStore extends ChangeNotifier {
       }
     }
     if (duplicate != null) {
-      final merged = duplicate;
-      final duplicateId = merged.id;
+      // Keep the existing target address, remove the edited duplicate source.
+      final duplicateId = duplicate.id;
       _items.remove(id);
       if (_defaultId == id ||
           _defaultId == null ||
