@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:geolocator/geolocator.dart';
 
 import 'package:maplibre_gl/maplibre_gl.dart' as ml;
+import 'dart:math' as math;
+
 import 'package:latlong2/latlong.dart';
 
 import 'package:oxro/app/theme/app_colors.dart';
@@ -37,12 +39,12 @@ class LocationPick {
   static String _f(double v) => v.toStringAsFixed(5);
 }
 
-/// India-only delivery footprint — keeps picks inside the service area.
+/// India-only delivery footprint - keeps picks inside the service area.
 const _indiaSouthWest = LatLng(6.5, 67.5);
 const _indiaNorthEast = LatLng(37.5, 97.5);
 
 /// Interactive delivery-location picker: GPS (primary), OpenStreetMap via
-/// MapLibre, Photon search + reverse geocoding. Never fakes a location —
+/// MapLibre, Photon search + reverse geocoding. Never fakes a location.
 /// the confirm button is disabled until the customer picks a real point.
 class LocationPickerScreen extends StatefulWidget {
   /// Test hook: when false, OSM tiles are replaced with a deterministic
@@ -59,11 +61,10 @@ class LocationPickerScreen extends StatefulWidget {
   final double? initialLatitude;
   final double? initialLongitude;
 
-  /// Tests pass false — widget tests must never fetch OSM tiles over network.
+  /// Tests pass false - widget tests must never fetch OSM tiles over network.
   final bool useLiveTiles;
 
-  /// Test seam: replaces the GPS probe (permission dialogs can't run in
-  /// widget tests). Returns null = unavailable/denied.
+  /// Test seam: replaces the GPS probe.
   @visibleForTesting
   static Future<LatLng?> Function()? gpsProbe;
 
@@ -88,9 +89,15 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   double? _lat;
   double? _lng;
   bool _locating = false;
+  bool _resolvingAddress = false;
   String? _locationError;
+  String? _addressError;
   String? _pinLabel;
   bool _mapReady = false;
+  bool _mapFailed = false;
+  int _mapInit = 0;
+  int _reverseRequest = 0;
+  LatLng? _lastReversePoint;
 
   List<PhotonSuggestion> _suggestions = const [];
   bool _searching = false;
@@ -105,7 +112,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       _lat = lat;
       _lng = lng;
       _pinLabel = LocationPick(latitude: lat, longitude: lng).pinLabel;
-      _reverseGeocodeLater();
+      WidgetsBinding.instance.addPostFrameCallback((_) => _reverseGeocodeNow());
     } else {
       WidgetsBinding.instance.addPostFrameCallback((_) => _detectGps());
     }
@@ -120,8 +127,6 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     _searchFocus.dispose();
     super.dispose();
   }
-
-  // ─── Location ────────────────────────────────────────────────
 
   Future<void> _detectGps() async {
     if (_locating) return;
@@ -146,8 +151,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         }
         if (permission == LocationPermission.deniedForever) {
           _applyError(
-            'Location permission is permanently denied. '
-            'Allow it in Settings to deliver to your address.',
+            'Location permission is permanently denied. Allow it in Settings to deliver to your address.',
           );
           return;
         }
@@ -172,7 +176,7 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
         return;
       }
       _applyLocation(point.latitude, point.longitude, moveMap: true);
-      _reverseGeocodeLater();
+      _reverseGeocodeNow();
     } on TimeoutException {
       _applyError('Location detection timed out. Tap retry.');
     } on LocationServiceDisabledException {
@@ -214,17 +218,45 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
 
   void _reverseGeocodeLater() {
     _reverseDebounce?.cancel();
+    _reverseDebounce = Timer(
+      const Duration(milliseconds: 260),
+      _reverseGeocodeNow,
+    );
+  }
+
+  Future<void> _reverseGeocodeNow() async {
     final lat = _lat;
     final lng = _lng;
     if (lat == null || lng == null) return;
-    _reverseDebounce = Timer(const Duration(milliseconds: 260), () async {
-      final place = await PhotonClient.shared.reverse(lat, lng);
-      if (!mounted) return;
-      setState(() => _reverse = place);
+    final point = LatLng(lat, lng);
+    if (_lastReversePoint != null) {
+      final meters = const Distance().as(
+        LengthUnit.Meter,
+        _lastReversePoint!,
+        point,
+      );
+      if (meters < 12 && _reverse != null && !_resolvingAddress) return;
+    }
+    final request = ++_reverseRequest;
+    setState(() {
+      _resolvingAddress = true;
+      _addressError = null;
+    });
+    final place = await PhotonClient.shared.reverse(lat, lng);
+    if (!mounted || request != _reverseRequest) return;
+    setState(() {
+      _resolvingAddress = false;
+      _lastReversePoint = point;
+      if (place != null) {
+        _reverse = place;
+        _addressError = null;
+      } else {
+        _reverse = null;
+        _addressError =
+            'Could not resolve this pin to an address. You can retry or confirm the pin.';
+      }
     });
   }
-
-  // ─── Search ──────────────────────────────────────────────────
 
   void _onSearchChanged(String query) {
     _searchDebounce?.cancel();
@@ -253,8 +285,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
       _suggestions = const [];
       _searchController.text = suggestion.displayName;
       _reverse = suggestion;
+      _addressError = null;
     });
     _applyLocation(suggestion.latitude, suggestion.longitude);
+    _lastReversePoint = LatLng(suggestion.latitude, suggestion.longitude);
   }
 
   void _confirmPick() {
@@ -276,8 +310,6 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     );
     Navigator.of(context).pop(pick);
   }
-
-  // ─── Build ───────────────────────────────────────────────────
 
   @override
   Widget build(BuildContext context) {
@@ -305,20 +337,32 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
             right: 0,
             bottom: _bottomPanelHeight(context),
             child: _MapSurface(
-              key: const ValueKey('location_map'),
+              key: ValueKey('location_map_$_mapInit'),
               onMapCreated: (controller) => _mapController = controller,
               lat: lat ?? 20.5937,
               lng: lng ?? 78.9629,
               zoom: lat != null ? 16 : 5,
               useLiveTiles: widget.useLiveTiles,
               onReady: () {
-                _mapReady = true;
+                if (!mounted) return;
+                setState(() {
+                  _mapReady = true;
+                  _mapFailed = false;
+                });
                 final lat0 = _lat, lng0 = _lng;
                 if (lat0 != null && lng0 != null) {
                   _mapController?.animateCamera(
                     ml.CameraUpdate.newLatLngZoom(ml.LatLng(lat0, lng0), 16),
                   );
                 }
+              },
+              onFailed: (message) {
+                if (!mounted) return;
+                setState(() {
+                  _mapReady = false;
+                  _mapFailed = true;
+                  _locationError = message;
+                });
               },
               onMoveEnd: (center) {
                 _applyLocation(
@@ -330,11 +374,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               },
               onTap: (point) {
                 _applyLocation(point.latitude, point.longitude, moveMap: true);
-                _reverseGeocodeLater();
+                _reverseGeocodeNow();
               },
             ),
           ),
-          // Zoom controls — kept above the map, below the pin.
           Positioned(
             right: 12,
             bottom: _bottomPanelHeight(context) + 96,
@@ -354,7 +397,6 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               ],
             ),
           ),
-          // Fixed crosshair — the pin is the map's center.
           Positioned(
             top: _crosshairTop(context),
             left: 0,
@@ -386,7 +428,6 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               ),
             ),
           ),
-          // Search bar + suggestions — floating at the top.
           Positioned(
             top: MediaQuery.of(context).padding.top + context.rs(10),
             left: context.padX,
@@ -413,10 +454,9 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                 ],
                 if (_locating) ...[
                   const SizedBox(height: 8),
-                  LinearProgressIndicator(
-                    value: 0,
+                  const LinearProgressIndicator(
                     minHeight: 3,
-                    key: const ValueKey('location_loading'),
+                    key: ValueKey('location_loading'),
                     backgroundColor: OxroColors.border,
                     valueColor: AlwaysStoppedAnimation(OxroColors.primary),
                   ),
@@ -425,13 +465,12 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
                   const SizedBox(height: 8),
                   _LocationErrorCard(
                     message: _locationError!,
-                    onRetry: _detectGps,
+                    onRetry: _mapFailed ? _retryMap : _detectGps,
                   ),
                 ],
               ],
             ),
           ),
-          // Bottom panel — selected address + confirm.
           Positioned(
             left: 0,
             right: 0,
@@ -446,7 +485,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
               pin: _reverse?.pin,
               landmarkController: _landmarkController,
               locating: _locating,
+              resolvingAddress: _resolvingAddress,
+              addressError: _addressError,
               onUseCurrent: _detectGps,
+              onRetryAddress: _reverseGeocodeNow,
               onConfirm: hasPin ? _confirmPick : null,
             ),
           ),
@@ -456,11 +498,10 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
   }
 
   double _bottomPanelHeight(BuildContext context) {
-    return context.rs(210);
+    return context.rs(236);
   }
 
   double _crosshairTop(BuildContext context) {
-    // Optical center of the visible map area, minus half the icon height.
     final visible =
         MediaQuery.of(context).size.height -
         (_bottomPanelHeight(context) +
@@ -483,9 +524,20 @@ class _LocationPickerScreenState extends State<LocationPickerScreen> {
     }
   }
 
+  void _retryMap() {
+    setState(() {
+      _mapFailed = false;
+      _mapReady = false;
+      _locationError = null;
+      _mapInit++;
+    });
+  }
+
   Future<void> _zoomBy(double delta) async {
     if (!_mapReady || !widget.useLiveTiles) return;
-    final camera = await _mapController?.queryCameraPosition();
+    final camera =
+        _mapController?.cameraPosition ??
+        await _mapController?.queryCameraPosition();
     if (camera == null) return;
     final zoom = (camera.zoom + delta).clamp(1.0, 19.0).toDouble();
     await _mapController?.animateCamera(
@@ -520,6 +572,7 @@ class _MapSurface extends StatelessWidget {
     required this.zoom,
     required this.useLiveTiles,
     required this.onReady,
+    required this.onFailed,
     required this.onMoveEnd,
     required this.onTap,
   });
@@ -530,13 +583,13 @@ class _MapSurface extends StatelessWidget {
   final double zoom;
   final bool useLiveTiles;
   final VoidCallback onReady;
+  final ValueChanged<String> onFailed;
   final ValueChanged<LatLng> onMoveEnd;
   final ValueChanged<LatLng> onTap;
 
   @override
   Widget build(BuildContext context) {
     if (!useLiveTiles) {
-      // Deterministic stand-in for widget tests: same semantics, no network.
       return _TestMap(onReady: onReady);
     }
     ml.MapLibreMapController? controller;
@@ -560,14 +613,22 @@ class _MapSurface extends StatelessWidget {
         ),
       ),
       trackCameraPosition: true,
-      attributionEnabled: false,
+      attributionButtonMargins: const math.Point(-100, -100),
       onMapCreated: (created) {
         controller = created;
         onMapCreated(created);
       },
-      onStyleLoadedCallback: onReady,
-      onCameraIdle: () async {
-        final position = await controller?.queryCameraPosition();
+      onStyleLoadedCallback: () {
+        onReady();
+        Future<void>.delayed(const Duration(seconds: 8), () async {
+          if (controller?.cameraPosition == null) {
+            onFailed('Map could not load. Check connection and retry.');
+          }
+        });
+      },
+
+      onCameraIdle: () {
+        final position = controller?.cameraPosition;
         if (position == null) return;
         onMoveEnd(LatLng(position.target.latitude, position.target.longitude));
       },
@@ -578,7 +639,6 @@ class _MapSurface extends StatelessWidget {
   }
 }
 
-/// Static placeholder so picker widget tests never hit the network.
 class _TestMap extends StatefulWidget {
   const _TestMap({required this.onReady});
 
@@ -638,7 +698,7 @@ class _SearchBar extends StatelessWidget {
         textInputAction: TextInputAction.search,
         style: const TextStyle(fontSize: 14, color: OxroColors.charcoal),
         decoration: InputDecoration(
-          hintText: 'Search for area, building, street…',
+          hintText: 'Search for area, building, street...',
           hintStyle: const TextStyle(color: OxroColors.muted),
           prefixIcon: const Icon(
             Icons.search_rounded,
@@ -787,7 +847,10 @@ class _BottomPanel extends StatelessWidget {
     required this.pin,
     required this.landmarkController,
     required this.locating,
+    required this.resolvingAddress,
+    required this.addressError,
     required this.onUseCurrent,
+    required this.onRetryAddress,
     required this.onConfirm,
   });
 
@@ -800,7 +863,10 @@ class _BottomPanel extends StatelessWidget {
   final String? pin;
   final TextEditingController landmarkController;
   final bool locating;
+  final bool resolvingAddress;
+  final String? addressError;
   final VoidCallback onUseCurrent;
+  final VoidCallback onRetryAddress;
   final VoidCallback? onConfirm;
 
   @override
@@ -808,6 +874,10 @@ class _BottomPanel extends StatelessWidget {
     final hasPin = lat != null && lng != null;
     final line = placeLine?.trim();
     final hasLine = line != null && line.isNotEmpty;
+    final subtitle = resolvingAddress
+        ? 'Resolving address...'
+        : (addressError ??
+              (hasPin ? (pinText ?? '') : 'Detecting your location...'));
     return SafeArea(
       top: false,
       child: Container(
@@ -844,7 +914,7 @@ class _BottomPanel extends StatelessWidget {
                             ? line
                             : 'Move the map to your delivery address',
                         key: const ValueKey('location_address_line'),
-                        maxLines: 1,
+                        maxLines: 2,
                         overflow: TextOverflow.ellipsis,
                         style: TextStyle(
                           fontSize: context.font(13.5),
@@ -854,11 +924,13 @@ class _BottomPanel extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        hasPin ? (pinText ?? '') : 'Detecting your location…',
+                        subtitle,
                         key: const ValueKey('location_coords'),
                         style: TextStyle(
                           fontSize: context.font(10.5),
-                          color: OxroColors.muted,
+                          color: addressError != null
+                              ? const Color(0xFFC33F33)
+                              : OxroColors.muted,
                           fontWeight: FontWeight.w600,
                         ),
                       ),
@@ -873,6 +945,12 @@ class _BottomPanel extends StatelessWidget {
                     ],
                   ),
                 ),
+                if (addressError != null && hasPin)
+                  TextButton(
+                    key: const ValueKey('location_retry_address'),
+                    onPressed: onRetryAddress,
+                    child: const Text('Retry'),
+                  ),
               ],
             ),
             const SizedBox(height: 10),
@@ -889,7 +967,7 @@ class _BottomPanel extends StatelessWidget {
                     bool? isFocused,
                   }) => null,
               decoration: InputDecoration(
-                hintText: 'Landmark (optional) — e.g. Near Apollo Hospital',
+                hintText: 'Landmark (optional) - e.g. Near Apollo Hospital',
                 hintStyle: const TextStyle(
                   color: OxroColors.muted,
                   fontSize: 12,
@@ -928,7 +1006,9 @@ class _BottomPanel extends StatelessWidget {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.my_location_rounded, size: 18),
-                  label: Text(locating ? 'Locating…' : 'Use Current Location'),
+                  label: Text(
+                    locating ? 'Locating...' : 'Use Current Location',
+                  ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: OxroColors.charcoal,
                     side: const BorderSide(color: OxroColors.border),

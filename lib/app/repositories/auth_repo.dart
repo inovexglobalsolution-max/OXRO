@@ -61,28 +61,27 @@ class AuthRepo {
   static const _googleServerClientId = String.fromEnvironment(
     'GOOGLE_SERVER_CLIENT_ID',
   );
+  static String get _resolvedGoogleServerClientId =>
+      _googleServerClientId.trim();
   bool _googleReady = false;
 
   /// Interactive Google sign-in. Returns `(error, email, name)` — exactly one
-  /// of error/email is non-null.
-  /// Interactive Google sign-in. Returns `(error, email, name)` - exactly one
   /// of error/email is non-null.
   Future<(String?, String?, String?)> googleSignIn() async {
     if (!CustomerIdentity.networkEnabled) {
       return (null, 'test@example.com', 'Test User');
     }
-    if (_googleServerClientId.isEmpty) {
+    final serverClientId = _resolvedGoogleServerClientId;
+    if (serverClientId.isEmpty) {
       return (
-        'Google sign-in is not configured. Rebuild with GOOGLE_SERVER_CLIENT_ID.',
+        'Google sign-in is not configured. Run with --dart-define-from-file=env/dev.json (GOOGLE_SERVER_CLIENT_ID).',
         null,
         null,
       );
     }
     try {
       if (!_googleReady) {
-        await GoogleSignIn.instance.initialize(
-          serverClientId: _googleServerClientId,
-        );
+        await GoogleSignIn.instance.initialize(serverClientId: serverClientId);
         _googleReady = true;
       }
       final account = await GoogleSignIn.instance.authenticate();
@@ -113,8 +112,11 @@ class AuthRepo {
       );
       switch (e.code) {
         case GoogleSignInExceptionCode.canceled:
+          debugPrint(
+            'Google sign-in canceled. If an account was selected, verify Android OAuth SHA-1/SHA-256 for package com.example.oxro and the Web client ID.',
+          );
           return (
-            'Google sign-in was cancelled. If you selected an account, check Android OAuth SHA-1/SHA-256, package name (com.example.oxro), and the Web client ID.',
+            'Google sign-in was cancelled. Please try again.',
             null,
             null,
           );
@@ -181,6 +183,7 @@ class AuthRepo {
   }
 
   String _errorFrom(http.Response res, String fallback) {
+    if (res.statusCode >= 500) return fallback;
     try {
       final decoded = jsonDecode(res.body);
       if (decoded is Map && decoded['error'] is String) {

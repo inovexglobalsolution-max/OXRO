@@ -7,6 +7,7 @@ import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
 import 'package:oxro/app/widgets/press_scale.dart';
+import 'package:oxro/app/security/token_manager.dart';
 import 'package:oxro/features/account/data/profile_store.dart';
 import 'package:oxro/features/applock/data/applock_store.dart';
 import 'package:oxro/features/applock/presentation/screens/pin_screen.dart';
@@ -283,6 +284,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       ),
     );
     if (go != true || !mounted) return;
+    await TokenManager().clearTokens();
     await ProfileStore.instance.logout();
     if (!mounted) return;
     replaceAllWith(context, const LoginScreen());
@@ -698,7 +700,7 @@ class _SettingsScreenState extends State<SettingsScreen>
       height: 30,
       padding: const EdgeInsets.all(3),
       decoration: BoxDecoration(
-         gradient: value
+        gradient: value
             ? OxroColors.buttonBlueGradient
             : const LinearGradient(
                 colors: [Color(0xFFE5EBF2), Color(0xFFE5EBF2)],

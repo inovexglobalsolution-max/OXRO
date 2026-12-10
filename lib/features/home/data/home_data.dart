@@ -65,6 +65,7 @@ class Product {
     this.egg = false,
     this.description = '',
     this.options = const [],
+    this.selectedOptions = const [],
     this.imageUrl,
   });
 
@@ -87,6 +88,9 @@ class Product {
   final String description;
   final List<DishOptionGroup> options;
 
+  /// Selected add-ons/customizations captured for cart/order snapshots.
+  final List<String> selectedOptions;
+
   /// Bundled food photo; null = gradient/icon fallback.
   final String? imageUrl;
 
@@ -95,24 +99,29 @@ class Product {
   /// Kitchen shown on dish cards (falls back to [brand]).
   String get kitchen => restaurantName ?? brand;
 
+  String get selectedOptionsLabel => selectedOptions.join(', ');
+
   /// Copy with a customised unit price (add-ons / size deltas).
-  Product priced(int newPrice, {int? newMrp}) => Product(
-    id: id,
-    name: name,
-    brand: brand,
-    price: newPrice,
-    mrp: newMrp ?? mrp,
-    rating: rating,
-    reviews: reviews,
-    icon: icon,
-    colors: colors,
-    restaurantId: restaurantId,
-    restaurantName: restaurantName,
-    veg: veg,
-    egg: egg,
-    description: description,
-    imageUrl: imageUrl,
-  );
+  Product priced(int newPrice, {int? newMrp, List<String>? selectedOptions}) =>
+      Product(
+        id: id,
+        name: name,
+        brand: brand,
+        price: newPrice,
+        mrp: newMrp ?? mrp,
+        rating: rating,
+        reviews: reviews,
+        icon: icon,
+        colors: colors,
+        restaurantId: restaurantId,
+        restaurantName: restaurantName,
+        veg: veg,
+        egg: egg,
+        description: description,
+        options: options,
+        selectedOptions: selectedOptions ?? this.selectedOptions,
+        imageUrl: imageUrl,
+      );
 
   /// JSON snapshot for on-device caches (cart/wishlist/orders).
   Map<String, dynamic> toJson() => {
@@ -130,6 +139,7 @@ class Product {
     'veg': veg,
     'egg': egg,
     'description': description,
+    'selectedOptions': selectedOptions,
     'imageUrl': imageUrl,
   };
 
@@ -160,6 +170,13 @@ class Product {
       veg: (m['veg'] as bool?) ?? false,
       egg: (m['egg'] as bool?) ?? false,
       description: (m['description'] as String?) ?? '',
+      selectedOptions: [
+        for (final v
+            in (m['selectedOptions'] is List
+                ? m['selectedOptions'] as List
+                : const []))
+          if (v is String && v.trim().isNotEmpty) v.trim(),
+      ],
       imageUrl: m['imageUrl'] as String?,
     );
   }

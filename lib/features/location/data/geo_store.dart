@@ -6,10 +6,12 @@ import 'package:geolocator/geolocator.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'package:oxro/features/location/data/photon_client.dart';
+
 /// Where the location came from (VPN-project cascade, Flutter port).
 enum GeoSource { cache, gps, ipapi, ipwho, geojs, fallback }
 
-/// Detected delivery location. Prices stay ₹ (India-only app) —
+/// Detected delivery location. Prices stay INR (India-only app) -
 /// this drives the location card + address prefill only.
 class GeoPlace {
   const GeoPlace({
@@ -17,12 +19,24 @@ class GeoPlace {
     required this.countryName,
     this.city,
     required this.source,
+    this.latitude,
+    this.longitude,
+    this.area,
+    this.state,
+    this.pin,
+    this.displayAddress,
   });
 
   final String countryCode;
   final String countryName;
   final String? city;
   final GeoSource source;
+  final double? latitude;
+  final double? longitude;
+  final String? area;
+  final String? state;
+  final String? pin;
+  final String? displayAddress;
 
   static const india = GeoPlace(
     countryCode: 'IN',
@@ -32,7 +46,22 @@ class GeoPlace {
 
   bool get isIndia => countryCode.toUpperCase() == 'IN';
 
+  bool get hasCoordinates =>
+      latitude != null &&
+      longitude != null &&
+      latitude! >= -90 &&
+      latitude! <= 90 &&
+      longitude! >= -180 &&
+      longitude! <= 180;
+
   String get displayLine {
+    final display = (displayAddress ?? '').trim();
+    if (display.isNotEmpty) return display;
+    final parts = <String>[
+      for (final v in [area, city, state])
+        if ((v ?? '').trim().isNotEmpty) v!.trim(),
+    ];
+    if (parts.isNotEmpty) return parts.join(', ');
     final c = (city ?? '').trim();
     if (c.isNotEmpty) return '$c, $countryName';
     return countryName;
@@ -43,6 +72,12 @@ class GeoPlace {
     'countryName': countryName,
     'city': city,
     'source': source.name,
+    'latitude': latitude,
+    'longitude': longitude,
+    'area': area,
+    'state': state,
+    'pin': pin,
+    'displayAddress': displayAddress,
   };
 
   static GeoPlace? fromJson(Map<String, dynamic> m) {
@@ -50,6 +85,11 @@ class GeoPlace {
     final name = (m['countryName'] as String?)?.trim() ?? '';
     if (code.isEmpty || name.isEmpty) return null;
     final src = m['source'] as String?;
+    double? d(Object? v) {
+      if (v is num) return v.toDouble();
+      return double.tryParse('${v ?? ''}');
+    }
+
     return GeoPlace(
       countryCode: code,
       countryName: name,
@@ -60,6 +100,12 @@ class GeoPlace {
             orElse: () => null,
           ) ??
           GeoSource.cache,
+      latitude: d(m['latitude']),
+      longitude: d(m['longitude']),
+      area: (m['area'] as String?)?.trim(),
+      state: (m['state'] as String?)?.trim(),
+      pin: (m['pin'] as String?)?.trim(),
+      displayAddress: (m['displayAddress'] as String?)?.trim(),
     );
   }
 }
@@ -70,14 +116,14 @@ class GeoPoint {
   final double lat;
   final double lng;
 
-  /// Rough India bounding box (GPS can't reverse-geocode offline —
+  /// Rough India bounding box (GPS can't reverse-geocode offline.
   /// inside the box counts as an India fix; city comes from IP).
   bool get inIndia => lat >= 6.5 && lat <= 37.5 && lng >= 67.5 && lng <= 97.5;
 }
 
 /// Delivery-location detection: GPS first, then IP cascade
-/// ipapi.co → ipwho.is → geojs.io, cached on device.
-/// Silent fallbacks everywhere — never throws, never blocks UI.
+/// ipapi.co -> ipwho.is -> geojs.io, cached on device.
+/// Silent fallbacks everywhere - never throws, never blocks UI.
 class GeoStore extends ChangeNotifier {
   GeoStore._();
 
@@ -86,14 +132,17 @@ class GeoStore extends ChangeNotifier {
 
   static const _kCache = 'oxro_detected_country';
 
-  /// Test seam: replaces the real GPS probe (permission dialogs
-  /// can't run in widget tests). Null = use geolocator.
+  /// Test seam: replaces the real GPS probe.
   @visibleForTesting
   static Future<GeoPoint?> Function()? gpsProbe;
+  @visibleForTesting
+  static Future<PhotonSuggestion?> Function(double lat, double lng)?
+  reverseProbe;
 
   @visibleForTesting
   static void resetForTests() {
     gpsProbe = null;
+    reverseProbe = null;
     instance._place = GeoPlace.india;
     instance._detecting = false;
     instance._done = false;
@@ -111,7 +160,6 @@ class GeoStore extends ChangeNotifier {
   bool get detecting => _detecting;
   String? get city => _place.city;
 
-  /// Injectable HTTP client (tests pass a fake; app uses real).
   @visibleForTesting
   void injectClientForTests(http.Client client) {
     _client?.close();
@@ -133,6 +181,12 @@ class GeoStore extends ChangeNotifier {
         countryName: place.countryName,
         city: place.city,
         source: GeoSource.cache,
+        latitude: place.latitude,
+        longitude: place.longitude,
+        area: place.area,
+        state: place.state,
+        pin: place.pin,
+        displayAddress: place.displayAddress,
       );
       _done = true;
       notifyListeners();
@@ -162,7 +216,7 @@ class GeoStore extends ChangeNotifier {
       final gps = await _tryGps();
       // 2. IP cascade for city-level detail.
       final ip = await _tryIpCascade();
-      final win = ip ?? gps ?? GeoPlace.india;
+      final win = _merge(gps: gps, ip: ip) ?? GeoPlace.india;
       _place = win;
       _done = true;
       notifyListeners();
@@ -173,41 +227,71 @@ class GeoStore extends ChangeNotifier {
     }
   }
 
+  GeoPlace? _merge({GeoPlace? gps, GeoPlace? ip}) {
+    if (gps == null) return ip;
+    if (ip == null) return gps;
+    return GeoPlace(
+      countryCode: gps.countryCode,
+      countryName: gps.countryName,
+      city: gps.city ?? ip.city,
+      source: gps.source,
+      latitude: gps.latitude,
+      longitude: gps.longitude,
+      area: gps.area ?? ip.city,
+      state: gps.state,
+      pin: gps.pin,
+      displayAddress: gps.displayAddress ?? ip.displayAddress,
+    );
+  }
+
   Future<GeoPlace?> _tryGps() async {
     try {
       final probe = gpsProbe;
+      GeoPoint? pt;
       if (probe != null) {
-        final pt = await probe().timeout(const Duration(seconds: 5));
-        if (pt == null || !pt.inIndia) return null;
-        return const GeoPlace(
-          countryCode: 'IN',
-          countryName: 'India',
-          source: GeoSource.gps,
-        );
+        pt = await probe().timeout(const Duration(seconds: 5));
+      } else {
+        final service = await Geolocator.isLocationServiceEnabled();
+        if (!service) return null;
+        final perm = await Geolocator.checkPermission();
+        if (perm == LocationPermission.denied ||
+            perm == LocationPermission.deniedForever) {
+          return null;
+        }
+        final pos = await Geolocator.getCurrentPosition(
+          locationSettings: const LocationSettings(
+            accuracy: LocationAccuracy.high,
+            timeLimit: Duration(seconds: 8),
+          ),
+        ).timeout(const Duration(seconds: 10));
+        pt = GeoPoint(pos.latitude, pos.longitude);
       }
-      final service = await Geolocator.isLocationServiceEnabled();
-      if (!service) return null;
-      var perm = await Geolocator.checkPermission();
-      if (perm == LocationPermission.denied) {
-        perm = await Geolocator.requestPermission();
-      }
-      if (perm == LocationPermission.denied ||
-          perm == LocationPermission.deniedForever) {
-        return null;
-      }
-      final pos = await Geolocator.getCurrentPosition(
-        locationSettings: const LocationSettings(
-          accuracy: LocationAccuracy.low,
-          timeLimit: Duration(seconds: 6),
-        ),
-      ).timeout(const Duration(seconds: 8));
-      final pt = GeoPoint(pos.latitude, pos.longitude);
-      if (!pt.inIndia) return null;
-      return const GeoPlace(
+      if (pt == null || !pt.inIndia) return null;
+      final rev = await _reverse(pt.lat, pt.lng);
+      return GeoPlace(
         countryCode: 'IN',
         countryName: 'India',
+        city: rev?.city,
         source: GeoSource.gps,
+        latitude: pt.lat,
+        longitude: pt.lng,
+        area: rev?.line ?? rev?.city,
+        state: rev?.state,
+        pin: rev?.pin,
+        displayAddress: rev?.displayName,
       );
+    } catch (_) {
+      return null;
+    }
+  }
+
+  Future<PhotonSuggestion?> _reverse(double lat, double lng) async {
+    try {
+      final probe = reverseProbe;
+      if (probe != null) return await probe(lat, lng);
+      // Test seam: gpsProbe-driven tests don't wire PhotonClient.
+      if (gpsProbe != null) return null;
+      return await PhotonClient.shared.reverse(lat, lng);
     } catch (_) {
       return null;
     }

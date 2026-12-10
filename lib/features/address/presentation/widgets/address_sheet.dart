@@ -75,9 +75,20 @@ class _AddressSheetState extends State<AddressSheet> {
       if (AddressStore.instance.items.length == 1 && a != null) {
         _fill(a);
       } else {
-        // Fresh entry: prefill detected city (GPS/IP, India-only).
-        final detected = GeoStore.instance.city?.trim() ?? '';
+        // Fresh entry: prefill detected city/address (GPS/IP, India-only).
+        final place = GeoStore.instance.place;
+        final detected = place.city?.trim() ?? '';
+        final line = place.area?.trim() ?? '';
         if (detected.isNotEmpty) _city.text = detected;
+        if (line.isNotEmpty && _line.text.trim().isEmpty) _line.text = line;
+        final st = place.state?.trim() ?? '';
+        if (st.isNotEmpty && _state.text.trim().isEmpty) _state.text = st;
+        final pin = place.pin?.trim() ?? '';
+        if (pin.isNotEmpty && _pin.text.trim().isEmpty) _pin.text = pin;
+        if (place.hasCoordinates) {
+          _latitude = place.latitude;
+          _longitude = place.longitude;
+        }
       }
     } else {
       _fill(a!);
@@ -142,7 +153,7 @@ class _AddressSheetState extends State<AddressSheet> {
         _lineErr != null ||
         _cityErr != null ||
         _pinErr != null) {
-      // Inline errors can be missed — surface the first one too.
+      // Inline errors can be missed - surface the first one too.
       debugPrint(
         'addr save: validation failed '
         'name=$_nameErr phone=$_phoneErr line=$_lineErr '
@@ -179,7 +190,7 @@ class _AddressSheetState extends State<AddressSheet> {
       debugPrint('addr save: store failed: $e');
       showOxroSnack(
         context,
-        'Could not save address on this device — try again',
+        'Could not save address on this device - try again',
       );
       return;
     }
@@ -212,11 +223,17 @@ class _AddressSheetState extends State<AddressSheet> {
         decoration: BoxDecoration(
           color: const Color(0xFFFFF6EC),
           borderRadius: BorderRadius.circular(12),
-          border: Border.all(color: OxroColors.buttonBlue.withValues(alpha: 0.55)),
+          border: Border.all(
+            color: OxroColors.buttonBlue.withValues(alpha: 0.55),
+          ),
         ),
         child: Row(
           children: [
-            const Icon(Icons.map_rounded, color: OxroColors.buttonBlue, size: 18),
+            const Icon(
+              Icons.map_rounded,
+              color: OxroColors.buttonBlue,
+              size: 18,
+            ),
             const SizedBox(width: 10),
             Expanded(
               child: Text(
@@ -284,10 +301,12 @@ class _AddressSheetState extends State<AddressSheet> {
                   right: l == AddressStore.labels.last ? 0 : 8,
                 ),
                 decoration: BoxDecoration(
-                   color: _label == l ? OxroColors.buttonBlue : Colors.white,
+                  color: _label == l ? OxroColors.buttonBlue : Colors.white,
                   borderRadius: BorderRadius.circular(10),
                   border: Border.all(
-                     color: _label == l ? OxroColors.buttonBlue : OxroColors.border,
+                    color: _label == l
+                        ? OxroColors.buttonBlue
+                        : OxroColors.border,
                   ),
                 ),
                 child: Text(
@@ -359,14 +378,12 @@ class _AddressSheetState extends State<AddressSheet> {
                         const Icon(
                           Icons.pin_drop_rounded,
                           size: 14,
-              color: OxroColors.buttonBlue,
-            ),
+                          color: OxroColors.buttonBlue,
+                        ),
                         const SizedBox(width: 6),
                         Expanded(
                           child: Text(
-                            'Delivery pin: '
-                            '${_latitude!.toStringAsFixed(6)}, '
-                            '${_longitude!.toStringAsFixed(6)}',
+                            'Delivery pin: , ',
                             key: const ValueKey('addr_coords'),
                             style: const TextStyle(
                               fontSize: 11,
@@ -471,7 +488,7 @@ class _AddressSheetState extends State<AddressSheet> {
                   textCapitalization: TextCapitalization.sentences,
                   textInputAction: TextInputAction.done,
                   decoration: _dec(
-                    'Landmark (optional) — e.g. Near Apollo Hospital',
+                    'Landmark (optional) - e.g. Near Apollo Hospital',
                     null,
                     prefix: const Icon(
                       Icons.place_outlined,
@@ -490,8 +507,8 @@ class _AddressSheetState extends State<AddressSheet> {
                     constraints: const BoxConstraints(minHeight: 48),
                     alignment: Alignment.center,
                     decoration: BoxDecoration(
-                       color: OxroColors.buttonBlue,
-                       borderRadius: BorderRadius.circular(context.rs(12)),
+                      color: OxroColors.buttonBlue,
+                      borderRadius: BorderRadius.circular(context.rs(12)),
                     ),
                     child: Text(
                       'Save & Continue',

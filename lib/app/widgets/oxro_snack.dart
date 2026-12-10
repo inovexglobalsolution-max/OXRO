@@ -1,24 +1,34 @@
+import 'package:oxro/app/theme/app_colors.dart';
 import 'package:flutter/material.dart';
 
-/// Shared premium snackbar — floating, rounded, margined.
-/// Replaces every raw SnackBar so notices feel consistent app-wide.
 void showOxroSnack(
   BuildContext context,
-  String msg, {
+  String message, {
+  Duration duration = const Duration(seconds: 2),
+  SnackBarAction? action,
   String? actionLabel,
   VoidCallback? onAction,
 }) {
-  final messenger = ScaffoldMessenger.of(context);
-  messenger.hideCurrentSnackBar();
-  messenger.showSnackBar(
+  if (message.isEmpty) return;
+  final sm = ScaffoldMessenger.of(context)..hideCurrentSnackBar();
+  final resolvedAction =
+      action ??
+      ((actionLabel != null && actionLabel.isNotEmpty && onAction != null)
+          ? SnackBarAction(
+              label: actionLabel,
+              textColor: Colors.white,
+              onPressed: onAction,
+            )
+          : null);
+  sm.showSnackBar(
     SnackBar(
-      content: Text(msg),
-      action: actionLabel == null || onAction == null
-          ? null
-          : SnackBarAction(label: actionLabel, onPressed: onAction),
+      content: Text(message),
       behavior: SnackBarBehavior.floating,
-      margin: const EdgeInsets.all(16),
+      backgroundColor: OxroColors.dark,
       shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
+      margin: const EdgeInsets.fromLTRB(16, 0, 16, 16),
+      duration: duration,
+      action: resolvedAction,
     ),
   );
 }

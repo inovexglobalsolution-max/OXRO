@@ -57,16 +57,22 @@ class _InvoiceViewState extends State<InvoiceView> {
     if (_downloading) return;
     setState(() => _downloading = true);
     try {
-      final file = await InvoicePdfService.saveInvoice(widget.orderId);
-      if (mounted) {
-        final opened = await InvoicePdfService.openPdf(file);
-        if (mounted) {
-          showOxroSnack(
-            context,
-            opened ? 'Invoice opened' : 'Invoice downloaded',
-          );
-        }
-      }
+      final result = await InvoicePdfService.saveInvoiceResult(widget.orderId);
+      if (!mounted) return;
+      showOxroSnack(
+        context,
+        'Invoice downloaded successfully',
+        action: SnackBarAction(
+          label: 'Open',
+          textColor: Colors.white,
+          onPressed: () {
+            InvoicePdfService.openPdf(
+              result.file,
+              contentUri: result.contentUri,
+            );
+          },
+        ),
+      );
     } catch (_) {
       if (mounted) showOxroSnack(context, 'Could not download invoice');
     } finally {
@@ -992,15 +998,25 @@ class _InvoiceViewState extends State<InvoiceView> {
                   child: Row(
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
-                      const Icon(
-                        Icons.receipt_long_outlined,
-                        size: 16,
-                        color: OrderDetailsStyle.navy,
-                      ),
+                      if (_downloading)
+                        const SizedBox(
+                          width: 16,
+                          height: 16,
+                          child: CircularProgressIndicator(
+                            strokeWidth: 2,
+                            color: OrderDetailsStyle.navy,
+                          ),
+                        )
+                      else
+                        const Icon(
+                          Icons.receipt_long_outlined,
+                          size: 16,
+                          color: OrderDetailsStyle.navy,
+                        ),
                       const SizedBox(width: 6),
                       Flexible(
                         child: Text(
-                          _downloading ? 'Saving…' : 'Invoice',
+                          _downloading ? 'Downloading...' : 'Invoice',
                           maxLines: 1,
                           overflow: TextOverflow.ellipsis,
                           style: OrderDetailsStyle.text(

@@ -2,7 +2,10 @@ import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
+import 'package:oxro/app/repositories/auth_repo.dart';
 import 'package:oxro/app/widgets/oxro_login_theme.dart';
+import 'package:oxro/features/account/data/profile_store.dart';
+import 'package:oxro/features/home/presentation/screens/home_screen.dart';
 
 class SignUpScreen extends StatefulWidget {
   const SignUpScreen({super.key});
@@ -25,6 +28,7 @@ class _SignUpScreenState extends State<SignUpScreen>
 
   bool _hidePassword = true;
   bool _hideConfirmPassword = true;
+  bool _busy = false;
 
   @override
   void initState() {
@@ -52,6 +56,41 @@ class _SignUpScreenState extends State<SignUpScreen>
     _passwordController.dispose();
     _confirmPasswordController.dispose();
     super.dispose();
+  }
+
+  void _message(String message) {
+    ScaffoldMessenger.of(context).hideCurrentSnackBar();
+    ScaffoldMessenger.of(
+      context,
+    ).showSnackBar(SnackBar(content: Text(message)));
+  }
+
+  Future<void> _google() async {
+    if (_busy) return;
+    FocusScope.of(context).unfocus();
+    setState(() => _busy = true);
+    try {
+      final result = await AuthRepo().googleSignIn();
+      if (!mounted) return;
+      final error = result.$1;
+      final email = result.$2;
+      final name = result.$3;
+      if (error != null) {
+        _message(error);
+        return;
+      }
+      final safeName = (name ?? '').trim().isEmpty ? 'OXRO User' : name!.trim();
+      await ProfileStore.instance.save(name: safeName, email: email);
+      if (!mounted) return;
+      Navigator.of(context).pushAndRemoveUntil(
+        MaterialPageRoute<void>(builder: (_) => const HomeScreen()),
+        (_) => false,
+      );
+    } catch (_) {
+      if (mounted) _message('Google sign-in failed. Please try again.');
+    } finally {
+      if (mounted) setState(() => _busy = false);
+    }
   }
 
   InputDecoration _inputDecoration({
@@ -429,6 +468,65 @@ class _SignUpScreenState extends State<SignUpScreen>
                                     ),
                                   ),
                                 ],
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: const [
+                                Expanded(
+                                  child: Divider(color: Color(0xFFD3DDF0)),
+                                ),
+                                Padding(
+                                  padding: EdgeInsets.symmetric(horizontal: 10),
+                                  child: Text(
+                                    'Or continue with',
+                                    style: TextStyle(color: Color(0xFF64748B)),
+                                  ),
+                                ),
+                                Expanded(
+                                  child: Divider(color: Color(0xFFD3DDF0)),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 14),
+                            Center(
+                              child: Semantics(
+                                key: const ValueKey('signup_google'),
+                                button: true,
+                                label: 'Continue with Google',
+                                child: Tooltip(
+                                  message: 'Continue with Google',
+                                  child: Material(
+                                    color: const Color(0xFFF8FAFC),
+                                    shape: CircleBorder(
+                                      side: BorderSide(
+                                        color: Color(0xFFD3DDF0),
+                                      ),
+                                    ),
+                                    child: InkWell(
+                                      onTap: _busy ? null : _google,
+                                      customBorder: const CircleBorder(),
+                                      child: SizedBox(
+                                        width: 48,
+                                        height: 48,
+                                        child: Center(
+                                          child: Image.asset(
+                                            'assets/login/google.png',
+                                            width: 24,
+                                            height: 24,
+                                            fit: BoxFit.contain,
+                                            errorBuilder: (_, _, _) =>
+                                                const Icon(
+                                                  Icons.g_mobiledata_rounded,
+                                                  size: 34,
+                                                  color: Color(0xFF374151),
+                                                ),
+                                          ),
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
                               ),
                             ),
                           ],

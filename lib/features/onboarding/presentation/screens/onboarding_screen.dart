@@ -1,4 +1,4 @@
-﻿import 'dart:math' as math;
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 
@@ -185,7 +185,7 @@ class _OnboardingScreenState extends State<OnboardingScreen>
                                   fontWeight: FontWeight.w700,
                                 ),
                               ),
-                              child: const Text('Skip'),
+                              child: const Text('Skip >'),
                             ),
                           ],
                         ),
@@ -818,4 +818,3 @@ class _OnboardingShimmer extends CustomPainter {
   bool shouldRepaint(_OnboardingShimmer oldDelegate) =>
       oldDelegate.animation != animation;
 }
-

@@ -30,7 +30,7 @@ import 'package:oxro/features/wallet/data/smart_change_credit.dart';
 import 'package:oxro/features/wallet/data/wallet_store.dart';
 import 'package:oxro/features/wishlist/data/wishlist_store.dart';
 
-/// 01 Splash Screen — responsive: logo = 31% width, fonts scale.
+/// 01 Splash Screen - responsive: logo = 31% width, fonts scale.
 class SplashScreen extends StatefulWidget {
   const SplashScreen({super.key});
 
@@ -61,7 +61,7 @@ class _SplashScreenState extends State<SplashScreen> {
       // email, else the stable guest id loaded above).
       await ProfileStore.instance.load();
       // Cap every load at 2s: an unreachable backend must never stall
-      // the splash — the load keeps running and notifies when done.
+      // the splash - the load keeps running and notifies when done.
       Future<void> cap(Future<void> f) =>
           f.timeout(const Duration(seconds: 2), onTimeout: () {});
       await Future.wait([
@@ -89,7 +89,7 @@ class _SplashScreenState extends State<SplashScreen> {
       // Fall through to Login below.
     }
     // Best-effort: pull pending Smart Change credits into OXRO Money on
-    // every launch — the customer never has to open the wallet first.
+    // every launch - the customer never has to open the wallet first.
     unawaited(SmartChangeWalletCredit.apply());
     if (!mounted) return;
     final prof = ProfileStore.instance;
