@@ -93,6 +93,20 @@ router.post('/login/send-otp', async (req, res, next) => {
   }
 });
 
+router.post('/forgot-password', async (req, res, next) => {
+  try {
+    const email = _email((req.body || {}).email);
+    const partner = await partnerStore.getByEmail(email);
+    if (!partner) {
+      throw _fail('No restaurant partner account for this email', 404, 'partner_not_found');
+    }
+    const sent = await emailAuth.sendOtp(email);
+    res.json({ ...sent, message: 'Password reset code sent to your email.' });
+  } catch (err) {
+    next(err);
+  }
+});
+
 router.post('/login/verify-otp', async (req, res, next) => {
   try {
     const body = req.body || {};

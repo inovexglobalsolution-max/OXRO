@@ -498,6 +498,10 @@ alter table cart_lines add column if not exists cart_id text;
 alter table cart_lines add column if not exists unit_price_paise integer;
 alter table cart_lines add column if not exists subtotal_paise integer;
 
+-- partner_users profile blob (restaurant info/settings edits)
+alter table if exists partner_users
+  add column if not exists profile jsonb not null default '{}'::jsonb;
+
 -- wallets
 alter table wallets add column if not exists currency text not null default 'INR';
 
@@ -613,6 +617,7 @@ create table if not exists partner_users (
   restaurant_name text not null default '',
   phone text not null default '',
   city text not null default '',
+  profile jsonb not null default '{}'::jsonb,
   email_verified_at timestamptz,
   status text not null default 'active' check (status in ('active', 'disabled')),
   created_at timestamptz not null default now(),
@@ -620,6 +625,19 @@ create table if not exists partner_users (
 );
 create index if not exists idx_partner_users_email on partner_users (email);
 alter table partner_users enable row level security;
+
+-- ============================================================ partner kyc verification
+create table if not exists partner_verifications (
+  partner_id uuid primary key references partner_users (id) on delete cascade,
+  status text not null default 'pending' check (status in ('pending', 'underReview', 'approved', 'rejected', 'resubmissionRequired')),
+  payload jsonb not null default '{}'::jsonb,
+  review_notes text,
+  submitted_at timestamptz not null default now(),
+  created_at timestamptz not null default now(),
+  updated_at timestamptz not null default now()
+);
+create index if not exists idx_partner_verifications_status on partner_verifications (status);
+alter table partner_verifications enable row level security;
 
 -- ============================================================ knowledge base / FAQs
 create table if not exists faqs (

@@ -67,6 +67,22 @@ const supportController = {
     }
     res.json({ faqs: await store.listFaqs({ role }) });
   },
+
+  config: async (_req, res) => {
+    const env = (k) => String(process.env[k] || '').trim();
+    res.json({
+      config: {
+        supportEmail: env('SUPPORT_EMAIL'),
+        supportPhone: env('SUPPORT_PHONE'),
+        supportWhatsapp: env('SUPPORT_WHATSAPP'),
+        supportHours: env('SUPPORT_HOURS'),
+        termsUrl: env('TERMS_URL'),
+        privacyUrl: env('PRIVACY_URL'),
+        updateUrl: env('UPDATE_URL'),
+        latestVersionCode: env('LATEST_VERSION_CODE'),
+      },
+    });
+  },
 };
 
 module.exports = supportController;

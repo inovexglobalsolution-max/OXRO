@@ -1,4 +1,4 @@
-﻿require('dotenv').config();
+require('dotenv').config();
 const express = require('express');
 const helmet = require('helmet');
 const cors = require('cors');
@@ -57,6 +57,13 @@ const assistantRoutes = require('./routes/assistant');
 const errorHandler = require('./middleware/errorHandler');
 const partnerAuthRoutes = require('./routes/partnerAuth');
 const partnerNotificationRoutes = require('./routes/partnerNotifications');
+const partnerDashboardRoutes = require('./routes/partnerDashboard');
+const partnerOrdersRoutes = require('./routes/partnerOrders');
+const partnerMenuRoutes = require('./routes/partnerMenu');
+const partnerOpenStatusRoutes = require('./routes/partnerOpenStatus');
+const partnerVerificationRoutes = require('./routes/partnerVerification');
+const partnerBankChangeRoutes = require('./routes/partnerBankChange');
+const partnerPayoutsRoutes = require('./routes/partnerPayouts');
 
 app.use('/health', healthRoutes);
 app.use('/orders', ordersRoutes);
@@ -88,7 +95,14 @@ app.use('/assistant', assistantRoutes);
 app.use('/partner/v1/auth', partnerAuthRoutes);
 app.use('/partner/v1/offers', partnerOfferRoutes);
 app.use('/partner/v1/notifications', partnerNotificationRoutes);
-// order tracking endpoints â€” orders/:id/tracking, messages, instructions, assignment
+app.use('/partner/v1', partnerDashboardRoutes);
+app.use('/partner/v1/orders', partnerOrdersRoutes);
+app.use('/partner/v1/menu', partnerMenuRoutes);
+app.use('/partner/v1/restaurant', partnerOpenStatusRoutes);
+app.use('/partner/v1', partnerVerificationRoutes);
+app.use('/partner/v1', partnerBankChangeRoutes);
+app.use('/partner/v1', partnerPayoutsRoutes);
+// order tracking endpoints — orders/:id/tracking, messages, instructions, assignment
 app.use('/', trackingRoutes);
 app.use('/delivery-partners', deliveryPartnerRoutes);
 
