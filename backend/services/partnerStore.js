@@ -6,11 +6,10 @@ const { getSupabase, dbError } = require('../db/helpers');
 const partners = new Map(); // in-memory fallback (tests / no credentials)
 
 const COLUMNS =
-  'id, name, email, restaurant_name, phone, city, profile, email_verified_at, status, created_at, updated_at';
+  'id, name, email, restaurant_name, phone, city, email_verified_at, status, created_at, updated_at';
 
 function fromRow(r) {
   if (!r) return null;
-  const profile = r.profile && typeof r.profile === 'object' ? r.profile : {};
   return {
     id: r.id,
     name: r.name || '',
@@ -18,7 +17,6 @@ function fromRow(r) {
     restaurantName: r.restaurant_name || '',
     phone: r.phone || '',
     city: r.city || '',
-    profile,
     emailVerifiedAt: r.email_verified_at || null,
     status: r.status || 'active',
     createdAt: r.created_at,
@@ -28,7 +26,7 @@ function fromRow(r) {
 
 function fromMemory(p) {
   if (!p) return null;
-  return { ...p, profile: p.profile && typeof p.profile === 'object' ? p.profile : {} };
+  return { ...p };
 }
 
 function publicPartner(p) {
@@ -40,7 +38,6 @@ function publicPartner(p) {
     restaurantName: p.restaurantName,
     phone: p.phone,
     city: p.city,
-    ...((p.profile && typeof p.profile === 'object') ? p.profile : {}),
     emailVerified: !!p.emailVerifiedAt,
   };
 }
@@ -136,36 +133,6 @@ async function markVerified(email) {
   return fromRow(data);
 }
 
-async function updateProfile(id, patch) {
-  const now = nowIso();
-  const sb = getSupabase();
-  const existing = await getById(id);
-  if (!existing) return null;
-  const safe = {};
-  if (typeof patch.name === 'string') safe.name = patch.name.trim();
-  if (typeof patch.restaurantName === 'string') safe.restaurant_name = patch.restaurantName.trim();
-  if (typeof patch.phone === 'string') safe.phone = patch.phone.trim();
-  if (typeof patch.city === 'string') safe.city = patch.city.trim();
-  if (patch.profile && typeof patch.profile === 'object') {
-    safe.profile = { ...(existing.profile || {}), ...patch.profile };
-  }
-  if (Object.keys(safe).length === 0) return existing;
-  safe.updated_at = now;
-  if (!sb) {
-    const next = { ...existing, updatedAt: now };
-    if (safe.name !== undefined) next.name = safe.name;
-    if (safe.restaurant_name !== undefined) next.restaurantName = safe.restaurant_name;
-    if (safe.phone !== undefined) next.phone = safe.phone;
-    if (safe.city !== undefined) next.city = safe.city;
-    if (safe.profile !== undefined) next.profile = safe.profile;
-    partners.set(id, next);
-    return { ...next };
-  }
-  const { data, error } = await sb.from('partner_users').update(safe).eq('id', id).select(COLUMNS).maybeSingle();
-  if (error) throw dbError(error, 'partner.updateProfile');
-  return fromRow(data);
-}
-
 function resetForTests() {
   partners.clear();
 }
@@ -175,7 +142,6 @@ module.exports = {
   getById,
   create,
   markVerified,
-  updateProfile,
   publicPartner,
   resetForTests,
 };
