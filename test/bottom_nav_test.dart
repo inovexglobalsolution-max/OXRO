@@ -174,6 +174,32 @@ void main() {
     await _dispose(tester);
   });
 
+  testWidgets('Cart bar fits with a large bottom system inset', (tester) async {
+    // 3-button-nav devices report ~42dp bottom padding. The hideable
+    // nav must include that inset in its OverflowBox cap, otherwise
+    // minHeight (124+42=166) exceeds maxHeight (150) and layout breaks
+    // (18px bottom overflow on device).
+    tester.view.devicePixelRatio = 1.0;
+    tester.view.physicalSize = const Size(800, 600);
+    tester.view.viewPadding = const FakeViewPadding(bottom: 42);
+    tester.view.padding = const FakeViewPadding(bottom: 42);
+    addTearDown(() {
+      tester.view.resetDevicePixelRatio();
+      tester.view.resetPhysicalSize();
+      tester.view.resetViewPadding();
+      tester.view.resetPadding();
+    });
+    CartStore.instance.add(_tee);
+
+    await tester.pumpWidget(const MaterialApp(home: HomeScreen()));
+    await _settle(tester);
+
+    expect(find.byKey(const ValueKey('nav_cart')), findsOneWidget);
+    expect(find.byKey(const ValueKey('oxro_bottom_nav')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await _dispose(tester);
+  });
+
   testWidgets('Offers nav shows the unread dot from the offer store', (
     tester,
   ) async {

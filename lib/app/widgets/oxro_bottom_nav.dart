@@ -122,11 +122,14 @@ class _HideableOxroBottomNavState extends State<HideableOxroBottomNav> {
           builder: (context, _) => AnimatedContainer(
             duration: const Duration(milliseconds: 250),
             curve: Curves.easeOutCubic,
-            height: widget.visible ? (hasCart ? 124 : 92) + bottomPad : 0,
+            // OverflowBox minHeight inherits this tight height, so its
+            // maxHeight must include bottomPad too — else min > max
+            // once the system inset exceeds the slack (150-124=26).
+            height: widget.visible ? (hasCart ? 126 : 92) + bottomPad : 0,
             child: ClipRect(
               child: OverflowBox(
                 alignment: Alignment.bottomCenter,
-                maxHeight: hasCart ? 150 : 110,
+                maxHeight: (hasCart ? 150 : 110) + bottomPad,
                 child: OxroBottomBar(
                   key: const ValueKey('oxro_bottom_nav'),
                   selectedIndex: widget.currentIndex,
