@@ -1,9 +1,14 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:oxro_pricing/oxro_pricing.dart';
 
+import 'package:oxro/app/api/customer_identity.dart';
+import 'package:oxro/app/repositories/order_repo.dart';
 import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/food_image.dart';
+import 'package:oxro/app/widgets/oxro_pull_to_refresh.dart';
 import 'package:oxro/app/widgets/press_scale.dart';
 import 'package:oxro/app/widgets/veg_mark.dart';
 import 'package:oxro/features/address/data/address_store.dart';
@@ -18,6 +23,7 @@ import 'package:oxro/features/checkout/data/payment_store.dart';
 import 'package:oxro/features/coupons/presentation/screens/coupons_screen.dart';
 import 'package:oxro/features/help/presentation/screens/help_screen.dart';
 import 'package:oxro/features/home/data/home_data.dart';
+import 'package:oxro/features/orders/data/bill_summary.dart';
 
 import 'package:oxro/features/premium/data/premium_store.dart';
 import 'package:oxro/features/premium/presentation/screens/premium_screen.dart';
@@ -28,7 +34,13 @@ import 'package:oxro/features/restaurants/presentation/screens/restaurant_screen
 /// My Cart tab — lines + bill + sticky order bar (premium).
 /// Live from [CartStore]: stepper pops, totals tick, empty ↔ filled
 /// swaps slide+fade, rows cascade in staggered, swipe ← removes.
-class BagScreen extends StatelessWidget {
+///
+/// The server bill quote is owned here (single source of truth):
+/// `effectiveTotalPaise` = backend `finalAmountPayablePaise` when
+/// available, else the local [OrderQuote.grandTotalPaise] estimate.
+/// The bill-card header, its final To Pay row and the sticky bar all
+/// render this one value, so they can never disagree.
+class BagScreen extends StatefulWidget {
   const BagScreen({super.key, required this.onShopNow, this.onOrders});
 
   /// Empty-state CTA → Home tab.
@@ -36,12 +48,106 @@ class BagScreen extends StatelessWidget {
 
   final VoidCallback? onOrders;
 
+  @override
+  State<BagScreen> createState() => _BagScreenState();
+}
+
+class _BagScreenState extends State<BagScreen> {
+  BillSummary? _billSummary;
+  String? _quoteSignature;
+  String? _quoteError;
+
+  @override
+  void initState() {
+    super.initState();
+    CartStore.instance.addListener(_quoteChanged);
+    PaymentStore.instance.addListener(_quoteChanged);
+    _quoteChanged();
+  }
+
+  @override
+  void dispose() {
+    CartStore.instance.removeListener(_quoteChanged);
+    PaymentStore.instance.removeListener(_quoteChanged);
+    super.dispose();
+  }
+
+  void _quoteChanged() {
+    if (!mounted) return;
+    if (!CustomerIdentity.networkEnabled &&
+        OrderRepo.debugQuoteOverride == null) {
+      return;
+    }
+    final cart = CartStore.instance;
+    if (cart.lines.isEmpty) {
+      _quoteSignature = null;
+      if (_billSummary != null || _quoteError != null) {
+        setState(() {
+          _billSummary = null;
+          _quoteError = null;
+        });
+      }
+      return;
+    }
+    final distance =
+        RestaurantRepo.byId(cart.restaurantId ?? '')?.distanceKm ?? 0.0;
+    final signature =
+        '${cart.lines.map((l) => '${l.product.id}:${l.product.price}:${l.qty}').join('|')}|${PaymentStore.instance.method.name}|${PaymentStore.instance.tipPaise}|${PaymentStore.instance.discount}|$distance';
+    if (signature == _quoteSignature) return;
+    _quoteSignature = signature;
+    unawaited(_loadBillSummary(distance));
+  }
+
+  Future<void> _loadBillSummary(double distanceKm) async {
+    final cart = CartStore.instance;
+    final pay = PaymentStore.instance;
+    final summary = await OrderRepo().quoteBill(
+      products: [
+        for (final l in cart.lines)
+          for (var i = 0; i < l.qty; i++)
+            {'id': l.product.id, 'price': l.product.price},
+      ],
+      distanceKm: distanceKm,
+      paymentMethod: pay.method.name,
+      tipPaise: pay.tipPaise,
+      discountPaise: pay.discount * 100,
+      restaurantId: cart.restaurantId,
+    );
+    if (!mounted) return;
+    setState(() {
+      _billSummary = summary;
+      _quoteError = OrderRepo.lastQuoteError;
+    });
+  }
+
+  void _retryBill() {
+    _quoteSignature = null;
+    _quoteChanged();
+  }
+
+  /// Pull-to-refresh: awaits a fresh backend bill quote. The cart
+  /// itself (lines, quantities, schedule, note, coupon) is never
+  /// touched — only the server bill is re-fetched.
+  Future<void> _refreshBill() async {
+    if (!CustomerIdentity.networkEnabled &&
+        OrderRepo.debugQuoteOverride == null) {
+      return;
+    }
+    final cart = CartStore.instance;
+    if (cart.lines.isEmpty) return;
+    final distance =
+        RestaurantRepo.byId(cart.restaurantId ?? '')?.distanceKm ?? 0.0;
+    _quoteSignature =
+        '${cart.lines.map((l) => '${l.product.id}:${l.product.price}:${l.qty}').join('|')}|${PaymentStore.instance.method.name}|${PaymentStore.instance.tipPaise}|${PaymentStore.instance.discount}|$distance';
+    await _loadBillSummary(distance);
+  }
+
   void _handleBack(BuildContext context) {
     final nav = Navigator.of(context);
     if (nav.canPop()) {
       nav.maybePop();
     } else {
-      onShopNow();
+      widget.onShopNow();
     }
   }
 
@@ -67,6 +173,10 @@ class BagScreen extends StatelessWidget {
               final quote = PaymentStore.instance.quoteForItemsTotal(
                 store.totalPrice,
               );
+              // Single source of truth for every To Pay surface.
+              final effectiveTotalPaise =
+                  _billSummary?.finalAmountPayablePaise ??
+                  quote.grandTotalPaise;
               return Column(
                 children: [
                   // Header.
@@ -125,7 +235,7 @@ class BagScreen extends StatelessWidget {
                           onPressed: () => pushScreen(
                             context,
                             HelpScreen(
-                              onOrders: onOrders,
+                              onOrders: widget.onOrders,
                               bagContext: true,
                               restaurantName: store.restaurantName,
                             ),
@@ -183,7 +293,12 @@ class BagScreen extends StatelessWidget {
                       },
                       child: lines.isEmpty
                           ? _emptyBody(context)
-                          : _filledBody(context, lines, quote),
+                          : _filledBody(
+                              context,
+                              lines,
+                              quote,
+                              effectiveTotalPaise,
+                            ),
                     ),
                   ),
                   // Sticky order bar.
@@ -233,9 +348,9 @@ class BagScreen extends StatelessWidget {
                                           child: child,
                                         ),
                                     child: Text(
-                                      Money.inr(quote.grandTotalPaise),
+                                      Money.inr(effectiveTotalPaise),
                                       key: ValueKey(
-                                        'bag_bar_total_${quote.grandTotalPaise}',
+                                        'bag_bar_total_$effectiveTotalPaise',
                                       ),
                                       maxLines: 1,
                                       overflow: TextOverflow.ellipsis,
@@ -291,63 +406,71 @@ class BagScreen extends StatelessWidget {
   }
 
   Widget _emptyBody(BuildContext context) {
-    return Center(
-      key: const ValueKey('bag_empty'),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.7, end: 1.0),
-            duration: const Duration(milliseconds: 350),
-            curve: Curves.easeOutBack,
-            builder: (context, v, _) => Transform.scale(
-              scale: v,
-              child: const Icon(
-                Icons.shopping_bag_outlined,
-                size: 72,
-                color: BagStyle.slate500,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Your bag is empty',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Add dishes you love',
-            style: TextStyle(fontSize: 13, color: BagStyle.slate500),
-          ),
-          const SizedBox(height: 16),
-          GestureDetector(
-            key: const ValueKey('bag_shop_now'),
-            onTap: onShopNow,
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
-              decoration: BoxDecoration(
-                gradient: BagStyle.navyBarGradient,
-                borderRadius: BorderRadius.circular(12),
-                boxShadow: [
-                  BoxShadow(
-                    color: BagStyle.navy950.withValues(alpha: 0.35),
-                    blurRadius: 12,
-                    offset: Offset(0, 6),
+    return OxroPullToRefresh(
+      onRefresh: _refreshBill,
+      child: OxroPullToRefreshEmpty(
+        child: Center(
+          key: const ValueKey('bag_empty'),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              TweenAnimationBuilder<double>(
+                tween: Tween(begin: 0.7, end: 1.0),
+                duration: const Duration(milliseconds: 350),
+                curve: Curves.easeOutBack,
+                builder: (context, v, _) => Transform.scale(
+                  scale: v,
+                  child: const Icon(
+                    Icons.shopping_bag_outlined,
+                    size: 72,
+                    color: BagStyle.slate500,
                   ),
-                ],
-              ),
-              child: const Text(
-                'Shop Now',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
                 ),
               ),
-            ),
+              const SizedBox(height: 12),
+              const Text(
+                'Your bag is empty',
+                style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 4),
+              const Text(
+                'Add dishes you love',
+                style: TextStyle(fontSize: 13, color: BagStyle.slate500),
+              ),
+              const SizedBox(height: 16),
+              GestureDetector(
+                key: const ValueKey('bag_shop_now'),
+                onTap: widget.onShopNow,
+                behavior: HitTestBehavior.opaque,
+                child: Container(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 28,
+                    vertical: 12,
+                  ),
+                  decoration: BoxDecoration(
+                    gradient: BagStyle.navyBarGradient,
+                    borderRadius: BorderRadius.circular(12),
+                    boxShadow: [
+                      BoxShadow(
+                        color: BagStyle.navy950.withValues(alpha: 0.35),
+                        blurRadius: 12,
+                        offset: Offset(0, 6),
+                      ),
+                    ],
+                  ),
+                  child: const Text(
+                    'Shop Now',
+                    style: TextStyle(
+                      color: Colors.white,
+                      fontWeight: FontWeight.w800,
+                      fontSize: 14,
+                    ),
+                  ),
+                ),
+              ),
+            ],
           ),
-        ],
+        ),
       ),
     );
   }
@@ -372,182 +495,196 @@ class BagScreen extends StatelessWidget {
     BuildContext context,
     List<CartLine> lines,
     OrderQuote quote,
+    int effectiveTotalPaise,
   ) {
     final store = CartStore.instance;
     final payment = PaymentStore.instance;
     final restaurant = RestaurantRepo.byId(store.restaurantId ?? '');
     var section = 0;
     Widget reveal(Widget child) => BagReveal(index: section++, child: child);
-    return SingleChildScrollView(
-      key: const ValueKey('bag_lines'),
-      clipBehavior: Clip.hardEdge,
-      padding: EdgeInsets.fromLTRB(context.padX, 12, context.padX, 16),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          if (store.savings > 0) ...[
+    return OxroPullToRefresh(
+      onRefresh: _refreshBill,
+      child: SingleChildScrollView(
+        key: const ValueKey('bag_lines'),
+        clipBehavior: Clip.hardEdge,
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: EdgeInsets.fromLTRB(context.padX, 12, context.padX, 16),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (store.savings > 0) ...[
+              reveal(
+                _SavingsBanner(
+                  key: ValueKey('savepop_${store.savings}'),
+                  store: store,
+                  lines: lines.length,
+                ),
+              ),
+              const SizedBox(height: 10),
+            ],
             reveal(
-              _SavingsBanner(
-                key: ValueKey('savepop_${store.savings}'),
-                store: store,
-                lines: lines.length,
+              BagPremiumOfferCard(
+                total: store.totalPrice,
+                member: PremiumStore.instance.isMember,
+                onOpen: () => pushScreen(context, const PremiumScreen()),
               ),
             ),
             const SizedBox(height: 10),
-          ],
-          reveal(
-            BagPremiumOfferCard(
-              total: store.totalPrice,
-              member: PremiumStore.instance.isMember,
-              onOpen: () => pushScreen(context, const PremiumScreen()),
-            ),
-          ),
-          const SizedBox(height: 10),
-          if (store.restaurantName != null)
-            Opacity(
-              opacity: 0,
-              child: IgnorePointer(
-                child: Align(
-                  widthFactor: 0,
-                  heightFactor: 0,
-                  child: Container(
-                    key: const ValueKey('bag_restaurant'),
-                    padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
-                    decoration: BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.circular(14),
-                      border: Border.all(color: BagStyle.lineSoft),
-                      boxShadow: const [
-                        BoxShadow(
-                          color: Color(0x0A0F172A),
-                          blurRadius: 12,
-                          offset: Offset(0, 5),
-                        ),
-                      ],
-                    ),
-                    child: Row(
-                      children: [
-                        const Icon(
-                          Icons.restaurant,
-                          size: 18,
-                          color: BagStyle.navy800,
-                        ),
-                        const SizedBox(width: 8),
-                        Expanded(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.start,
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Text(
-                                store.restaurantName!,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 13,
-                                  fontWeight: FontWeight.w800,
-                                  color: BagStyle.ink,
-                                ),
-                              ),
-                              const SizedBox(height: 2),
-                              Text(
-                                () {
-                                  final r = RestaurantRepo.byId(
-                                    store.restaurantId ?? '',
-                                  );
-                                  if (r == null) return 'Your kitchen';
-                                  return '${r.etaLabel}  ·  ${r.distanceLabel}';
-                                }(),
-                                style: const TextStyle(
-                                  fontSize: 10.5,
-                                  fontWeight: FontWeight.w600,
-                                  color: BagStyle.slate500,
-                                ),
-                              ),
-                            ],
+            if (store.restaurantName != null)
+              Opacity(
+                opacity: 0,
+                child: IgnorePointer(
+                  child: Align(
+                    widthFactor: 0,
+                    heightFactor: 0,
+                    child: Container(
+                      key: const ValueKey('bag_restaurant'),
+                      padding: const EdgeInsets.fromLTRB(12, 10, 8, 10),
+                      decoration: BoxDecoration(
+                        color: Colors.white,
+                        borderRadius: BorderRadius.circular(14),
+                        border: Border.all(color: BagStyle.lineSoft),
+                        boxShadow: const [
+                          BoxShadow(
+                            color: Color(0x0A0F172A),
+                            blurRadius: 12,
+                            offset: Offset(0, 5),
                           ),
-                        ),
-                        TextButton(
-                          key: const ValueKey('bag_clear'),
-                          onPressed: store.clear,
-                          child: const Text(
-                            'Clear',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: BagStyle.navy800,
+                        ],
+                      ),
+                      child: Row(
+                        children: [
+                          const Icon(
+                            Icons.restaurant,
+                            size: 18,
+                            color: BagStyle.navy800,
+                          ),
+                          const SizedBox(width: 8),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Text(
+                                  store.restaurantName!,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    fontSize: 13,
+                                    fontWeight: FontWeight.w800,
+                                    color: BagStyle.ink,
+                                  ),
+                                ),
+                                const SizedBox(height: 2),
+                                Text(
+                                  () {
+                                    final r = RestaurantRepo.byId(
+                                      store.restaurantId ?? '',
+                                    );
+                                    if (r == null) return 'Your kitchen';
+                                    return '${r.etaLabel}  ·  ${r.distanceLabel}';
+                                  }(),
+                                  style: const TextStyle(
+                                    fontSize: 10.5,
+                                    fontWeight: FontWeight.w600,
+                                    color: BagStyle.slate500,
+                                  ),
+                                ),
+                              ],
                             ),
                           ),
-                        ),
-                      ],
+                          TextButton(
+                            key: const ValueKey('bag_clear'),
+                            onPressed: store.clear,
+                            child: const Text(
+                              'Clear',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: BagStyle.navy800,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
                   ),
                 ),
               ),
-            ),
-          for (var i = 0; i < lines.length; i++)
-            _BagStagger(
-              index: i,
-              child: _BagLineCard(line: lines[i]),
-            ),
-          const SizedBox(height: 4),
-          if (store.restaurantId != null) ...[
-            reveal(
-              _BagItemActions(
-                store: store,
-                onAddMore: () => pushScreen(
-                  context,
-                  RestaurantScreen(restaurantId: store.restaurantId!),
+            for (var i = 0; i < lines.length; i++)
+              _BagStagger(
+                index: i,
+                child: _BagLineCard(line: lines[i]),
+              ),
+            const SizedBox(height: 4),
+            if (store.restaurantId != null) ...[
+              reveal(
+                _BagItemActions(
+                  store: store,
+                  onAddMore: () => pushScreen(
+                    context,
+                    RestaurantScreen(restaurantId: store.restaurantId!),
+                  ),
+                  onNoteTap: () => _editNote(context, store),
                 ),
-                onNoteTap: () => _editNote(context, store),
+              ),
+              const SizedBox(height: 10),
+              const SizedBox(height: 12),
+            ],
+            if (restaurant != null) ...[
+              reveal(BagMealRail(restaurant: restaurant, store: store)),
+              const SizedBox(height: 14),
+            ],
+            reveal(
+              BagCouponCard(
+                store: store,
+                payment: payment,
+                onViewAll: () => pushScreen(context, const CouponsScreen()),
               ),
             ),
             const SizedBox(height: 10),
-            const SizedBox(height: 12),
-          ],
-          if (restaurant != null) ...[
-            reveal(BagMealRail(restaurant: restaurant, store: store)),
-            const SizedBox(height: 14),
-          ],
-          reveal(
-            BagCouponCard(
+            reveal(
+              BagDeliveryAddressCard(
+                address: AddressStore.instance.address,
+                eta: restaurant?.etaRangeLabel,
+                onTap: () =>
+                    pushScreen(context, const AddressSelectionScreen()),
+              ),
+            ),
+            const SizedBox(height: 10),
+            AnimatedSize(
+              duration: MediaQuery.disableAnimationsOf(context)
+                  ? Duration.zero
+                  : const Duration(milliseconds: 240),
+              curve: Curves.easeOutCubic,
+              alignment: Alignment.topCenter,
+              child: quote.smallCartFeePaise > 0
+                  ? Padding(
+                      padding: const EdgeInsets.only(bottom: 10),
+                      child: _SmallCartFeeHint(
+                        itemSubtotalPaise: quote.itemSubtotalPaise,
+                      ),
+                    )
+                  : const SizedBox(width: double.infinity),
+            ),
+            if (CartStore.instance.lines.isNotEmpty) ...[
+              const SizedBox(height: 10),
+              BagScheduleCard(schedule: CartStore.instance.bagSchedule),
+              const SizedBox(height: 10),
+            ],
+            BagBillCard(
               store: store,
-              payment: payment,
-              onViewAll: () => pushScreen(context, const CouponsScreen()),
+              quote: quote,
+              lines: lines,
+              billSummary: _billSummary,
+              finalPayablePaise: effectiveTotalPaise,
+              quoteError: _quoteError,
+              onRetryBill: _retryBill,
             ),
-          ),
-          const SizedBox(height: 10),
-          reveal(
-            BagDeliveryAddressCard(
-              address: AddressStore.instance.address,
-              eta: restaurant?.etaRangeLabel,
-              onTap: () => pushScreen(context, const AddressSelectionScreen()),
-            ),
-          ),
-          const SizedBox(height: 10),
-          AnimatedSize(
-            duration: MediaQuery.disableAnimationsOf(context)
-                ? Duration.zero
-                : const Duration(milliseconds: 240),
-            curve: Curves.easeOutCubic,
-            alignment: Alignment.topCenter,
-            child: quote.smallCartFeePaise > 0
-                ? Padding(
-                    padding: const EdgeInsets.only(bottom: 10),
-                    child: _SmallCartFeeHint(
-                      itemSubtotalPaise: quote.itemSubtotalPaise,
-                    ),
-                  )
-                : const SizedBox(width: double.infinity),
-          ),
-          if (CartStore.instance.lines.isNotEmpty) ...[
             const SizedBox(height: 10),
-            BagScheduleCard(schedule: CartStore.instance.bagSchedule),
-            const SizedBox(height: 10),
+            reveal(const BagCancellationNote()),
           ],
-          BagBillCard(store: store, quote: quote, lines: lines),
-          const SizedBox(height: 10),
-          reveal(const BagCancellationNote()),
-        ],
+        ),
       ),
     );
   }

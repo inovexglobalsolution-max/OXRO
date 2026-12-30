@@ -6,6 +6,7 @@ import 'package:flutter/services.dart';
 import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
+import 'package:oxro/app/widgets/oxro_pull_to_refresh.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
 import 'package:oxro/app/widgets/press_scale.dart';
 import 'package:oxro/app/security/token_manager.dart';
@@ -18,9 +19,12 @@ import 'package:oxro/features/coupons/presentation/screens/coupons_screen.dart';
 import 'package:oxro/features/help/presentation/screens/terms_screen.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
+import 'package:oxro/features/orders/data/order_rating_store.dart';
 import 'package:oxro/features/wallet/data/wallet_store.dart';
 import 'package:oxro/features/wishlist/data/wishlist_store.dart';
 import 'package:oxro/features/notifications/data/notification_store.dart';
+import 'package:oxro/features/address/data/address_store.dart';
+import 'package:oxro/features/premium/data/premium_store.dart';
 
 /// Account tab — OXRO gradient-card design + all options
 /// (orders, wishlist, addresses, wallet, notifications, coupons,
@@ -219,6 +223,22 @@ class _ProfileScreenState extends State<ProfileScreen>
     replaceAllWith(context, const LoginScreen());
   }
 
+  /// Pull-to-refresh: refetches account/profile data from the
+  /// backend. Cart, auth session and local UI selections are not
+  /// touched; on failure the saved profile stays on screen.
+  Future<void> _refreshProfile() async {
+    await Future.wait([
+      ProfileStore.instance.refresh(),
+      WalletStore.instance.refresh(),
+      NotifStore.instance.refresh(),
+      WishlistStore.instance.refresh(),
+      PremiumStore.instance.refresh(),
+      AddressStore.instance.refresh(),
+      OrderStore.instance.refresh(),
+      OrderRatingStore.instance.refresh(),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -227,210 +247,216 @@ class _ProfileScreenState extends State<ProfileScreen>
         bottom: false,
         child: ListenableBuilder(
           listenable: CartStore.instance,
-          builder: (context, _) => ListView(
-            key: const ValueKey('profile_scroll'),
-            padding: EdgeInsets.fromLTRB(
-              context.padX,
-              12,
-              context.padX,
-              CartStore.instance.count > 0
-                  ? 96
-                  : 24 + MediaQuery.paddingOf(context).bottom,
-            ),
-            children: [
-              _topBar(context),
-              const SizedBox(height: 14),
-              _header(context),
-              const SizedBox(height: 14),
-              _menuRow(
-                context,
-                index: 0,
-                key: const ValueKey('profile_orders'),
-                icon: Icons.local_shipping_outlined,
-                gradient: _gradOrders,
-                label: 'My Orders',
-                sub: 'Track your orders',
-                onTap: widget.onOrders,
-                trailing: ListenableBuilder(
-                  listenable: OrderStore.instance,
-                  builder: (context, _) {
-                    final n = OrderStore.instance.active.length;
-                    if (n <= 0) {
-                      return const SizedBox.shrink();
-                    }
-                    return _countPill('$n live', Colors.blue.shade700);
-                  },
-                ),
+          builder: (context, _) => OxroPullToRefresh(
+            onRefresh: _refreshProfile,
+            child: ListView(
+              key: const ValueKey('profile_scroll'),
+              physics: const AlwaysScrollableScrollPhysics(),
+              padding: EdgeInsets.fromLTRB(
+                context.padX,
+                12,
+                context.padX,
+                CartStore.instance.count > 0
+                    ? 96
+                    : 24 + MediaQuery.paddingOf(context).bottom,
               ),
-              ListenableBuilder(
-                listenable: WishlistStore.instance,
-                builder: (context, _) {
-                  final n = WishlistStore.instance.count;
-                  return _menuRow(
-                    context,
-                    index: 1,
-                    key: const ValueKey('profile_wishlist'),
-                    icon: Icons.favorite_outline,
-                    gradient: _gradWishlist,
-                    label: 'My Wishlist',
-                    sub: n <= 0 ? 'Saved styles' : '$n saved styles',
-                    trailing: n <= 0 ? null : _countPill('$n', Colors.red),
-                    onTap: widget.onWishlist,
-                  );
-                },
-              ),
-              ListenableBuilder(
-                listenable: ProfileStore.instance,
-                builder: (context, _) {
-                  return _menuRow(
-                    context,
-                    index: 2,
-                    key: const ValueKey('profile_addresses'),
-                    icon: Icons.location_on_outlined,
-                    gradient: _gradAddress,
-                    label: 'Addresses',
-                    sub: 'Saved delivery addresses',
-                    onTap: widget.onAddresses,
-                  );
-                },
-              ),
-              ListenableBuilder(
-                listenable: WalletStore.instance,
-                builder: (context, _) {
-                  final bal = WalletStore.instance.balance;
-                  return _menuRow(
-                    context,
-                    index: 3,
-                    key: const ValueKey('profile_wallet'),
-                    icon: Icons.account_balance_wallet_outlined,
-                    gradient: OxroColors.gradient,
-                    label: 'OXRO Money',
-                    sub: bal <= 0 ? 'Add money, pay faster' : Product.inr(bal),
-                    trailing: bal <= 0
-                        ? _countPill('+ Add', OxroColors.buttonBlue)
-                        : null,
-                    onTap: widget.onWallet,
-                  );
-                },
-              ),
-              ListenableBuilder(
-                listenable: NotifStore.instance,
-                builder: (context, _) {
-                  final n = NotifStore.instance.unreadCount;
-                  return _menuRow(
-                    context,
-                    index: 4,
-                    key: const ValueKey('profile_notifications'),
-                    icon: Icons.notifications_outlined,
-                    gradient: _gradOrange,
-                    label: 'Notifications',
-                    sub: n <= 0 ? 'Offers, order updates' : '$n unread',
-                    trailing: n <= 0 ? null : _countPill('$n', Colors.red),
-                    onTap: widget.onNotifications,
-                  );
-                },
-              ),
-              _menuRow(
-                context,
-                index: 5,
-                key: const ValueKey('profile_coupons'),
-                icon: Icons.local_offer_outlined,
-                gradient: _gradTeal,
-                label: 'Coupons',
-                sub: 'Rewards & promo codes',
-                onTap: () => pushScreen(context, const CouponsScreen()),
-              ),
-              _menuRow(
-                context,
-                index: 6,
-                key: const ValueKey('profile_share'),
-                icon: Icons.ios_share_outlined,
-                gradient: _gradTeal,
-                label: 'Share the app',
-                sub: 'Invite friends to OXRO',
-                onTap: _shareApp,
-              ),
-              _menuRow(
-                context,
-                index: 7,
-                key: const ValueKey('profile_about'),
-                icon: Icons.info_outline,
-                label: 'About us',
-                sub: 'Know OXRO better',
-                gradient: _gradSettings,
-                onTap: () => pushScreen(context, const TermsScreen()),
-              ),
-              _menuRow(
-                context,
-                index: 9,
-                key: const ValueKey('profile_privacy'),
-                icon: Icons.lock_outline,
-                gradient: _gradSettings,
-                label: 'Account privacy',
-                sub: 'Data & permissions',
-                onTap: () => pushScreen(context, const TermsScreen()),
-              ),
-              _menuRow(
-                context,
-                index: 10,
-                key: const ValueKey('profile_notifprefs'),
-                icon: Icons.notifications_none_outlined,
-                gradient: _gradOrange,
-                label: 'Notification preferences',
-                sub: 'Choose what you hear',
-                onTap: widget.onNotifications,
-              ),
-              _menuRow(
-                context,
-                index: 11,
-                key: const ValueKey('profile_help'),
-                icon: Icons.help_outline,
-                gradient: _gradHelp,
-                label: 'Help & Support',
-                sub: 'FAQs, contact, orders',
-                onTap: widget.onHelp,
-              ),
-              _menuRow(
-                context,
-                index: 12,
-                key: const ValueKey('profile_settings'),
-                icon: Icons.settings_outlined,
-                gradient: _gradSettings,
-                label: 'Settings',
-                sub: 'Notifications, data, about',
-                onTap: widget.onSettings,
-              ),
-              _menuRow(
-                context,
-                index: 13,
-                key: const ValueKey('profile_logout'),
-                icon: Icons.logout_outlined,
-                gradient: const LinearGradient(
-                  colors: [Color(0xFFEF4444), Color(0xFF991B1B)],
-                ),
-                label: 'Log out',
-                sub: 'See you soon',
-                onTap: _logout,
-              ),
-              const Center(
-                child: Text(
-                  'OXRO',
-                  key: ValueKey('profile_version'),
-                  style: TextStyle(
-                    fontSize: 20,
-                    fontWeight: FontWeight.w800,
-                    color: Color(0xFFCBD5E1),
+              children: [
+                _topBar(context),
+                const SizedBox(height: 14),
+                _header(context),
+                const SizedBox(height: 14),
+                _menuRow(
+                  context,
+                  index: 0,
+                  key: const ValueKey('profile_orders'),
+                  icon: Icons.local_shipping_outlined,
+                  gradient: _gradOrders,
+                  label: 'My Orders',
+                  sub: 'Track your orders',
+                  onTap: widget.onOrders,
+                  trailing: ListenableBuilder(
+                    listenable: OrderStore.instance,
+                    builder: (context, _) {
+                      final n = OrderStore.instance.active.length;
+                      if (n <= 0) {
+                        return const SizedBox.shrink();
+                      }
+                      return _countPill('$n live', Colors.blue.shade700);
+                    },
                   ),
                 ),
-              ),
-              const SizedBox(height: 2),
-              const Center(
-                child: Text(
-                  'v1.0.0',
-                  style: TextStyle(fontSize: 12, color: Color(0xFFCBD5E1)),
+                ListenableBuilder(
+                  listenable: WishlistStore.instance,
+                  builder: (context, _) {
+                    final n = WishlistStore.instance.count;
+                    return _menuRow(
+                      context,
+                      index: 1,
+                      key: const ValueKey('profile_wishlist'),
+                      icon: Icons.favorite_outline,
+                      gradient: _gradWishlist,
+                      label: 'My Wishlist',
+                      sub: n <= 0 ? 'Saved styles' : '$n saved styles',
+                      trailing: n <= 0 ? null : _countPill('$n', Colors.red),
+                      onTap: widget.onWishlist,
+                    );
+                  },
                 ),
-              ),
-            ],
+                ListenableBuilder(
+                  listenable: ProfileStore.instance,
+                  builder: (context, _) {
+                    return _menuRow(
+                      context,
+                      index: 2,
+                      key: const ValueKey('profile_addresses'),
+                      icon: Icons.location_on_outlined,
+                      gradient: _gradAddress,
+                      label: 'Addresses',
+                      sub: 'Saved delivery addresses',
+                      onTap: widget.onAddresses,
+                    );
+                  },
+                ),
+                ListenableBuilder(
+                  listenable: WalletStore.instance,
+                  builder: (context, _) {
+                    final bal = WalletStore.instance.balance;
+                    return _menuRow(
+                      context,
+                      index: 3,
+                      key: const ValueKey('profile_wallet'),
+                      icon: Icons.account_balance_wallet_outlined,
+                      gradient: OxroColors.gradient,
+                      label: 'OXRO Money',
+                      sub: bal <= 0
+                          ? 'Add money, pay faster'
+                          : Product.inr(bal),
+                      trailing: bal <= 0
+                          ? _countPill('+ Add', OxroColors.buttonBlue)
+                          : null,
+                      onTap: widget.onWallet,
+                    );
+                  },
+                ),
+                ListenableBuilder(
+                  listenable: NotifStore.instance,
+                  builder: (context, _) {
+                    final n = NotifStore.instance.unreadCount;
+                    return _menuRow(
+                      context,
+                      index: 4,
+                      key: const ValueKey('profile_notifications'),
+                      icon: Icons.notifications_outlined,
+                      gradient: _gradOrange,
+                      label: 'Notifications',
+                      sub: n <= 0 ? 'Offers, order updates' : '$n unread',
+                      trailing: n <= 0 ? null : _countPill('$n', Colors.red),
+                      onTap: widget.onNotifications,
+                    );
+                  },
+                ),
+                _menuRow(
+                  context,
+                  index: 5,
+                  key: const ValueKey('profile_coupons'),
+                  icon: Icons.local_offer_outlined,
+                  gradient: _gradTeal,
+                  label: 'Coupons',
+                  sub: 'Rewards & promo codes',
+                  onTap: () => pushScreen(context, const CouponsScreen()),
+                ),
+                _menuRow(
+                  context,
+                  index: 6,
+                  key: const ValueKey('profile_share'),
+                  icon: Icons.ios_share_outlined,
+                  gradient: _gradTeal,
+                  label: 'Share the app',
+                  sub: 'Invite friends to OXRO',
+                  onTap: _shareApp,
+                ),
+                _menuRow(
+                  context,
+                  index: 7,
+                  key: const ValueKey('profile_about'),
+                  icon: Icons.info_outline,
+                  label: 'About us',
+                  sub: 'Know OXRO better',
+                  gradient: _gradSettings,
+                  onTap: () => pushScreen(context, const TermsScreen()),
+                ),
+                _menuRow(
+                  context,
+                  index: 9,
+                  key: const ValueKey('profile_privacy'),
+                  icon: Icons.lock_outline,
+                  gradient: _gradSettings,
+                  label: 'Account privacy',
+                  sub: 'Data & permissions',
+                  onTap: () => pushScreen(context, const TermsScreen()),
+                ),
+                _menuRow(
+                  context,
+                  index: 10,
+                  key: const ValueKey('profile_notifprefs'),
+                  icon: Icons.notifications_none_outlined,
+                  gradient: _gradOrange,
+                  label: 'Notification preferences',
+                  sub: 'Choose what you hear',
+                  onTap: widget.onNotifications,
+                ),
+                _menuRow(
+                  context,
+                  index: 11,
+                  key: const ValueKey('profile_help'),
+                  icon: Icons.help_outline,
+                  gradient: _gradHelp,
+                  label: 'Help & Support',
+                  sub: 'FAQs, contact, orders',
+                  onTap: widget.onHelp,
+                ),
+                _menuRow(
+                  context,
+                  index: 12,
+                  key: const ValueKey('profile_settings'),
+                  icon: Icons.settings_outlined,
+                  gradient: _gradSettings,
+                  label: 'Settings',
+                  sub: 'Notifications, data, about',
+                  onTap: widget.onSettings,
+                ),
+                _menuRow(
+                  context,
+                  index: 13,
+                  key: const ValueKey('profile_logout'),
+                  icon: Icons.logout_outlined,
+                  gradient: const LinearGradient(
+                    colors: [Color(0xFFEF4444), Color(0xFF991B1B)],
+                  ),
+                  label: 'Log out',
+                  sub: 'See you soon',
+                  onTap: _logout,
+                ),
+                const Center(
+                  child: Text(
+                    'OXRO',
+                    key: ValueKey('profile_version'),
+                    style: TextStyle(
+                      fontSize: 20,
+                      fontWeight: FontWeight.w800,
+                      color: Color(0xFFCBD5E1),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 2),
+                const Center(
+                  child: Text(
+                    'v1.0.0',
+                    style: TextStyle(fontSize: 12, color: Color(0xFFCBD5E1)),
+                  ),
+                ),
+              ],
+            ),
           ),
         ),
       ),

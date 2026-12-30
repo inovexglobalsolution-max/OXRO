@@ -4,6 +4,7 @@ import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/dish_card.dart';
+import 'package:oxro/app/widgets/oxro_pull_to_refresh.dart';
 import 'package:oxro/features/detail/presentation/screens/product_detail_screen.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/wishlist/data/wishlist_store.dart';
@@ -103,9 +104,12 @@ class WishlistScreen extends StatelessWidget {
                         child: FadeTransition(opacity: animation, child: child),
                       );
                     },
-                    child: items.isEmpty
-                        ? _emptyBody(context)
-                        : _gridBody(context, cols, items),
+                    child: OxroPullToRefresh(
+                      onRefresh: () => WishlistStore.instance.refresh(),
+                      child: items.isEmpty
+                          ? _emptyBody(context)
+                          : _gridBody(context, cols, items),
+                    ),
                   ),
                 ),
               ],
@@ -117,63 +121,68 @@ class WishlistScreen extends StatelessWidget {
   }
 
   Widget _emptyBody(BuildContext context) {
-    return Center(
-      key: const ValueKey('wish_empty'),
-      child: Column(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          TweenAnimationBuilder<double>(
-            tween: Tween(begin: 0.7, end: 1.0),
-            duration: const Duration(milliseconds: 350),
-            curve: Curves.easeOutBack,
-            builder: (context, v, _) => Transform.scale(
-              scale: v,
-              child: const Icon(
-                Icons.favorite_outline,
-                size: 72,
-                color: OxroColors.muted,
-              ),
-            ),
-          ),
-          const SizedBox(height: 12),
-          const Text(
-            'Nothing saved yet',
-            style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
-          ),
-          const SizedBox(height: 4),
-          const Text(
-            'Tap ♥ on any style to keep it here',
-            style: TextStyle(fontSize: 13, color: OxroColors.muted),
-          ),
-          const SizedBox(height: 16),
-          GestureDetector(
-            key: const ValueKey('wish_discover'),
-            onTap: onDiscover,
-            behavior: HitTestBehavior.opaque,
-            child: Container(
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 12),
-              decoration: BoxDecoration(
-                gradient: OxroColors.gradient,
-                borderRadius: BorderRadius.circular(22),
-                boxShadow: const [
-                  BoxShadow(
-                    color: Color(0x40051D47),
-                    blurRadius: 12,
-                    offset: Offset(0, 6),
-                  ),
-                ],
-              ),
-              child: const Text(
-                'Discover Styles',
-                style: TextStyle(
-                  color: Colors.white,
-                  fontWeight: FontWeight.w800,
-                  fontSize: 14,
+    return OxroPullToRefreshEmpty(
+      child: Center(
+        key: const ValueKey('wish_empty'),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            TweenAnimationBuilder<double>(
+              tween: Tween(begin: 0.7, end: 1.0),
+              duration: const Duration(milliseconds: 350),
+              curve: Curves.easeOutBack,
+              builder: (context, v, _) => Transform.scale(
+                scale: v,
+                child: const Icon(
+                  Icons.favorite_outline,
+                  size: 72,
+                  color: OxroColors.muted,
                 ),
               ),
             ),
-          ),
-        ],
+            const SizedBox(height: 12),
+            const Text(
+              'Nothing saved yet',
+              style: TextStyle(fontSize: 16, fontWeight: FontWeight.w700),
+            ),
+            const SizedBox(height: 4),
+            const Text(
+              'Tap ♥ on any style to keep it here',
+              style: TextStyle(fontSize: 13, color: OxroColors.muted),
+            ),
+            const SizedBox(height: 16),
+            GestureDetector(
+              key: const ValueKey('wish_discover'),
+              onTap: onDiscover,
+              behavior: HitTestBehavior.opaque,
+              child: Container(
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 28,
+                  vertical: 12,
+                ),
+                decoration: BoxDecoration(
+                  gradient: OxroColors.gradient,
+                  borderRadius: BorderRadius.circular(22),
+                  boxShadow: const [
+                    BoxShadow(
+                      color: Color(0x40051D47),
+                      blurRadius: 12,
+                      offset: Offset(0, 6),
+                    ),
+                  ],
+                ),
+                child: const Text(
+                  'Discover Styles',
+                  style: TextStyle(
+                    color: Colors.white,
+                    fontWeight: FontWeight.w800,
+                    fontSize: 14,
+                  ),
+                ),
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }
@@ -181,6 +190,7 @@ class WishlistScreen extends StatelessWidget {
   Widget _gridBody(BuildContext context, int cols, List<Product> items) {
     return GridView.builder(
       key: const ValueKey('wish_grid'),
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(context.padX, 4, context.padX, 16),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: cols,

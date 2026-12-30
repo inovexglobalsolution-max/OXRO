@@ -113,6 +113,7 @@ class NotifStore extends ChangeNotifier {
 
   final List<OxroNotif> _items = [];
   bool _enabled = true;
+  Future<void>? _refreshInFlight;
 
   /// Loads the server inbox when reachable (call once at splash).
   /// Empty/failed responses keep the existing local inbox.
@@ -150,6 +151,20 @@ class NotifStore extends ChangeNotifier {
     } catch (_) {
       // Offline — keep the local inbox.
     }
+  }
+
+  /// Pull-to-refresh: shares one in-flight inbox fetch. Empty/failed
+  /// responses keep the notifications already on screen (and their
+  /// read/unread state) untouched.
+  Future<void> refresh() {
+    final inflight = _refreshInFlight;
+    if (inflight != null) return inflight;
+    if (!CustomerIdentity.networkEnabled) return Future<void>.value();
+    final future = load();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) _refreshInFlight = null;
+    });
   }
 
   static void _sync(Future<bool> Function() action) {

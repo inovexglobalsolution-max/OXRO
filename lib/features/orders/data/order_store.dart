@@ -190,6 +190,8 @@ class OrderStore extends ChangeNotifier {
 
   static const _kCache = 'oxro_orders_v2';
 
+  Future<void>? _refreshInFlight;
+
   @visibleForTesting
   static void resetForTests() {
     instance._orders.clear();
@@ -242,6 +244,43 @@ class OrderStore extends ChangeNotifier {
       }
     } catch (_) {
       // Best-effort cache only.
+    }
+  }
+
+  /// Pull-to-refresh: refetches orders from the backend without
+  /// touching the current list until fresh data arrives. On any
+  /// failure the previously loaded orders stay exactly as they are.
+  /// Overlapping pulls share one in-flight request.
+  Future<void> refresh() {
+    final inflight = _refreshInFlight;
+    if (inflight != null) return inflight;
+    if (!CustomerIdentity.networkEnabled) return Future<void>.value();
+    final future = _refreshRemote();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) _refreshInFlight = null;
+    });
+  }
+
+  Future<void> _refreshRemote() async {
+    try {
+      final remote = await OrderRepo().fetchOrders();
+      if (remote == null) return;
+      final remoteOrders = [
+        for (final e in remote)
+          if (e is Map) _orderFromMap(Map<String, dynamic>.from(e)),
+      ];
+      final merged = mergedWithSeedPast(
+        remoteOrders.whereType<MockOrder>().toList(),
+      );
+      if (merged.isEmpty && _orders.isNotEmpty) return;
+      _orders
+        ..clear()
+        ..addAll(merged);
+      await _persist();
+      notifyListeners();
+    } catch (_) {
+      // Offline — keep the orders already on screen.
     }
   }
 

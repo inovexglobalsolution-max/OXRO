@@ -60,11 +60,17 @@ class _CancelReservationScreenState extends State<CancelReservationScreen> {
         title: Text('Cancel Booking', style: DiningTokens.title(Colors.white)),
       ),
       body: SafeArea(
+        bottom: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 448),
             child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(context.padX, 16, context.padX, 24),
+              padding: EdgeInsets.fromLTRB(
+                context.padX,
+                16,
+                context.padX,
+                DiningTokens.scrollBottom(context),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

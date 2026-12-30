@@ -204,7 +204,7 @@ void main() {
     await tester.pump(const Duration(milliseconds: 500));
     await tester.pump(const Duration(milliseconds: 2200));
     await _settle(tester);
-    expect(find.text('Welcome Back'), findsOneWidget);
+    expect(find.byKey(const ValueKey('login_otp')), findsOneWidget);
     expect(tester.takeException(), isNull);
     ProfileStore.resetForTests();
     await _dispose(tester);

@@ -28,6 +28,7 @@ class WishlistStore extends ChangeNotifier {
   /// Keyed by product id (first instance wins), insertion-ordered.
   final Map<int, Product> _items = {};
   bool _serverEmpty = false;
+  Future<void>? _refreshInFlight;
 
   /// Loads persisted wishlist (call once at splash).
   Future<void> _maybeSeedServer() async {
@@ -91,6 +92,36 @@ class WishlistStore extends ChangeNotifier {
       // Best-effort cache only.
     }
     await _maybeSeedServer();
+  }
+
+  /// Pull-to-refresh: refetches the wishlist without seeding or
+  /// clearing first. Empty/failed responses keep the current hearts.
+  Future<void> refresh() {
+    final inflight = _refreshInFlight;
+    if (inflight != null) return inflight;
+    if (!CustomerIdentity.networkEnabled) return Future<void>.value();
+    final future = _refreshRemote();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) _refreshInFlight = null;
+    });
+  }
+
+  Future<void> _refreshRemote() async {
+    try {
+      final remote = await WishlistRepo().list();
+      if (remote == null || remote.isEmpty) return;
+      _items.clear();
+      for (final e in remote) {
+        if (e is! Map<String, dynamic>) continue;
+        final product = Product.fromJson(e);
+        _items[product.id] = product;
+      }
+      notifyListeners();
+      await _persist();
+    } catch (_) {
+      // Offline — keep the wishlist already on screen.
+    }
   }
 
   Future<void> _persist() async {

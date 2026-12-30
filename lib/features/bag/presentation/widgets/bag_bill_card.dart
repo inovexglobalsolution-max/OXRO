@@ -1,31 +1,40 @@
 import 'package:flutter/material.dart';
-import 'dart:async';
 
 import 'package:oxro_pricing/oxro_pricing.dart';
 
-import 'package:oxro/app/api/customer_identity.dart';
-import 'package:oxro/app/repositories/order_repo.dart';
 import 'package:oxro/features/bag/presentation/bag_style.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/features/cart/data/cart_store.dart';
-import 'package:oxro/features/checkout/data/payment_store.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/orders/data/bill_summary.dart';
-import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
 
+/// Bill card for My Cart. Pricing is owned by the parent screen
+/// (single source of truth): [finalPayablePaise] renders both the
+/// header Total Bill and the final To Pay row. When [billSummary]
+/// (backend quote) is present, the fee rows read from it; otherwise
+/// the local [quote] estimate is shown.
 class BagBillCard extends StatefulWidget {
   const BagBillCard({
     super.key,
     required this.store,
     required this.quote,
     required this.lines,
-    this.onBillChanged,
+    required this.finalPayablePaise,
+    this.billSummary,
+    this.quoteError,
+    this.onRetryBill,
   });
 
   final CartStore store;
   final OrderQuote quote;
   final List<CartLine> lines;
-  final ValueChanged<BillSummary?>? onBillChanged;
+
+  /// Final payable amount shared by header, last To Pay row and the
+  /// sticky Place Order bar.
+  final int finalPayablePaise;
+  final BillSummary? billSummary;
+  final String? quoteError;
+  final VoidCallback? onRetryBill;
 
   @override
   State<BagBillCard> createState() => _BagBillCardState();
@@ -33,80 +42,22 @@ class BagBillCard extends StatefulWidget {
 
 class _BagBillCardState extends State<BagBillCard> {
   bool _open = false;
-  BillSummary? _billSummary;
-  String? _quoteSignature;
-  String? _quoteError;
-
-  @override
-  void initState() {
-    super.initState();
-    CartStore.instance.addListener(_quoteChanged);
-    PaymentStore.instance.addListener(_quoteChanged);
-    _quoteChanged();
-  }
-
-  @override
-  void dispose() {
-    CartStore.instance.removeListener(_quoteChanged);
-    PaymentStore.instance.removeListener(_quoteChanged);
-    super.dispose();
-  }
 
   void _toggle() {
     setState(() => _open = !_open);
   }
 
-  void _quoteChanged() {
-    if (!mounted) return;
-    if (!CustomerIdentity.networkEnabled &&
-        OrderRepo.debugQuoteOverride == null) {
-      return;
-    }
-    final cart = CartStore.instance;
-    if (cart.lines.isEmpty) return;
-    final distance =
-        RestaurantRepo.byId(cart.restaurantId ?? '')?.distanceKm ?? 0.0;
-    final signature =
-        '${cart.lines.map((l) => '${l.product.id}:${l.product.price}:${l.qty}').join('|')}|${PaymentStore.instance.method.name}|${PaymentStore.instance.tipPaise}|${PaymentStore.instance.discount}|$distance';
-    if (signature == _quoteSignature) return;
-    _quoteSignature = signature;
-    unawaited(_loadBillSummary(distance));
-  }
-
-  Future<void> _loadBillSummary(double distanceKm) async {
-    final cart = CartStore.instance;
-    final pay = PaymentStore.instance;
-    final summary = await OrderRepo().quoteBill(
-      products: [
-        for (final l in cart.lines)
-          for (var i = 0; i < l.qty; i++)
-            {'id': l.product.id, 'price': l.product.price},
-      ],
-      distanceKm: distanceKm,
-      paymentMethod: pay.method.name,
-      tipPaise: pay.tipPaise,
-      discountPaise: pay.discount * 100,
-      restaurantId: cart.restaurantId,
-    );
-    if (!mounted) return;
-    setState(() {
-      _billSummary = summary;
-      _quoteError = OrderRepo.lastQuoteError;
-    });
-    widget.onBillChanged?.call(summary);
-  }
-
   void _retryBill() {
-    _quoteSignature = null;
-    _quoteChanged();
+    widget.onRetryBill?.call();
   }
 
   @override
   Widget build(BuildContext context) {
     final store = widget.store;
     final quote = widget.quote;
-    final summary = _billSummary;
+    final summary = widget.billSummary;
     final useServer = summary != null;
+    final displayTotal = widget.finalPayablePaise;
     return TweenAnimationBuilder<double>(
       tween: Tween(begin: 0.0, end: 1.0),
       duration: Duration(milliseconds: 300 + widget.lines.length * 60),
@@ -167,8 +118,6 @@ class _BagBillCardState extends State<BagBillCard> {
                                 children: [
                                   const Text(
                                     'Total Bill',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
                                     style: TextStyle(
                                       fontSize: 11,
                                       fontWeight: FontWeight.w800,
@@ -177,65 +126,53 @@ class _BagBillCardState extends State<BagBillCard> {
                                     ),
                                   ),
                                   const SizedBox(height: 2),
-                                  Row(
+                                  // Wrap (not ellipsis): "3 items" +
+                                  // "saved ₹309" stay fully visible,
+                                  // wrapping to line 2 on narrow screens.
+                                  Wrap(
+                                    spacing: 5,
+                                    runSpacing: 2,
+                                    crossAxisAlignment:
+                                        WrapCrossAlignment.center,
                                     children: [
-                                      Flexible(
-                                        child: Text(
-                                          '${store.count} items',
-                                          key: ValueKey(
-                                            'bag_bill_count_${store.count}',
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                      Text(
+                                        '${store.count} items',
+                                        key: ValueKey(
+                                          'bag_bill_count_${store.count}',
+                                        ),
+                                        style: const TextStyle(
+                                          fontSize: 10.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: BagStyle.ink,
+                                        ),
+                                      ),
+                                      if (store.savings > 0)
+                                        Text(
+                                          'saved ${Product.inr(store.savings)}',
                                           style: const TextStyle(
                                             fontSize: 10.5,
                                             fontWeight: FontWeight.w700,
-                                            color: BagStyle.ink,
+                                            color: BagStyle.emerald,
                                           ),
                                         ),
-                                      ),
-                                      if (store.savings > 0) ...[
-                                        const SizedBox(width: 5),
-                                        Flexible(
-                                          child: Text(
-                                            'saved ${Product.inr(store.savings)}',
-                                            maxLines: 1,
-                                            overflow: TextOverflow.ellipsis,
-                                            style: const TextStyle(
-                                              fontSize: 10.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: BagStyle.emerald,
-                                            ),
-                                          ),
-                                        ),
-                                      ],
                                     ],
                                   ),
                                 ],
                               ),
                             ),
                             const SizedBox(width: 8),
-                            Flexible(
-                              child: Text(
-                                Money.inr(
-                                  useServer
-                                      ? summary.finalAmountPayablePaise
-                                      : quote.grandTotalPaise,
-                                ),
-                                key: ValueKey(
-                                  'bag_bill_total_${useServer ? summary.finalAmountPayablePaise : quote.grandTotalPaise}',
-                                ),
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w800,
-                                  color: BagStyle.ink,
-                                  fontFeatures: [FontFeature.tabularFigures()],
-                                ),
+                            Text(
+                              Money.inr(displayTotal),
+                              key: ValueKey('bag_bill_total_$displayTotal'),
+                              softWrap: false,
+                              style: const TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w800,
+                                color: BagStyle.ink,
+                                fontFeatures: [FontFeature.tabularFigures()],
                               ),
                             ),
-                            const SizedBox(width: 2),
+                            const SizedBox(width: 4),
                             Icon(
                               _open
                                   ? Icons.keyboard_arrow_up_rounded
@@ -266,8 +203,6 @@ class _BagBillCardState extends State<BagBillCard> {
                       ),
                       child: Text(
                         'You saved ${Product.inr(store.savings)} on this order',
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
                         style: const TextStyle(
                           fontSize: 10.5,
                           fontWeight: FontWeight.w800,
@@ -276,14 +211,14 @@ class _BagBillCardState extends State<BagBillCard> {
                       ),
                     ),
                   ],
-                  if (_quoteError != null && !useServer)
+                  if (widget.quoteError != null && !useServer)
                     Padding(
                       padding: const EdgeInsets.only(top: 8),
                       child: Row(
                         children: [
                           Expanded(
                             child: Text(
-                              'Couldn\u2019t load bill from OXRO ($_quoteError). Showing estimate.',
+                              'Couldn\u2019t load bill from OXRO (${widget.quoteError}). Showing estimate.',
                               key: const ValueKey('bag_bill_unavailable'),
                               style: const TextStyle(
                                 fontSize: 11,
@@ -506,17 +441,11 @@ class _BagBillCardState extends State<BagBillCard> {
                                               child: child,
                                             ),
                                         child: Text(
-                                          Money.inr(
-                                            useServer
-                                                ? summary
-                                                      .finalAmountPayablePaise
-                                                : quote.grandTotalPaise,
-                                          ),
+                                          Money.inr(displayTotal),
                                           key: ValueKey(
-                                            'bag_total_${useServer ? summary.finalAmountPayablePaise : quote.grandTotalPaise}',
+                                            'bag_total_$displayTotal',
                                           ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
+                                          softWrap: false,
                                           style: const TextStyle(
                                             fontSize: 18,
                                             fontWeight: FontWeight.w800,
@@ -551,12 +480,12 @@ class _BagBillCardState extends State<BagBillCard> {
         : '${line.product.name} - ${line.size}';
     return Row(
       key: ValueKey('bag_bill_dish_${line.product.id}$suffix'),
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Expanded(
+          // No ellipsis: long names wrap naturally under the price column.
           child: Text(
             '${line.qty} x $name',
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
             style: const TextStyle(
               fontSize: 11.5,
               fontWeight: FontWeight.w600,
@@ -567,8 +496,7 @@ class _BagBillCardState extends State<BagBillCard> {
         const SizedBox(width: 8),
         Text(
           Product.inr(line.product.price * line.qty),
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
+          softWrap: false,
           style: const TextStyle(
             fontSize: 11.5,
             fontWeight: FontWeight.w800,

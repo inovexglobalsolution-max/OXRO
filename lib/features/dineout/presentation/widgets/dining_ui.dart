@@ -3,6 +3,10 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 
 class DiningTokens {
+  /// Bottom padding for scrollable dineout screens: keeps last content/button
+  /// tappable above system nav/gesture bars, with extra scroll-past room.
+  static double scrollBottom(BuildContext context) =>
+      math.max(24, MediaQuery.viewPaddingOf(context).bottom + 16);
   static const primary = Color(0xFF002154);
   static const primaryContainer = Color(0xFF0A367A);
   static const accent = Color(0xFFD97707);

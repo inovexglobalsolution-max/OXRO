@@ -7,6 +7,7 @@ import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/floating_cart_bar.dart';
 import 'package:oxro/app/widgets/food_image.dart';
 import 'package:oxro/app/widgets/oxro_bottom_nav.dart';
+import 'package:oxro/app/widgets/oxro_pull_to_refresh.dart';
 import 'package:oxro/features/bag/presentation/screens/bag_screen.dart';
 import 'package:oxro/features/categories/data/category_style.dart';
 import 'package:oxro/features/categories/data/food_taxonomy.dart';
@@ -144,44 +145,52 @@ class _SubCategoryScreenState extends State<SubCategoryScreen>
                     ),
                   ),
                   Expanded(
-                    child: _subs.isEmpty
-                        ? const Center(child: Text('No sub-categories yet'))
-                        : ListView(
-                            key: const ValueKey('sub_category_scroll'),
-                            padding: EdgeInsets.all(context.rs(10)),
-                            children: [
-                              _collectionBanner(context, g),
-                              SizedBox(height: context.rs(10)),
-                              _ShowAllCard(
-                                categoryLabel: widget.category.label,
-                                subs: _subs,
-                                icon: widget.category.icon,
-                                onTap: () => pushScreen(
-                                  context,
-                                  ProductListingScreen(
-                                    title: '${widget.category.label} — All',
-                                    leafs: _subs,
-                                    icon: widget.category.icon,
-                                  ),
-                                ),
+                    child: OxroPullToRefresh(
+                      // Static taxonomy — indicator completes safely.
+                      onRefresh: () async {},
+                      child: _subs.isEmpty
+                          ? const OxroPullToRefreshEmpty(
+                              child: Center(
+                                child: Text('No sub-categories yet'),
                               ),
-                              SizedBox(height: context.rs(8)),
-                              for (var i = 0; i < _subs.length; i++)
-                                _TabStagger(
-                                  index: i,
-                                  child: _SubCard(
-                                    key: ValueKey(
-                                      'sub_${widget.category.label}_$i',
+                            )
+                          : ListView(
+                              key: const ValueKey('sub_category_scroll'),
+                              padding: EdgeInsets.all(context.rs(10)),
+                              children: [
+                                _collectionBanner(context, g),
+                                SizedBox(height: context.rs(10)),
+                                _ShowAllCard(
+                                  categoryLabel: widget.category.label,
+                                  subs: _subs,
+                                  icon: widget.category.icon,
+                                  onTap: () => pushScreen(
+                                    context,
+                                    ProductListingScreen(
+                                      title: '${widget.category.label} — All',
+                                      leafs: _subs,
+                                      icon: widget.category.icon,
                                     ),
-                                    name: _subs[i],
-                                    categoryLabel: widget.category.label,
-                                    icon: widget.category.icon,
-                                    onTap: () => _openSub(_subs[i]),
                                   ),
                                 ),
-                              SizedBox(height: context.rs(88)),
-                            ],
-                          ),
+                                SizedBox(height: context.rs(8)),
+                                for (var i = 0; i < _subs.length; i++)
+                                  _TabStagger(
+                                    index: i,
+                                    child: _SubCard(
+                                      key: ValueKey(
+                                        'sub_${widget.category.label}_$i',
+                                      ),
+                                      name: _subs[i],
+                                      categoryLabel: widget.category.label,
+                                      icon: widget.category.icon,
+                                      onTap: () => _openSub(_subs[i]),
+                                    ),
+                                  ),
+                                SizedBox(height: context.rs(88)),
+                              ],
+                            ),
+                    ),
                   ),
                 ],
               ),

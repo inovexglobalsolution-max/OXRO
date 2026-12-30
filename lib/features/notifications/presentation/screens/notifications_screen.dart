@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
+import 'package:oxro/app/widgets/oxro_pull_to_refresh.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
 import 'package:oxro/app/widgets/press_scale.dart';
 import 'package:oxro/features/notifications/data/notification_store.dart';
@@ -143,8 +144,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                           ),
                           decoration: BoxDecoration(
                             gradient: _filter == f.$1
-                                 ? OxroColors.buttonBlueGradient
-                                 : null,
+                                ? OxroColors.buttonBlueGradient
+                                : null,
                             color: _filter == f.$1
                                 ? null
                                 : OxroColors.lightGrey,
@@ -183,113 +184,131 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   final store = NotifStore.instance;
                   final rows = store.byKind(_filter);
                   if (!store.enabled) {
-                    return _premiumState(
-                      context,
-                      icon: Icons.notifications_off_outlined,
-                      title: 'Notifications muted',
-                      sub: 'Enable in Settings to get order updates',
+                    return OxroPullToRefresh(
+                      onRefresh: () => NotifStore.instance.refresh(),
+                      child: OxroPullToRefreshEmpty(
+                        child: _premiumState(
+                          context,
+                          icon: Icons.notifications_off_outlined,
+                          title: 'Notifications muted',
+                          sub: 'Enable in Settings to get order updates',
+                        ),
+                      ),
                     );
                   }
                   if (rows.isEmpty) {
-                    return _premiumState(
-                      context,
-                      key: const ValueKey('notif_empty'),
-                      icon: Icons.mark_email_read_outlined,
-                      title: 'All caught up!',
-                      sub: 'New orders & offers appear here',
+                    return OxroPullToRefresh(
+                      onRefresh: () => NotifStore.instance.refresh(),
+                      child: OxroPullToRefreshEmpty(
+                        child: _premiumState(
+                          context,
+                          key: const ValueKey('notif_empty'),
+                          icon: Icons.mark_email_read_outlined,
+                          title: 'All caught up!',
+                          sub: 'New orders & offers appear here',
+                        ),
+                      ),
                     );
                   }
-                  return AnimatedSwitcher(
-                    duration: const Duration(milliseconds: 250),
-                    child: ListView(
-                      key: const ValueKey('notif_scroll'),
-                      padding: EdgeInsets.fromLTRB(
-                        context.padX,
-                        2,
-                        context.padX,
-                        20,
-                      ),
-                      children: [
-                        for (var i = 0; i < rows.length; i++)
-                          _entrance(
-                            i,
-                            rows.length,
-                            Dismissible(
-                              key: ValueKey('notif_dismiss_${rows[i].id}'),
-                              direction: DismissDirection.horizontal,
-                              confirmDismiss: (dir) async {
-                                if (dir == DismissDirection.startToEnd) {
-                                  store.toggleRead(rows[i].id);
-                                  return false;
-                                }
-                                return true;
-                              },
-                              onDismissed: (_) => _delete(context, rows[i]),
-                              background: Container(
-                                margin: EdgeInsets.only(bottom: context.rs(10)),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                ),
-                                alignment: Alignment.centerLeft,
-                                decoration: BoxDecoration(
-                                  color: Colors.green.withValues(alpha: 0.12),
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    Icon(
-                                      Icons.mark_email_read_outlined,
-                                      size: 20,
-                                      color: Colors.green,
-                                    ),
-                                    SizedBox(width: 8),
-                                    Text(
-                                      'Toggle read',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w800,
+                  return OxroPullToRefresh(
+                    onRefresh: () => NotifStore.instance.refresh(),
+                    child: AnimatedSwitcher(
+                      duration: const Duration(milliseconds: 250),
+                      child: ListView(
+                        key: const ValueKey('notif_scroll'),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        padding: EdgeInsets.fromLTRB(
+                          context.padX,
+                          2,
+                          context.padX,
+                          20,
+                        ),
+                        children: [
+                          for (var i = 0; i < rows.length; i++)
+                            _entrance(
+                              i,
+                              rows.length,
+                              Dismissible(
+                                key: ValueKey('notif_dismiss_${rows[i].id}'),
+                                direction: DismissDirection.horizontal,
+                                confirmDismiss: (dir) async {
+                                  if (dir == DismissDirection.startToEnd) {
+                                    store.toggleRead(rows[i].id);
+                                    return false;
+                                  }
+                                  return true;
+                                },
+                                onDismissed: (_) => _delete(context, rows[i]),
+                                background: Container(
+                                  margin: EdgeInsets.only(
+                                    bottom: context.rs(10),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                  ),
+                                  alignment: Alignment.centerLeft,
+                                  decoration: BoxDecoration(
+                                    color: Colors.green.withValues(alpha: 0.12),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(
+                                        Icons.mark_email_read_outlined,
+                                        size: 20,
                                         color: Colors.green,
                                       ),
-                                    ),
-                                  ],
+                                      SizedBox(width: 8),
+                                      Text(
+                                        'Toggle read',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.green,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
                                 ),
-                              ),
-                              secondaryBackground: Container(
-                                margin: EdgeInsets.only(bottom: context.rs(10)),
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 18,
-                                ),
-                                alignment: Alignment.centerRight,
-                                decoration: BoxDecoration(
-                                  color: Colors.red.withValues(alpha: 0.10),
-                                  borderRadius: BorderRadius.circular(16),
-                                ),
-                                child: const Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  mainAxisAlignment: MainAxisAlignment.end,
-                                  children: [
-                                    Text(
-                                      'Delete',
-                                      style: TextStyle(
-                                        fontSize: 12.5,
-                                        fontWeight: FontWeight.w800,
+                                secondaryBackground: Container(
+                                  margin: EdgeInsets.only(
+                                    bottom: context.rs(10),
+                                  ),
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 18,
+                                  ),
+                                  alignment: Alignment.centerRight,
+                                  decoration: BoxDecoration(
+                                    color: Colors.red.withValues(alpha: 0.10),
+                                    borderRadius: BorderRadius.circular(16),
+                                  ),
+                                  child: const Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    mainAxisAlignment: MainAxisAlignment.end,
+                                    children: [
+                                      Text(
+                                        'Delete',
+                                        style: TextStyle(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w800,
+                                          color: Colors.red,
+                                        ),
+                                      ),
+                                      SizedBox(width: 8),
+                                      Icon(
+                                        Icons.delete_outline,
+                                        size: 20,
                                         color: Colors.red,
                                       ),
-                                    ),
-                                    SizedBox(width: 8),
-                                    Icon(
-                                      Icons.delete_outline,
-                                      size: 20,
-                                      color: Colors.red,
-                                    ),
-                                  ],
+                                    ],
+                                  ),
                                 ),
+                                child: _card(context, rows[i]),
                               ),
-                              child: _card(context, rows[i]),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   );
                 },
@@ -532,8 +551,8 @@ class _NotificationsScreenState extends State<NotificationsScreen>
                   vertical: 11,
                 ),
                 decoration: BoxDecoration(
-                   color: OxroColors.buttonBlue,
-                   borderRadius: BorderRadius.circular(12),
+                  color: OxroColors.buttonBlue,
+                  borderRadius: BorderRadius.circular(12),
                 ),
                 child: const Text(
                   'Explore deals',

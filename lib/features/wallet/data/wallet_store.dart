@@ -54,6 +54,8 @@ class WalletStore extends ChangeNotifier {
   /// must not add them again.
   bool _serverBacked = false;
 
+  Future<void>? _refreshInFlight;
+
   bool get serverBacked => _serverBacked;
 
   /// Whole rupees (legacy callers, pills, tests).
@@ -127,6 +129,51 @@ class WalletStore extends ChangeNotifier {
       notifyListeners();
     } catch (_) {
       // Best-effort cache only.
+    }
+  }
+
+  /// Pull-to-refresh: refetches the ledger. Null/failed responses keep
+  /// the balance and history already on screen untouched.
+  Future<void> refresh() {
+    final inflight = _refreshInFlight;
+    if (inflight != null) return inflight;
+    if (!CustomerIdentity.networkEnabled) return Future<void>.value();
+    final future = _refreshRemote();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) _refreshInFlight = null;
+    });
+  }
+
+  Future<void> _refreshRemote() async {
+    try {
+      final ledger = await WalletRepo().fetchLedger();
+      if (ledger == null) return;
+      _balancePaise = (ledger['balancePaise'] as num?)?.toInt() ?? 0;
+      _txs.clear();
+      for (final e
+          in (ledger['transactions'] is List
+              ? ledger['transactions'] as List
+              : const [])) {
+        if (e is! Map<String, dynamic>) continue;
+        final createdAt = e['createdAt'];
+        _txs.add(
+          WalletTx(
+            id: (e['id'] as String?) ?? '',
+            label: (e['label'] as String?) ?? '',
+            amount: ((e['amountPaise'] as num?)?.toInt() ?? 0) ~/ 100,
+            amountPaise: (e['amountPaise'] as num?)?.toInt(),
+            date: createdAt is String
+                ? DateTime.tryParse(createdAt) ?? DateTime.now()
+                : DateTime.now(),
+          ),
+        );
+      }
+      _serverBacked = true;
+      await _persist();
+      notifyListeners();
+    } catch (_) {
+      // Offline — keep the wallet already on screen.
     }
   }
 

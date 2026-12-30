@@ -6,6 +6,7 @@ import 'package:oxro_pricing/oxro_pricing.dart';
 import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/food_image.dart';
+import 'package:oxro/app/widgets/oxro_pull_to_refresh.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
 import 'package:oxro/app/widgets/press_scale.dart';
 import 'package:oxro/app/widgets/veg_mark.dart';
@@ -121,6 +122,15 @@ class _OrdersScreenState extends State<OrdersScreen> {
     }
   }
 
+  /// Pull-to-refresh: refetches orders + ratings. Search query and
+  /// history filter selections are preserved.
+  Future<void> _refreshOrders() async {
+    await Future.wait([
+      OrderStore.instance.refresh(),
+      OrderRatingStore.instance.refresh(),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -141,71 +151,81 @@ class _OrdersScreenState extends State<OrdersScreen> {
                   final active = store.active.where(_matches).toList();
                   final recent = store.pastWithin7Days.where(_matches).toList();
                   if (active.isEmpty && recent.isEmpty) {
-                    return _empty(
-                      filtered:
-                          _query.isNotEmpty || _filter != _HistoryFilter.all,
+                    return OxroPullToRefresh(
+                      onRefresh: _refreshOrders,
+                      child: OxroPullToRefreshEmpty(
+                        child: _empty(
+                          filtered:
+                              _query.isNotEmpty ||
+                              _filter != _HistoryFilter.all,
+                        ),
+                      ),
                     );
                   }
                   final reduced = MediaQuery.disableAnimationsOf(context);
-                  return SingleChildScrollView(
-                    key: const ValueKey('orders_list'),
-                    padding: EdgeInsets.fromLTRB(
-                      context.padX,
-                      4,
-                      context.padX,
-                      24,
-                    ),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
-                      children: [
-                        if (active.isNotEmpty) ...[
-                          _sectionLabel(
-                            key: const ValueKey('orders_active_now'),
-                            label: 'Active Now',
-                            pulse: true,
-                            reduced: reduced,
-                          ),
-                          const SizedBox(height: 8),
-                          for (var i = 0; i < active.length; i++)
-                            _stagger(i, _activeCard(active[i]), reduced),
-                          const SizedBox(height: 20),
-                        ],
-                        Row(
-                          key: const ValueKey('orders_recent'),
-                          children: [
-                            Expanded(
-                              child: Text(
-                                'Recent Orders (Last 7 Days)',
-                                style: OrderHistoryStyle.text(
-                                  16,
-                                  color: OrderHistoryStyle.navy,
-                                  bold: true,
+                  return OxroPullToRefresh(
+                    onRefresh: _refreshOrders,
+                    child: SingleChildScrollView(
+                      key: const ValueKey('orders_list'),
+                      physics: const AlwaysScrollableScrollPhysics(),
+                      padding: EdgeInsets.fromLTRB(
+                        context.padX,
+                        4,
+                        context.padX,
+                        24,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          if (active.isNotEmpty) ...[
+                            _sectionLabel(
+                              key: const ValueKey('orders_active_now'),
+                              label: 'Active Now',
+                              pulse: true,
+                              reduced: reduced,
+                            ),
+                            const SizedBox(height: 8),
+                            for (var i = 0; i < active.length; i++)
+                              _stagger(i, _activeCard(active[i]), reduced),
+                            const SizedBox(height: 20),
+                          ],
+                          Row(
+                            key: const ValueKey('orders_recent'),
+                            children: [
+                              Expanded(
+                                child: Text(
+                                  'Recent Orders (Last 7 Days)',
+                                  style: OrderHistoryStyle.text(
+                                    16,
+                                    color: OrderHistoryStyle.navy,
+                                    bold: true,
+                                  ),
                                 ),
                               ),
-                            ),
-                            Text(
-                              '${recent.length} orders',
-                              style: OrderHistoryStyle.text(
-                                12,
-                                color: OrderHistoryStyle.muted,
+                              Text(
+                                '${recent.length} orders',
+                                style: OrderHistoryStyle.text(
+                                  12,
+                                  color: OrderHistoryStyle.muted,
+                                ),
                               ),
-                            ),
-                          ],
-                        ),
-                        const SizedBox(height: 12),
-                        if (recent.isEmpty)
-                          Padding(
-                            padding: const EdgeInsets.symmetric(vertical: 32),
-                            child: Text(
-                              'No past orders yet',
-                              textAlign: TextAlign.center,
-                              style: RatingPalette.bodySm,
-                            ),
-                          )
-                        else
-                          for (var i = 0; i < recent.length; i++)
-                            _stagger(i, _recentCard(recent[i]), reduced),
-                      ],
+                            ],
+                          ),
+                          const SizedBox(height: 12),
+                          if (recent.isEmpty)
+                            Padding(
+                              padding: const EdgeInsets.symmetric(vertical: 32),
+                              child: Text(
+                                'No past orders yet',
+                                textAlign: TextAlign.center,
+                                style: RatingPalette.bodySm,
+                              ),
+                            )
+                          else
+                            for (var i = 0; i < recent.length; i++)
+                              _stagger(i, _recentCard(recent[i]), reduced),
+                        ],
+                      ),
                     ),
                   );
                 },

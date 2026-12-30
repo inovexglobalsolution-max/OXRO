@@ -10,6 +10,7 @@ import 'package:oxro/app/widgets/dish_card.dart';
 import 'package:oxro/app/widgets/floating_cart_bar.dart';
 import 'package:oxro/app/widgets/food_image.dart';
 import 'package:oxro/app/widgets/oxro_bottom_nav.dart';
+import 'package:oxro/app/widgets/oxro_pull_to_refresh.dart';
 import 'package:oxro/app/widgets/restaurant_card.dart';
 import 'package:oxro/app/widgets/section_header.dart';
 import 'package:oxro/app/widgets/shimmer.dart';
@@ -489,13 +490,22 @@ class _SearchScreenState extends State<SearchScreen>
                           ),
                         );
                       },
-                      child: !showResults
-                          ? _idleBody()
-                          : _searching && _results.isEmpty
-                          ? _loadingGrid(cols)
-                          : _results.isEmpty && _restaurantMatches.isEmpty
-                          ? _emptyBody()
-                          : _resultsView(cols),
+                      child: OxroPullToRefresh(
+                        onRefresh: () async {
+                          await SearchRepo.loadRecents();
+                          if (!mounted) return;
+                          if (_lastQuery.isNotEmpty) {
+                            await _refineRemote(_lastQuery);
+                          }
+                        },
+                        child: !showResults
+                            ? _idleBody()
+                            : _searching && _results.isEmpty
+                            ? _loadingGrid(cols)
+                            : _results.isEmpty && _restaurantMatches.isEmpty
+                            ? _emptyBody()
+                            : _resultsView(cols),
+                      ),
                     ),
                   ),
                 ],
@@ -742,6 +752,7 @@ class _SearchScreenState extends State<SearchScreen>
   Widget _idleBody() {
     return ListView(
       key: const ValueKey('search_idle'),
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(context.padX, 8, context.padX, 20),
       children: [
         const Text(
@@ -892,6 +903,7 @@ class _SearchScreenState extends State<SearchScreen>
   Widget _loadingGrid(int cols) {
     return GridView.builder(
       key: const ValueKey('search_loading'),
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(context.padX, 8, context.padX, 16),
       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
         crossAxisCount: cols,
@@ -908,6 +920,7 @@ class _SearchScreenState extends State<SearchScreen>
     final popular = homeDeals.take(4).toList();
     return SingleChildScrollView(
       key: const ValueKey('search_empty'),
+      physics: const AlwaysScrollableScrollPhysics(),
       padding: EdgeInsets.fromLTRB(context.padX, 16, context.padX, 20),
       child: Column(
         mainAxisSize: MainAxisSize.min,
@@ -994,6 +1007,7 @@ class _SearchScreenState extends State<SearchScreen>
     final restaurants = _restaurantMatches;
     return CustomScrollView(
       key: const ValueKey('search_results'),
+      physics: const AlwaysScrollableScrollPhysics(),
       slivers: [
         if (_results.isNotEmpty) ...[
           SliverToBoxAdapter(

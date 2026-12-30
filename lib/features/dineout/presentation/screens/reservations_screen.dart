@@ -6,6 +6,7 @@ import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
 import 'package:oxro/features/dineout/data/reservation.dart';
 import 'package:oxro/features/dineout/presentation/screens/reservation_tracking_screen.dart';
+import 'package:oxro/features/dineout/presentation/widgets/dining_ui.dart';
 
 /// Full-screen "My reservations" list — every booking, newest first.
 /// Cancelled bookings stay visible with a greyed CANCELLED pill.
@@ -67,7 +68,7 @@ class ReservationsScreen extends StatelessWidget {
                       context.padX,
                       8,
                       context.padX,
-                      24,
+                      DiningTokens.scrollBottom(context),
                     ),
                     itemCount: all.length,
                     separatorBuilder: (_, _) => const SizedBox(height: 10),

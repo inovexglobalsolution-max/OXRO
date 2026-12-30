@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
@@ -239,7 +241,7 @@ class _DineoutDetailScreenState extends State<DineoutDetailScreen> {
               child: ListView(
                 key: const ValueKey('dineout_detail_scroll'),
                 padding: EdgeInsets.only(
-                  bottom: context.isShortScreen ? 8 : 16,
+                  bottom: math.max(24, context.isShortScreen ? 8 : 16),
                 ),
                 children: [
                   _hero(context, restaurant),

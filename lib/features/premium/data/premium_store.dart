@@ -28,6 +28,7 @@ class PremiumStore extends ChangeNotifier {
 
   bool _isMember = false;
   DateTime? _joinedAt;
+  Future<void>? _refreshInFlight;
 
   bool get isMember => _isMember;
 
@@ -66,6 +67,36 @@ class PremiumStore extends ChangeNotifier {
       notifyListeners();
     } catch (_) {
       // Best-effort cache only.
+    }
+  }
+
+  /// Pull-to-refresh: upgrades membership only when the backend
+  /// confirms it (mirrors [load]). Failures keep the current member
+  /// state untouched.
+  Future<void> refresh() {
+    final inflight = _refreshInFlight;
+    if (inflight != null) return inflight;
+    if (!CustomerIdentity.networkEnabled) return Future<void>.value();
+    final future = _refreshRemote();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) _refreshInFlight = null;
+    });
+  }
+
+  Future<void> _refreshRemote() async {
+    try {
+      final remote = await ProfileRepo().fetchPremium();
+      if (remote == null) return;
+      final isMember = (remote['isMember'] as bool?) ?? false;
+      if (!isMember) return;
+      _isMember = true;
+      final joined = remote['joinedAt'];
+      _joinedAt = joined is String ? DateTime.tryParse(joined) : _joinedAt;
+      notifyListeners();
+      await _persist();
+    } catch (_) {
+      // Offline — keep the membership already on screen.
     }
   }
 

@@ -36,6 +36,8 @@ class Coupon {
 class CouponStore {
   static List<Coupon> coupons = _seed;
 
+  static Future<void>? _refreshInFlight;
+
   static const _seed = [
     Coupon(
       code: 'OXRO500',
@@ -99,6 +101,19 @@ class CouponStore {
     } catch (_) {
       // Offline — keep the local list.
     }
+  }
+
+  /// Pull-to-refresh: shares one in-flight coupon fetch. The applied
+  /// coupon code (held by PaymentStore) is never touched.
+  static Future<void> refresh() {
+    final inflight = _refreshInFlight;
+    if (inflight != null) return inflight;
+    if (!CustomerIdentity.networkEnabled) return Future<void>.value();
+    final future = load();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) _refreshInFlight = null;
+    });
   }
 
   /// Case-insensitive lookup; null when unknown.

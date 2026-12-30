@@ -22,6 +22,7 @@ class ReviewStore extends ChangeNotifier {
 
   final Map<int, Review> _mine = {};
   bool _serverEmpty = false;
+  Future<void>? _refreshInFlight;
 
   @visibleForTesting
   static void resetForTests() {
@@ -129,6 +130,37 @@ class ReviewStore extends ChangeNotifier {
       return;
     }
     await _maybeSeedServer();
+  }
+
+  /// Pull-to-refresh: refetches the user's reviews without seeding or
+  /// clearing first. Empty/failed responses keep current reviews.
+  Future<void> refresh() {
+    final inflight = _refreshInFlight;
+    if (inflight != null) return inflight;
+    if (!CustomerIdentity.networkEnabled) return Future<void>.value();
+    final future = _refreshRemote();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) _refreshInFlight = null;
+    });
+  }
+
+  Future<void> _refreshRemote() async {
+    try {
+      final remote = await api.ReviewRepo().list();
+      if (remote == null || remote.isEmpty) return;
+      _mine.clear();
+      for (final e in remote) {
+        if (e is! Map<String, dynamic>) continue;
+        final r = _fromRow(e);
+        final id = (e['productId'] as num?)?.toInt();
+        if (id != null) _mine[id] = r;
+      }
+      notifyListeners();
+      await _persist();
+    } catch (_) {
+      // Offline — keep the reviews already on screen.
+    }
   }
 
   Future<void> _persist() async {

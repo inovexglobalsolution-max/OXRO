@@ -1,3 +1,4 @@
+import 'package:oxro/app/widgets/oxro_pull_to_refresh.dart';
 import 'package:flutter/material.dart';
 
 import 'package:oxro/app/data/food_media.dart';
@@ -231,9 +232,12 @@ class _ProductDetailScreenState extends State<ProductDetailScreen>
           child: Column(
             children: [
               Expanded(
-                child: SingleChildScrollView(
-                  key: const ValueKey('pdp_scroll'),
-                  child: Column(
+                child: OxroPullToRefresh(
+                  onRefresh: () => ReviewStore.instance.refresh(),
+                  child: SingleChildScrollView(
+                    key: const ValueKey('pdp_scroll'),
+                    physics: const AlwaysScrollableScrollPhysics(),
+                    child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
                       _gallery(context, p),
@@ -744,8 +748,9 @@ class _ProductDetailScreenState extends State<ProductDetailScreen>
                             ),
                           ),
                         ),
-                      SizedBox(height: context.rs(16)),
-                    ],
+                        SizedBox(height: context.rs(16)),
+                      ],
+                    ),
                   ),
                 ),
               ),

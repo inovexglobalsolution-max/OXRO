@@ -101,11 +101,17 @@ class _MenuRequestsScreenState extends State<MenuRequestsScreen> {
         title: Text('Menu & Requests', style: DiningTokens.title(Colors.white)),
       ),
       body: SafeArea(
+        bottom: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 448),
             child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(context.padX, 12, context.padX, 24),
+              padding: EdgeInsets.fromLTRB(
+                context.padX,
+                12,
+                context.padX,
+                DiningTokens.scrollBottom(context),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

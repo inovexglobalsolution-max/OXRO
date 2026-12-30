@@ -140,6 +140,8 @@ class ReservationStore extends ChangeNotifier {
 
   final List<Reservation> _reservations = [];
 
+  Future<void>? _refreshInFlight;
+
   List<Reservation> get all => List.unmodifiable(_reservations);
 
   Reservation? get latest => _reservations.isEmpty ? null : _reservations.first;
@@ -224,6 +226,75 @@ class ReservationStore extends ChangeNotifier {
     } catch (_) {
       // Offline / server error — keep local only.
       notifyListeners();
+    }
+  }
+
+  /// Pull-to-refresh: refetches server bookings and merges them
+  /// (server rows win on id collision, newest first, top 20) exactly
+  /// like [load]'s remote half — without re-reading prefs or clearing
+  /// first. On failure the reservations on screen stay untouched.
+  Future<void> refresh() {
+    final inflight = _refreshInFlight;
+    if (inflight != null) return inflight;
+    if (!CustomerIdentity.networkEnabled) return Future<void>.value();
+    final future = _refreshRemote();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) _refreshInFlight = null;
+    });
+  }
+
+  Future<void> _refreshRemote() async {
+    try {
+      final remote = await BookingRepo().list();
+      if (remote == null) return;
+      final merged = <String, Reservation>{};
+      for (final r in _reservations) {
+        merged[r.id] = r;
+      }
+      for (final e in remote) {
+        if (e is! Map) continue;
+        final id = (e['id'] as String?) ?? '';
+        if (id.isEmpty) continue;
+        final restaurantId = (e['restaurantId'] as String?) ?? '';
+        final info = DineoutRepo.byId(restaurantId);
+        final statusName =
+            (e['bookingStatus'] as String?)?.toLowerCase() ?? 'confirmed';
+        final status = statusName == 'cancelled'
+            ? ReservationStatus.cancelled
+            : (statusName == 'confirmed'
+                  ? ReservationStatus.confirmed
+                  : ReservationStatus.pending);
+        final createdRaw = e['createdAt'];
+        final createdMs = createdRaw is String
+            ? (DateTime.tryParse(createdRaw)?.millisecondsSinceEpoch ??
+                  DateTime.now().millisecondsSinceEpoch)
+            : DateTime.now().millisecondsSinceEpoch;
+        merged[id] = Reservation(
+          id: id,
+          restaurantId: restaurantId,
+          restaurantName:
+              info?.name ??
+              (restaurantId.isEmpty ? 'Reservation' : restaurantId),
+          restaurantArea: info?.area ?? '',
+          imageUrl: info?.imageUrl ?? '',
+          distanceKm: info?.distanceKm ?? 0,
+          guests: (e['guests'] as num?)?.toInt() ?? 2,
+          slot: (e['slot'] as String?) ?? '',
+          date: (e['bookingDate'] as String?) ?? '',
+          status: status,
+          createdAtMs: createdMs,
+        );
+      }
+      final list = merged.values.toList()
+        ..sort((a, b) => b.createdAtMs.compareTo(a.createdAtMs));
+      _reservations
+        ..clear()
+        ..addAll(list.take(20));
+      await _persist().timeout(const Duration(seconds: 2), onTimeout: () {});
+      notifyListeners();
+    } catch (_) {
+      // Offline / server error — keep the reservations on screen.
     }
   }
 

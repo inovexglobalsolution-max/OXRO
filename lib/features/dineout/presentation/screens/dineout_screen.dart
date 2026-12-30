@@ -10,6 +10,7 @@ import 'package:oxro/features/dineout/data/dineout_repo.dart';
 import 'package:oxro/features/dineout/presentation/screens/dineout_detail_screen.dart';
 import 'package:oxro/features/dineout/presentation/screens/reservations_screen.dart';
 import 'package:oxro/features/dineout/presentation/widgets/dineout_card.dart';
+import 'package:oxro/features/dineout/presentation/widgets/dining_ui.dart';
 
 class DineoutScreen extends StatefulWidget {
   const DineoutScreen({super.key});
@@ -604,7 +605,7 @@ class _DineoutScreenState extends State<DineoutScreen>
                       context.padX,
                       0,
                       context.padX,
-                      24,
+                      DiningTokens.scrollBottom(context),
                     ),
                     sliver: SliverList.separated(
                       itemCount: results.length,

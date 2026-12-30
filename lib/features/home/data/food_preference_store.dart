@@ -30,6 +30,7 @@ class FoodPreferenceStore extends ChangeNotifier {
 
   bool _enabled = false;
   FoodPreference _preference = FoodPreference.veg;
+  Future<void>? _refreshInFlight;
 
   bool get enabled => _enabled;
   FoodPreference get preference => _preference;
@@ -83,6 +84,36 @@ class FoodPreferenceStore extends ChangeNotifier {
       }
     } catch (_) {
       // Offline — the local preference stays authoritative.
+    }
+  }
+
+  /// Pull-to-refresh: applies the server preference only when it is
+  /// explicitly enabled there. Never seeds, never clears the local
+  /// choice on failure.
+  Future<void> refresh() {
+    final inflight = _refreshInFlight;
+    if (inflight != null) return inflight;
+    if (!CustomerIdentity.networkEnabled) return Future<void>.value();
+    final future = _refreshRemote();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) _refreshInFlight = null;
+    });
+  }
+
+  Future<void> _refreshRemote() async {
+    try {
+      final remote = await ProfileRepo().fetchPreferences();
+      if (remote == null || remote['enabled'] != true) return;
+      final next = remote['preference'] == 'nonveg'
+          ? FoodPreference.nonVeg
+          : FoodPreference.veg;
+      if (_enabled && _preference == next) return;
+      _enabled = true;
+      _preference = next;
+      notifyListeners();
+    } catch (_) {
+      // Offline — keep the preference already on screen.
     }
   }
 

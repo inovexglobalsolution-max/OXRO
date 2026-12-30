@@ -93,6 +93,7 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
       key: const ValueKey('reservation_success_screen'),
       backgroundColor: DiningTokens.surface,
       body: SafeArea(
+        bottom: false,
         child: Stack(
           children: [
             Center(
@@ -103,7 +104,7 @@ class _ReservationSuccessScreenState extends State<ReservationSuccessScreen>
                     context.padX,
                     short ? 44 : 52,
                     context.padX,
-                    12,
+                    DiningTokens.scrollBottom(context),
                   ),
                   child: FadeTransition(
                     opacity: _fade,

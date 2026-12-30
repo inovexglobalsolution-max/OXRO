@@ -20,6 +20,8 @@ class OrderRatingStore extends ChangeNotifier {
 
   final Map<String, OrderRating> _mine = {};
 
+  Future<void>? _refreshInFlight;
+
   @visibleForTesting
   static void resetForTests() {
     instance._mine.clear();
@@ -58,6 +60,36 @@ class OrderRatingStore extends ChangeNotifier {
       notifyListeners();
     } catch (_) {
       // Best-effort cache only.
+    }
+  }
+
+  /// Pull-to-refresh: refetches ratings without clearing the cache
+  /// first. Empty/failed responses keep the ratings already shown.
+  Future<void> refresh() {
+    final inflight = _refreshInFlight;
+    if (inflight != null) return inflight;
+    if (!CustomerIdentity.networkEnabled) return Future<void>.value();
+    final future = _refreshRemote();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) _refreshInFlight = null;
+    });
+  }
+
+  Future<void> _refreshRemote() async {
+    try {
+      final remote = await api.OrderRatingRepo().list();
+      if (remote == null || remote.isEmpty) return;
+      _mine.clear();
+      for (final e in remote) {
+        if (e is! Map<String, dynamic>) continue;
+        final r = OrderRating.fromJson(e);
+        if (r.orderId.isNotEmpty) _mine[r.orderId] = r;
+      }
+      notifyListeners();
+      await _persist();
+    } catch (_) {
+      // Offline — keep the ratings already on screen.
     }
   }
 

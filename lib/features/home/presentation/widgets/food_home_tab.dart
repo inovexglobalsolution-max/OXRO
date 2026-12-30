@@ -8,6 +8,7 @@ import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/adjusted_rating.dart';
+import 'package:oxro/app/widgets/oxro_pull_to_refresh.dart';
 import 'package:oxro/app/widgets/animated_search_hint.dart';
 import 'package:oxro/app/widgets/filter_chip_row.dart';
 import 'package:oxro/app/widgets/food_image.dart';
@@ -25,6 +26,7 @@ import 'package:oxro/features/home/presentation/widgets/dish_spotlight.dart';
 import 'package:oxro/features/home/presentation/widgets/oxro_promo_hero.dart';
 import 'package:oxro/features/home/presentation/widgets/schedule_sheet.dart';
 import 'package:oxro/features/location/data/geo_store.dart';
+import 'package:oxro/features/offers/data/offer_store.dart';
 import 'package:oxro/features/orders/data/order_store.dart';
 import 'package:oxro/features/restaurants/data/restaurant.dart';
 import 'package:oxro/features/restaurants/data/restaurant_repo.dart';
@@ -315,16 +317,27 @@ class FoodHomeTabState extends State<FoodHomeTab>
     for (final r in RestaurantRepo.topRated.take(3)) ...r.dishes.take(2),
   ]);
 
+  /// Pull-to-refresh: refreshes offers + food preference from the
+  /// backend without touching filters, schedule, or scroll state.
+  Future<void> _refreshHome() async {
+    await Future.wait([
+      OfferStore.instance.refresh(),
+      FoodPreferenceStore.instance.refresh(),
+    ]);
+  }
+
   @override
   Widget build(BuildContext context) {
     final feed = _feed;
     final repeats = _repeatItems;
     final fastDishes = _fastDishes();
     final heroColors = _heroSlide.colors;
-    return CustomScrollView(
-      key: const ValueKey('home_scroll'),
-      controller: _scrollCtrl,
-      slivers: [
+    return OxroPullToRefresh(
+      onRefresh: _refreshHome,
+      child: CustomScrollView(
+        key: const ValueKey('home_scroll'),
+        controller: _scrollCtrl,
+        slivers: [
         SliverAppBar(
           pinned: true,
           toolbarHeight: 124,
@@ -567,6 +580,7 @@ class FoodHomeTabState extends State<FoodHomeTab>
         ),
         const SliverToBoxAdapter(child: SizedBox(height: 112)),
       ],
+      ),
     );
   }
 

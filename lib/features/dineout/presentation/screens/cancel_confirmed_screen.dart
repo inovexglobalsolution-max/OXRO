@@ -54,11 +54,17 @@ class _CancelConfirmedScreenState extends State<CancelConfirmedScreen>
       key: const ValueKey('cancel_confirmed_screen'),
       backgroundColor: DiningTokens.surface,
       body: SafeArea(
+        bottom: false,
         child: Center(
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 448),
             child: SingleChildScrollView(
-              padding: EdgeInsets.fromLTRB(context.padX, 16, context.padX, 24),
+              padding: EdgeInsets.fromLTRB(
+                context.padX,
+                16,
+                context.padX,
+                DiningTokens.scrollBottom(context),
+              ),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [

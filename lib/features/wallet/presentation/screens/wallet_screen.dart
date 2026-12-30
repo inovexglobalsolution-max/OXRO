@@ -6,6 +6,7 @@ import 'package:oxro_pricing/oxro_pricing.dart';
 
 import 'package:oxro/app/api/customer_identity.dart';
 
+import 'package:oxro/app/widgets/oxro_pull_to_refresh.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
 
 import 'package:oxro/app/widgets/payment_route_sheet.dart';
@@ -220,52 +221,56 @@ class _WalletScreenState extends State<WalletScreen>
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 520),
 
-            child: CustomScrollView(
-              key: const ValueKey('wallet_scroll'),
+            child: OxroPullToRefresh(
+              onRefresh: () => WalletStore.instance.refresh(),
+              child: CustomScrollView(
+                key: const ValueKey('wallet_scroll'),
+                physics: const AlwaysScrollableScrollPhysics(),
+                keyboardDismissBehavior:
+                    ScrollViewKeyboardDismissBehavior.onDrag,
 
-              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+                slivers: [
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
 
-              slivers: [
-                SliverPadding(
-                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 28),
+                    sliver: SliverToBoxAdapter(
+                      child: ListenableBuilder(
+                        listenable: WalletStore.instance,
 
-                  sliver: SliverToBoxAdapter(
-                    child: ListenableBuilder(
-                      listenable: WalletStore.instance,
+                        builder: (context, _) {
+                          final store = WalletStore.instance;
 
-                      builder: (context, _) {
-                        final store = WalletStore.instance;
+                          final txs = store.txs;
 
-                        final txs = store.txs;
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
 
-                        return Column(
-                          crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              _buildHeader(context),
 
-                          children: [
-                            _buildHeader(context),
+                              const SizedBox(height: 20),
 
-                            const SizedBox(height: 20),
+                              _buildWalletCard(context, store.balancePaise),
 
-                            _buildWalletCard(context, store.balancePaise),
+                              const SizedBox(height: 24),
 
-                            const SizedBox(height: 24),
+                              _buildTopUpSection(),
 
-                            _buildTopUpSection(),
+                              const SizedBox(height: 28),
 
-                            const SizedBox(height: 28),
+                              _buildTransactions(context, txs),
 
-                            _buildTransactions(context, txs),
+                              const SizedBox(height: 24),
 
-                            const SizedBox(height: 24),
-
-                            _buildNoteCard(),
-                          ],
-                        );
-                      },
+                              _buildNoteCard(),
+                            ],
+                          );
+                        },
+                      ),
                     ),
                   ),
-                ),
-              ],
+                ],
+              ),
             ),
           ),
         ),

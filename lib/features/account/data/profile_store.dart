@@ -52,6 +52,8 @@ class ProfileStore extends ChangeNotifier {
   bool _loaded = false;
   bool _welcomeShown = false;
 
+  Future<void>? _refreshInFlight;
+
   String? get name => _name;
   String? get email => _email;
   String? get phone => _phone;
@@ -164,6 +166,56 @@ class ProfileStore extends ChangeNotifier {
         // Offline — the local profile stays authoritative.
       }
     }());
+  }
+
+  /// Pull-to-refresh: fetches the remote profile and merges only
+  /// non-empty fields into the current profile. Never reads prefs
+  /// over unsaved edits, never pushes on refresh, and never touches
+  /// onboarding/welcome/avatar/auth state.
+  Future<void> refresh() {
+    final inflight = _refreshInFlight;
+    if (inflight != null) return inflight;
+    if (!CustomerIdentity.networkEnabled) return Future<void>.value();
+    final future = _refreshRemote();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) _refreshInFlight = null;
+    });
+  }
+
+  Future<void> _refreshRemote() async {
+    try {
+      final remote = await ProfileRepo().fetchProfile();
+      if (remote == null) return;
+      final remoteEmpty =
+          (((remote['name'] as String?) ?? '').trim().isEmpty &&
+          ((remote['email'] as String?) ?? '').trim().isEmpty &&
+          ((remote['phone'] as String?) ?? '').trim().isEmpty);
+      if (remoteEmpty) return;
+      final p = await SharedPreferences.getInstance();
+      var changed = false;
+      final n = remote['name'];
+      final e = remote['email'];
+      final ph = remote['phone'];
+      if (n is String && n.trim().isNotEmpty && _name != n.trim()) {
+        _name = n.trim();
+        await p.setString(_kName, _name!);
+        changed = true;
+      }
+      if (e is String && e.trim().isNotEmpty && _email != e.trim()) {
+        _email = e.trim();
+        await p.setString(_kEmail, _email!);
+        changed = true;
+      }
+      if (ph is String && ph.trim().isNotEmpty && _phone != ph.trim()) {
+        _phone = ph.trim();
+        await p.setString(_kPhone, _phone!);
+        changed = true;
+      }
+      if (changed) notifyListeners();
+    } catch (_) {
+      // Offline — keep the profile already on screen.
+    }
   }
 
   static Future<bool> _pushProfile(Map<String, dynamic> data) async {

@@ -72,7 +72,7 @@ class ReservationTrackingScreen extends StatelessWidget {
                       context.padX,
                       4,
                       context.padX,
-                      24,
+                      DiningTokens.scrollBottom(context),
                     ),
                     children: [
                       _bookingCard(context, r),

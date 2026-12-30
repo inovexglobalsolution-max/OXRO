@@ -114,6 +114,7 @@ class AddressStore extends ChangeNotifier {
   final Map<String, Address> _items = {};
   String? _defaultId;
   bool _serverEmpty = false;
+  Future<void>? _refreshInFlight;
 
   static String _normalizeForSignature(String value) =>
       value.trim().toLowerCase().replaceAll(RegExp(r'\s+'), ' ');
@@ -212,6 +213,44 @@ class AddressStore extends ChangeNotifier {
       // Best-effort cache only.
     }
     await _maybeSeedServer();
+  }
+
+  /// Pull-to-refresh: refetches addresses without seeding or clearing
+  /// first. Empty/failed responses keep the saved addresses and the
+  /// current default selection.
+  Future<void> refresh() {
+    final inflight = _refreshInFlight;
+    if (inflight != null) return inflight;
+    if (!CustomerIdentity.networkEnabled) return Future<void>.value();
+    final future = _refreshRemote();
+    _refreshInFlight = future;
+    return future.whenComplete(() {
+      if (identical(_refreshInFlight, future)) _refreshInFlight = null;
+    });
+  }
+
+  Future<void> _refreshRemote() async {
+    try {
+      final data = await AddressRepo().fetchAddresses();
+      if (data == null) return;
+      final items = data['addresses'];
+      if (items is! List || items.isEmpty) return;
+      _items.clear();
+      for (final e in items) {
+        if (e is! Map<String, dynamic>) continue;
+        final a = _fromMap(e);
+        if (a.id.isEmpty) continue;
+        _items[a.id] = a;
+      }
+      final def = data['defaultId'] as String?;
+      _defaultId = def != null && _items.containsKey(def)
+          ? def
+          : (_items.isEmpty ? null : _items.keys.first);
+      await _persist();
+      notifyListeners();
+    } catch (_) {
+      // Offline — keep the addresses already on screen.
+    }
   }
 
   /// Pushes locally cached addresses to an empty server so data saved

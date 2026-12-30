@@ -5,6 +5,7 @@ import 'package:oxro/app/router/oxro_routes.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/food_image.dart';
+import 'package:oxro/app/widgets/oxro_pull_to_refresh.dart';
 import 'package:oxro/features/categories/data/category_style.dart';
 import 'package:oxro/features/categories/presentation/screens/sub_category_screen.dart';
 import 'package:oxro/features/search/presentation/screens/search_screen.dart';
@@ -51,105 +52,119 @@ class _CategoriesScreenState extends State<CategoriesScreen>
       backgroundColor: Colors.white,
       body: SafeArea(
         bottom: false,
-        child: CustomScrollView(
-          slivers: [
-            SliverAppBar(
-              pinned: true,
-              backgroundColor: Colors.white,
-              elevation: 0,
-              leading: IconButton(
-                onPressed:
-                    widget.onBack ?? () => Navigator.of(context).maybePop(),
-                icon: const Icon(Icons.arrow_back, color: OxroColors.charcoal),
-              ),
-              title: Row(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  const Flexible(
-                    child: Text(
-                      'All Categories',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        fontSize: 17,
-                        fontWeight: FontWeight.w800,
-                        color: OxroColors.charcoal,
+        child: OxroPullToRefresh(
+          // Static catalogue — indicator completes without touching state.
+          onRefresh: () async {},
+          child: CustomScrollView(
+            slivers: [
+              SliverAppBar(
+                pinned: true,
+                backgroundColor: Colors.white,
+                elevation: 0,
+                leading: IconButton(
+                  onPressed:
+                      widget.onBack ?? () => Navigator.of(context).maybePop(),
+                  icon: const Icon(
+                    Icons.arrow_back,
+                    color: OxroColors.charcoal,
+                  ),
+                ),
+                title: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    const Flexible(
+                      child: Text(
+                        'All Categories',
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          fontSize: 17,
+                          fontWeight: FontWeight.w800,
+                          color: OxroColors.charcoal,
+                        ),
                       ),
                     ),
-                  ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 3,
+                    const SizedBox(width: 8),
+                    Container(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 8,
+                        vertical: 3,
+                      ),
+                      decoration: BoxDecoration(
+                        gradient: OxroColors.gradient,
+                        borderRadius: BorderRadius.circular(8),
+                      ),
+                      child: Text(
+                        '${homeCategories.length}',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w800,
+                          color: Colors.white,
+                        ),
+                      ),
                     ),
-                    decoration: BoxDecoration(
-                      gradient: OxroColors.gradient,
-                      borderRadius: BorderRadius.circular(8),
-                    ),
-                    child: Text(
-                      '${homeCategories.length}',
-                      style: const TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w800,
-                        color: Colors.white,
+                  ],
+                ),
+                actions: [
+                  Padding(
+                    padding: const EdgeInsets.only(right: 8),
+                    child: IconButton(
+                      onPressed: () =>
+                          pushScreen(context, const SearchScreen()),
+                      style: IconButton.styleFrom(
+                        backgroundColor: OxroColors.pageBg,
+                        shape: RoundedRectangleBorder(
+                          borderRadius: BorderRadius.circular(12),
+                          side: const BorderSide(color: OxroColors.border),
+                        ),
+                      ),
+                      icon: const Icon(
+                        Icons.search,
+                        color: OxroColors.charcoal,
                       ),
                     ),
                   ),
                 ],
               ),
-              actions: [
-                Padding(
-                  padding: const EdgeInsets.only(right: 8),
-                  child: IconButton(
-                    onPressed: () => pushScreen(context, const SearchScreen()),
-                    style: IconButton.styleFrom(
-                      backgroundColor: OxroColors.pageBg,
-                      shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        side: const BorderSide(color: OxroColors.border),
+              SliverPadding(
+                padding: EdgeInsets.fromLTRB(
+                  context.padX,
+                  context.rs(6),
+                  context.padX,
+                  context.rs(20),
+                ),
+                sliver: SliverGrid(
+                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
+                    crossAxisCount: cols,
+                    mainAxisSpacing: context.rs(12),
+                    crossAxisSpacing: context.rs(12),
+                    childAspectRatio: 1.02,
+                  ),
+                  delegate: SliverChildBuilderDelegate(
+                    (ctx, i) => _entrance(
+                      i,
+                      _CatCard(
+                        cat: homeCategories[i],
+                        index: i,
+                        onTap: () {
+                          final cat = homeCategories[i];
+                          if (widget.onOpen != null) {
+                            widget.onOpen!(cat);
+                          } else {
+                            pushScreen(
+                              context,
+                              SubCategoryScreen(category: cat),
+                            );
+                          }
+                        },
                       ),
                     ),
-                    icon: const Icon(Icons.search, color: OxroColors.charcoal),
+                    childCount: homeCategories.length,
                   ),
                 ),
-              ],
-            ),
-            SliverPadding(
-              padding: EdgeInsets.fromLTRB(
-                context.padX,
-                context.rs(6),
-                context.padX,
-                context.rs(20),
               ),
-              sliver: SliverGrid(
-                gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                  crossAxisCount: cols,
-                  mainAxisSpacing: context.rs(12),
-                  crossAxisSpacing: context.rs(12),
-                  childAspectRatio: 1.02,
-                ),
-                delegate: SliverChildBuilderDelegate(
-                  (ctx, i) => _entrance(
-                    i,
-                    _CatCard(
-                      cat: homeCategories[i],
-                      index: i,
-                      onTap: () {
-                        final cat = homeCategories[i];
-                        if (widget.onOpen != null) {
-                          widget.onOpen!(cat);
-                        } else {
-                          pushScreen(context, SubCategoryScreen(category: cat));
-                        }
-                      },
-                    ),
-                  ),
-                  childCount: homeCategories.length,
-                ),
-              ),
-            ),
-          ],
+            ],
+          ),
         ),
       ),
     );

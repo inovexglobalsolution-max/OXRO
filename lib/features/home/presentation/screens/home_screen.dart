@@ -8,6 +8,7 @@ import 'package:oxro/app/router/route_observer.dart';
 import 'package:oxro/app/theme/app_colors.dart';
 import 'package:oxro/app/theme/responsive.dart';
 import 'package:oxro/app/widgets/add_button.dart';
+import 'package:oxro/app/widgets/oxro_pull_to_refresh.dart';
 import 'package:oxro/app/widgets/oxro_snack.dart';
 import 'package:oxro/app/widgets/press_scale.dart';
 import 'package:oxro/app/widgets/product_share.dart';
@@ -38,6 +39,7 @@ import 'package:oxro/app/widgets/oxro_bottom_nav.dart';
 import 'package:oxro/features/home/presentation/widgets/active_order_banner.dart';
 import 'package:oxro/features/home/presentation/widgets/food_home_tab.dart';
 import 'package:oxro/features/home/presentation/widgets/welcome_popup.dart';
+import 'package:oxro/features/home/data/food_preference_store.dart';
 import 'package:oxro/features/home/data/home_data.dart';
 import 'package:oxro/features/listing/data/product_repo.dart';
 import 'package:oxro/features/listing/presentation/screens/product_listing_screen.dart';
@@ -343,6 +345,15 @@ class _HomeScreenState extends State<HomeScreen>
 
   /// Every re-entry to Home starts from the very top — never restored
   /// offset. Only fires on leave → return, never during normal scrolling.
+  /// Pull-to-refresh (legacy home): refreshes offers + food
+  /// preference without touching feed/scroll state.
+  Future<void> _refreshLegacyHome() async {
+    await Future.wait([
+      OfferStore.instance.refresh(),
+      FoodPreferenceStore.instance.refresh(),
+    ]);
+  }
+
   void _resetHomeScroll() {
     _foodHomeKey.currentState?.resetScroll();
     if (_homeScroll.hasClients && _homeScroll.offset != 0) {
@@ -851,777 +862,723 @@ class _HomeScreenState extends State<HomeScreen>
             ),
           ),
         ),
-        CustomScrollView(
-          key: const ValueKey('home_scroll'),
-          controller: _homeScroll,
-          slivers: [
-            // Sticky search header (royal-blue over wash, solid on scroll).
-            SliverAppBar(
-              pinned: true,
-              backgroundColor: _scrolled
-                  ? const Color(0xFFD3E0F5)
-                  : Colors.transparent,
-              elevation: _scrolled ? 4 : 0,
-              shadowColor: OxroColors.royalBlue.withValues(alpha: 0.12),
-              toolbarHeight: 134,
-              titleSpacing: 0,
-              title: Padding(
-                padding: EdgeInsets.symmetric(horizontal: context.padX),
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  children: [
-                    // Greeting above the address row.
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: ListenableBuilder(
-                        listenable: ProfileStore.instance,
-                        builder: (context, _) {
-                          final prof = ProfileStore.instance;
-                          final greet = prof.isLoggedIn
-                              ? 'Welcome back, ${prof.displayName} 👋'
-                              : 'Welcome to OXRO 👋';
-                          return Text(
-                            greet,
-                            key: const ValueKey('welcome_greet'),
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: OxroColors.muted,
-                            ),
-                          );
-                        },
-                      ),
-                    ),
-                    const SizedBox(height: 2),
-                    // Row 1: address + wallet + profile.
-                    Row(
-                      children: [
-                        Expanded(
-                          child: GestureDetector(
-                            key: const ValueKey('address_row'),
-                            onTap: () => pushScreen(
-                              context,
-                              const AddressSelectionScreen(manageMode: true),
-                            ),
-                            behavior: HitTestBehavior.opaque,
-                            child: const Row(
-                              children: [
-                                Icon(
-                                  Icons.location_on_outlined,
-                                  size: 18,
-                                  color: OxroColors.buttonBlue,
-                                ),
-                                SizedBox(width: 4),
-                                Flexible(
-                                  child: Text(
-                                    'HOME - Chennai, 80 feet road',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: 14,
-                                      fontWeight: FontWeight.w700,
-                                      color: OxroColors.dark,
-                                    ),
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.keyboard_arrow_down,
-                                  size: 18,
-                                  color: OxroColors.muted,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ),
-                        const SizedBox(width: 8),
-                        ListenableBuilder(
-                          listenable: WalletStore.instance,
+        OxroPullToRefresh(
+          onRefresh: _refreshLegacyHome,
+          child: CustomScrollView(
+            key: const ValueKey('home_scroll'),
+            controller: _homeScroll,
+            slivers: [
+              // Sticky search header (royal-blue over wash, solid on scroll).
+              SliverAppBar(
+                pinned: true,
+                backgroundColor: _scrolled
+                    ? const Color(0xFFD3E0F5)
+                    : Colors.transparent,
+                elevation: _scrolled ? 4 : 0,
+                shadowColor: OxroColors.royalBlue.withValues(alpha: 0.12),
+                toolbarHeight: 134,
+                titleSpacing: 0,
+                title: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: context.padX),
+                  child: Column(
+                    mainAxisAlignment: MainAxisAlignment.center,
+                    children: [
+                      // Greeting above the address row.
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: ListenableBuilder(
+                          listenable: ProfileStore.instance,
                           builder: (context, _) {
-                            final bal = WalletStore.instance.balance;
-                            return GestureDetector(
-                              key: const ValueKey('wallet_pill'),
-                              onTap: () =>
-                                  pushScreen(context, const WalletScreen()),
-                              behavior: HitTestBehavior.opaque,
-                              child: Container(
-                                padding: const EdgeInsets.symmetric(
-                                  horizontal: 10,
-                                  vertical: 7,
-                                ),
-                                decoration: BoxDecoration(
-                                  color: Colors.white,
-                                  borderRadius: BorderRadius.circular(12),
-                                  border: Border.all(color: OxroColors.border),
-                                  boxShadow: [
-                                    BoxShadow(
-                                      color: OxroColors.royalBlue.withValues(
-                                        alpha: 0.06,
-                                      ),
-                                      blurRadius: 8,
-                                      offset: const Offset(0, 2),
-                                    ),
-                                  ],
-                                ),
-                                child: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    const Icon(
-                                      Icons.account_balance_wallet_outlined,
-                                      size: 16,
-                                      color: OxroColors.buttonBlue,
-                                    ),
-                                    const SizedBox(width: 4),
-                                    Text(
-                                      Product.inr(bal),
-                                      key: const ValueKey('wallet_balance'),
-                                      style: const TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w800,
-                                        color: OxroColors.dark,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                            final prof = ProfileStore.instance;
+                            final greet = prof.isLoggedIn
+                                ? 'Welcome back, ${prof.displayName} 👋'
+                                : 'Welcome to OXRO 👋';
+                            return Text(
+                              greet,
+                              key: const ValueKey('welcome_greet'),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w600,
+                                color: OxroColors.muted,
                               ),
                             );
                           },
                         ),
-                        const SizedBox(width: 8),
-                        GestureDetector(
-                          key: const ValueKey('profile_btn'),
-                          onTap: () => _switchTab(4),
-                          behavior: HitTestBehavior.opaque,
-                          child: Container(
-                            width: 38,
-                            height: 38,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              color: Colors.white,
-                              shape: BoxShape.circle,
-                              border: Border.all(color: OxroColors.border),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: OxroColors.royalBlue.withValues(
-                                    alpha: 0.06,
+                      ),
+                      const SizedBox(height: 2),
+                      // Row 1: address + wallet + profile.
+                      Row(
+                        children: [
+                          Expanded(
+                            child: GestureDetector(
+                              key: const ValueKey('address_row'),
+                              onTap: () => pushScreen(
+                                context,
+                                const AddressSelectionScreen(manageMode: true),
+                              ),
+                              behavior: HitTestBehavior.opaque,
+                              child: const Row(
+                                children: [
+                                  Icon(
+                                    Icons.location_on_outlined,
+                                    size: 18,
+                                    color: OxroColors.buttonBlue,
                                   ),
-                                  blurRadius: 8,
-                                  offset: const Offset(0, 2),
-                                ),
-                              ],
-                            ),
-                            child: const ProfileAvatar(
-                              size: 38,
-                              backgroundColor: Colors.transparent,
-                              fallback: Icon(
-                                Icons.person_outline,
-                                size: 20,
-                                color: OxroColors.dark,
+                                  SizedBox(width: 4),
+                                  Flexible(
+                                    child: Text(
+                                      'HOME - Chennai, 80 feet road',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: 14,
+                                        fontWeight: FontWeight.w700,
+                                        color: OxroColors.dark,
+                                      ),
+                                    ),
+                                  ),
+                                  Icon(
+                                    Icons.keyboard_arrow_down,
+                                    size: 18,
+                                    color: OxroColors.muted,
+                                  ),
+                                ],
                               ),
                             ),
                           ),
-                        ),
-                      ],
-                    ),
-                    SizedBox(height: context.rs(8)),
-                    // Row 2: bigger search (full width) + working mic.
-                    Row(
-                      children: [
-                        Expanded(
-                          child: GestureDetector(
-                            onTap: () =>
-                                pushScreen(context, const SearchScreen()),
+                          const SizedBox(width: 8),
+                          ListenableBuilder(
+                            listenable: WalletStore.instance,
+                            builder: (context, _) {
+                              final bal = WalletStore.instance.balance;
+                              return GestureDetector(
+                                key: const ValueKey('wallet_pill'),
+                                onTap: () =>
+                                    pushScreen(context, const WalletScreen()),
+                                behavior: HitTestBehavior.opaque,
+                                child: Container(
+                                  padding: const EdgeInsets.symmetric(
+                                    horizontal: 10,
+                                    vertical: 7,
+                                  ),
+                                  decoration: BoxDecoration(
+                                    color: Colors.white,
+                                    borderRadius: BorderRadius.circular(12),
+                                    border: Border.all(
+                                      color: OxroColors.border,
+                                    ),
+                                    boxShadow: [
+                                      BoxShadow(
+                                        color: OxroColors.royalBlue.withValues(
+                                          alpha: 0.06,
+                                        ),
+                                        blurRadius: 8,
+                                        offset: const Offset(0, 2),
+                                      ),
+                                    ],
+                                  ),
+                                  child: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      const Icon(
+                                        Icons.account_balance_wallet_outlined,
+                                        size: 16,
+                                        color: OxroColors.buttonBlue,
+                                      ),
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        Product.inr(bal),
+                                        key: const ValueKey('wallet_balance'),
+                                        style: const TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w800,
+                                          color: OxroColors.dark,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
+                              );
+                            },
+                          ),
+                          const SizedBox(width: 8),
+                          GestureDetector(
+                            key: const ValueKey('profile_btn'),
+                            onTap: () => _switchTab(4),
+                            behavior: HitTestBehavior.opaque,
                             child: Container(
-                              height: 52,
-                              padding: const EdgeInsets.symmetric(
-                                horizontal: 14,
-                              ),
+                              width: 38,
+                              height: 38,
+                              alignment: Alignment.center,
                               decoration: BoxDecoration(
                                 color: Colors.white,
-                                borderRadius: BorderRadius.circular(16),
+                                shape: BoxShape.circle,
                                 border: Border.all(color: OxroColors.border),
                                 boxShadow: [
                                   BoxShadow(
                                     color: OxroColors.royalBlue.withValues(
-                                      alpha: 0.07,
+                                      alpha: 0.06,
+                                    ),
+                                    blurRadius: 8,
+                                    offset: const Offset(0, 2),
+                                  ),
+                                ],
+                              ),
+                              child: const ProfileAvatar(
+                                size: 38,
+                                backgroundColor: Colors.transparent,
+                                fallback: Icon(
+                                  Icons.person_outline,
+                                  size: 20,
+                                  color: OxroColors.dark,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+                      SizedBox(height: context.rs(8)),
+                      // Row 2: bigger search (full width) + working mic.
+                      Row(
+                        children: [
+                          Expanded(
+                            child: GestureDetector(
+                              onTap: () =>
+                                  pushScreen(context, const SearchScreen()),
+                              child: Container(
+                                height: 52,
+                                padding: const EdgeInsets.symmetric(
+                                  horizontal: 14,
+                                ),
+                                decoration: BoxDecoration(
+                                  color: Colors.white,
+                                  borderRadius: BorderRadius.circular(16),
+                                  border: Border.all(color: OxroColors.border),
+                                  boxShadow: [
+                                    BoxShadow(
+                                      color: OxroColors.royalBlue.withValues(
+                                        alpha: 0.07,
+                                      ),
+                                      blurRadius: 10,
+                                      offset: const Offset(0, 3),
+                                    ),
+                                  ],
+                                ),
+                                child: Row(
+                                  children: [
+                                    const Icon(
+                                      Icons.search,
+                                      size: 20,
+                                      color: OxroColors.muted,
+                                    ),
+                                    const SizedBox(width: 10),
+                                    Expanded(
+                                      child: ValueListenableBuilder<String>(
+                                        valueListenable: _hintShown,
+                                        builder: (context, hint, _) {
+                                          return Text.rich(
+                                            TextSpan(
+                                              children: [
+                                                const TextSpan(
+                                                  text: 'Search ',
+                                                  style: TextStyle(
+                                                    fontSize: 14,
+                                                    color: OxroColors.muted,
+                                                  ),
+                                                ),
+                                                TextSpan(
+                                                  text: '"$hint"',
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    color: OxroColors.dark,
+                                                    fontWeight: FontWeight.w600,
+                                                  ),
+                                                ),
+                                                TextSpan(
+                                                  text: _hintCursor ? '▏' : ' ',
+                                                  style: const TextStyle(
+                                                    fontSize: 14,
+                                                    color:
+                                                        OxroColors.buttonBlue,
+                                                    fontWeight: FontWeight.w700,
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                            key: ValueKey(
+                                              'search_word_$_hintWord',
+                                            ),
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                          );
+                                        },
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          GestureDetector(
+                            key: const ValueKey('voice_btn'),
+                            onTap: () => _openVoiceSheet(context),
+                            behavior: HitTestBehavior.opaque,
+                            child: Container(
+                              width: 52,
+                              height: 52,
+                              alignment: Alignment.center,
+                              decoration: BoxDecoration(
+                                gradient: OxroColors.buttonBlueGradient,
+                                borderRadius: BorderRadius.circular(16),
+                                boxShadow: [
+                                  BoxShadow(
+                                    color: OxroColors.buttonBlue.withValues(
+                                      alpha: 0.28,
                                     ),
                                     blurRadius: 10,
                                     offset: const Offset(0, 3),
                                   ),
                                 ],
                               ),
-                              child: Row(
-                                children: [
-                                  const Icon(
-                                    Icons.search,
-                                    size: 20,
-                                    color: OxroColors.muted,
-                                  ),
-                                  const SizedBox(width: 10),
-                                  Expanded(
-                                    child: ValueListenableBuilder<String>(
-                                      valueListenable: _hintShown,
-                                      builder: (context, hint, _) {
-                                        return Text.rich(
-                                          TextSpan(
-                                            children: [
-                                              const TextSpan(
-                                                text: 'Search ',
-                                                style: TextStyle(
-                                                  fontSize: 14,
-                                                  color: OxroColors.muted,
-                                                ),
-                                              ),
-                                              TextSpan(
-                                                text: '"$hint"',
-                                                style: const TextStyle(
-                                                  fontSize: 14,
-                                                  color: OxroColors.dark,
-                                                  fontWeight: FontWeight.w600,
-                                                ),
-                                              ),
-                                              TextSpan(
-                                                text: _hintCursor ? '▏' : ' ',
-                                                style: const TextStyle(
-                                                  fontSize: 14,
-                                                  color: OxroColors.buttonBlue,
-                                                  fontWeight: FontWeight.w700,
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                          key: ValueKey(
-                                            'search_word_$_hintWord',
-                                          ),
-                                          maxLines: 1,
-                                          overflow: TextOverflow.ellipsis,
-                                        );
-                                      },
-                                    ),
-                                  ),
-                                ],
+                              child: const Icon(
+                                Icons.mic,
+                                size: 22,
+                                color: Colors.white,
                               ),
                             ),
                           ),
-                        ),
-                        const SizedBox(width: 10),
-                        GestureDetector(
-                          key: const ValueKey('voice_btn'),
-                          onTap: () => _openVoiceSheet(context),
-                          behavior: HitTestBehavior.opaque,
-                          child: Container(
-                            width: 52,
-                            height: 52,
-                            alignment: Alignment.center,
-                            decoration: BoxDecoration(
-                              gradient: OxroColors.buttonBlueGradient,
-                              borderRadius: BorderRadius.circular(16),
-                              boxShadow: [
-                                BoxShadow(
-                                  color: OxroColors.buttonBlue.withValues(
-                                    alpha: 0.28,
-                                  ),
-                                  blurRadius: 10,
-                                  offset: const Offset(0, 3),
-                                ),
-                              ],
-                            ),
-                            child: const Icon(
-                              Icons.mic,
-                              size: 22,
-                              color: Colors.white,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ],
+                        ],
+                      ),
+                    ],
+                  ),
                 ),
               ),
-            ),
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  if (widget.welcomeName != null)
-                    Padding(
-                      padding: EdgeInsets.fromLTRB(
-                        context.padX,
-                        context.rs(10),
-                        context.padX,
-                        0,
-                      ),
-                      child: _in(
-                        0.0,
-                        Container(
-                          width: double.infinity,
-                          padding: EdgeInsets.all(context.rs(12)),
-                          decoration: BoxDecoration(
-                            gradient: OxroColors.buttonBlueGradient,
-                            borderRadius: BorderRadius.circular(14),
-                          ),
-                          child: Text(
-                            'Welcome to OXRO, ${widget.welcomeName}! 🎉',
-                            style: TextStyle(
-                              fontSize: context.font(14),
-                              fontWeight: FontWeight.w700,
-                              color: Colors.white,
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    if (widget.welcomeName != null)
+                      Padding(
+                        padding: EdgeInsets.fromLTRB(
+                          context.padX,
+                          context.rs(10),
+                          context.padX,
+                          0,
+                        ),
+                        child: _in(
+                          0.0,
+                          Container(
+                            width: double.infinity,
+                            padding: EdgeInsets.all(context.rs(12)),
+                            decoration: BoxDecoration(
+                              gradient: OxroColors.buttonBlueGradient,
+                              borderRadius: BorderRadius.circular(14),
+                            ),
+                            child: Text(
+                              'Welcome to OXRO, ${widget.welcomeName}! 🎉',
+                              style: TextStyle(
+                                fontSize: context.font(14),
+                                fontWeight: FontWeight.w700,
+                                color: Colors.white,
+                              ),
                             ),
                           ),
                         ),
                       ),
-                    ),
-                  SizedBox(height: context.rs(12)),
-                  // Quick category rail (transparent — sits on the
-                  // merged golden wash above).
-                  _in(
-                    0.05,
-                    Container(
-                      width: double.infinity,
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            color: OxroColors.dark.withValues(alpha: 0.12),
-                            width: 1,
+                    SizedBox(height: context.rs(12)),
+                    // Quick category rail (transparent — sits on the
+                    // merged golden wash above).
+                    _in(
+                      0.05,
+                      Container(
+                        width: double.infinity,
+                        decoration: BoxDecoration(
+                          border: Border(
+                            bottom: BorderSide(
+                              color: OxroColors.dark.withValues(alpha: 0.12),
+                              width: 1,
+                            ),
                           ),
                         ),
-                      ),
-                      child: SizedBox(
-                        height: 80,
-                        child: ListView.separated(
-                          key: const ValueKey('home_quick_cats'),
-                          scrollDirection: Axis.horizontal,
-                          padding: EdgeInsets.fromLTRB(
-                            context.padX,
-                            6,
-                            context.padX,
-                            0,
-                          ),
-                          itemCount: homeCategories.length + 1,
-                          separatorBuilder: (_, _) => const SizedBox(width: 14),
-                          itemBuilder: (_, i) {
-                            final selected = _quickCat == i;
-                            final IconData icon = i == 0
-                                ? Icons.restaurant_menu_outlined
-                                : homeCategories[i - 1].icon;
-                            final String label = i == 0
-                                ? 'All'
-                                : homeCategories[i - 1].short;
-                            return GestureDetector(
-                              key: ValueKey('quick_cat_${i - 1}'),
-                              onTap: () {
-                                setState(() => _quickCat = i);
-                                if (i == 0) {
-                                  _switchTab(1);
-                                  return;
-                                }
-                                pushScreen(
-                                  context,
-                                  SubCategoryScreen(
-                                    category: homeCategories[i - 1],
-                                  ),
-                                );
-                              },
-                              behavior: HitTestBehavior.opaque,
-                              child: SizedBox(
-                                width: 56,
-                                child: Column(
-                                  mainAxisAlignment: MainAxisAlignment.start,
-                                  children: [
-                                    Icon(
-                                      icon,
-                                      size: 26,
-                                      color: OxroColors.dark,
-                                    ),
-                                    const SizedBox(height: 5),
-                                    Text(
-                                      label,
-                                      maxLines: 1,
-                                      overflow: TextOverflow.ellipsis,
-                                      textAlign: TextAlign.center,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: selected
-                                            ? FontWeight.w800
-                                            : FontWeight.w500,
-                                        color: OxroColors.dark,
-                                      ),
-                                    ),
-                                    const Spacer(),
-                                    AnimatedContainer(
-                                      duration: const Duration(
-                                        milliseconds: 200,
-                                      ),
-                                      curve: Curves.easeOutCubic,
-                                      height: 3,
-                                      width: selected ? 56 : 0,
-                                      decoration: BoxDecoration(
-                                        color: OxroColors.dark,
-                                        borderRadius: BorderRadius.circular(2),
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            );
-                          },
-                        ),
-                      ),
-                    ),
-                  ),
-                  SizedBox(height: context.rs(4)),
-                  // Sale carousel (auto-play).
-                  _in(
-                    0.1,
-                    Column(
-                      children: [
-                        // Food photo banners (8:3) with a bottom scrim
-                        // and title/sub/CTA overlay; gradient + icon
-                        // fallback on load failure.
-                        AspectRatio(
-                          aspectRatio: 2048 / 768,
-                          child: PageView.builder(
-                            controller: _bannerCtrl,
-                            itemCount: homeBanners.length,
-                            onPageChanged: (i) => setState(() => _banner = i),
+                        child: SizedBox(
+                          height: 80,
+                          child: ListView.separated(
+                            key: const ValueKey('home_quick_cats'),
+                            scrollDirection: Axis.horizontal,
+                            padding: EdgeInsets.fromLTRB(
+                              context.padX,
+                              6,
+                              context.padX,
+                              0,
+                            ),
+                            itemCount: homeCategories.length + 1,
+                            separatorBuilder: (_, _) =>
+                                const SizedBox(width: 14),
                             itemBuilder: (_, i) {
-                              final b = homeBanners[i];
-                              return AnimatedBuilder(
-                                animation: _bannerCtrl,
-                                builder: (context, _) {
-                                  double scale = 1.0;
-                                  if (_bannerCtrl.position.haveDimensions) {
-                                    final page = _bannerCtrl.page ?? 0;
-                                    scale = (1 - ((page - i).abs() * 0.08))
-                                        .clamp(0.9, 1.0);
+                              final selected = _quickCat == i;
+                              final IconData icon = i == 0
+                                  ? Icons.restaurant_menu_outlined
+                                  : homeCategories[i - 1].icon;
+                              final String label = i == 0
+                                  ? 'All'
+                                  : homeCategories[i - 1].short;
+                              return GestureDetector(
+                                key: ValueKey('quick_cat_${i - 1}'),
+                                onTap: () {
+                                  setState(() => _quickCat = i);
+                                  if (i == 0) {
+                                    _switchTab(1);
+                                    return;
                                   }
-                                  return Transform.scale(
-                                    scale: scale,
-                                    child: GestureDetector(
-                                      key: ValueKey('banner_cta_$i'),
-                                      onTap: () {
-                                        final ci =
-                                            bannerCategoryIndex[i %
-                                                bannerCategoryIndex.length];
-                                        // -1 sentinel: All-in-One
-                                        // opens the Categories tab.
-                                        if (ci < 0) {
-                                          _switchTab(1);
-                                          return;
-                                        }
-                                        pushScreen(
-                                          context,
-                                          SubCategoryScreen(
-                                            category: homeCategories[ci],
-                                          ),
-                                        );
-                                      },
-                                      behavior: HitTestBehavior.opaque,
-                                      child: Container(
-                                        margin: EdgeInsets.symmetric(
-                                          horizontal: context.rs(6),
-                                        ),
-                                        decoration: BoxDecoration(
-                                          gradient: LinearGradient(
-                                            colors: b.colors,
-                                          ),
-                                          borderRadius: BorderRadius.circular(
-                                            18,
-                                          ),
-                                          boxShadow: [
-                                            BoxShadow(
-                                              color: b.colors.last.withValues(
-                                                alpha: 0.35,
-                                              ),
-                                              blurRadius: 16,
-                                              offset: const Offset(0, 8),
-                                            ),
-                                          ],
-                                        ),
-                                        child: ClipRRect(
-                                          borderRadius: BorderRadius.circular(
-                                            18,
-                                          ),
-                                          child: Stack(
-                                            fit: StackFit.expand,
-                                            children: [
-                                              // Network food photo;
-                                              // gradient + icon shows
-                                              // while loading / offline.
-                                              if (b.imageUrl == null)
-                                                _bannerFallback(context, b)
-                                              else
-                                                Image.network(
-                                                  b.imageUrl!,
-                                                  fit: BoxFit.cover,
-                                                  loadingBuilder:
-                                                      (ctx, child, progress) =>
-                                                          progress == null
-                                                          ? child
-                                                          : _bannerFallback(
-                                                              context,
-                                                              b,
-                                                            ),
-                                                  errorBuilder:
-                                                      (ctx, err, stack) =>
-                                                          _bannerFallback(
-                                                            context,
-                                                            b,
-                                                          ),
-                                                ),
-                                              // Bottom scrim keeps the
-                                              // copy legible over art.
-                                              DecoratedBox(
-                                                decoration: BoxDecoration(
-                                                  gradient: LinearGradient(
-                                                    begin: Alignment.topCenter,
-                                                    end: Alignment.bottomCenter,
-                                                    colors: [
-                                                      Colors.transparent,
-                                                      Colors.black.withValues(
-                                                        alpha: 0.55,
-                                                      ),
-                                                    ],
-                                                    stops: const [0.4, 1.0],
-                                                  ),
-                                                ),
-                                              ),
-                                              Padding(
-                                                padding: EdgeInsets.fromLTRB(
-                                                  context.rs(14),
-                                                  0,
-                                                  context.rs(14),
-                                                  context.rs(10),
-                                                ),
-                                                child: Column(
-                                                  mainAxisAlignment:
-                                                      MainAxisAlignment.end,
-                                                  crossAxisAlignment:
-                                                      CrossAxisAlignment.start,
-                                                  children: [
-                                                    Text(
-                                                      b.title,
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: TextStyle(
-                                                        color: Colors.white,
-                                                        fontSize: context.rs(
-                                                          15,
-                                                        ),
-                                                        fontWeight:
-                                                            FontWeight.w800,
-                                                      ),
-                                                    ),
-                                                    Text(
-                                                      b.sub,
-                                                      maxLines: 1,
-                                                      overflow:
-                                                          TextOverflow.ellipsis,
-                                                      style: TextStyle(
-                                                        color: Colors.white
-                                                            .withValues(
-                                                              alpha: 0.9,
-                                                            ),
-                                                        fontSize: context.rs(
-                                                          11,
-                                                        ),
-                                                        fontWeight:
-                                                            FontWeight.w500,
-                                                      ),
-                                                    ),
-                                                    SizedBox(
-                                                      height: context.rs(6),
-                                                    ),
-                                                    Container(
-                                                      padding:
-                                                          EdgeInsets.symmetric(
-                                                            horizontal: context
-                                                                .rs(10),
-                                                            vertical: context
-                                                                .rs(4),
-                                                          ),
-                                                      decoration: BoxDecoration(
-                                                        color: Colors.white,
-                                                        borderRadius:
-                                                            BorderRadius.circular(
-                                                              20,
-                                                            ),
-                                                      ),
-                                                      child: Text(
-                                                        b.cta,
-                                                        style: TextStyle(
-                                                          color: OxroColors
-                                                              .buttonBlue,
-                                                          fontSize: context.rs(
-                                                            10,
-                                                          ),
-                                                          fontWeight:
-                                                              FontWeight.w700,
-                                                        ),
-                                                      ),
-                                                    ),
-                                                  ],
-                                                ),
-                                              ),
-                                            ],
-                                          ),
-                                        ),
-                                      ),
+                                  pushScreen(
+                                    context,
+                                    SubCategoryScreen(
+                                      category: homeCategories[i - 1],
                                     ),
                                   );
                                 },
+                                behavior: HitTestBehavior.opaque,
+                                child: SizedBox(
+                                  width: 56,
+                                  child: Column(
+                                    mainAxisAlignment: MainAxisAlignment.start,
+                                    children: [
+                                      Icon(
+                                        icon,
+                                        size: 26,
+                                        color: OxroColors.dark,
+                                      ),
+                                      const SizedBox(height: 5),
+                                      Text(
+                                        label,
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        textAlign: TextAlign.center,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: selected
+                                              ? FontWeight.w800
+                                              : FontWeight.w500,
+                                          color: OxroColors.dark,
+                                        ),
+                                      ),
+                                      const Spacer(),
+                                      AnimatedContainer(
+                                        duration: const Duration(
+                                          milliseconds: 200,
+                                        ),
+                                        curve: Curves.easeOutCubic,
+                                        height: 3,
+                                        width: selected ? 56 : 0,
+                                        decoration: BoxDecoration(
+                                          color: OxroColors.dark,
+                                          borderRadius: BorderRadius.circular(
+                                            2,
+                                          ),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ),
                               );
                             },
                           ),
                         ),
-                        SizedBox(height: context.rs(8)),
-                        Row(
-                          mainAxisAlignment: MainAxisAlignment.center,
-                          children: List.generate(
-                            homeBanners.length,
-                            (i) => AnimatedContainer(
-                              duration: const Duration(milliseconds: 250),
-                              margin: const EdgeInsets.symmetric(
-                                horizontal: 2.5,
-                              ),
-                              width: _banner == i ? 14 : 6,
-                              height: 6,
-                              decoration: BoxDecoration(
-                                color: _banner == i
-                                    ? OxroColors.primary
-                                    : OxroColors.muted,
-                                borderRadius: BorderRadius.circular(4),
+                      ),
+                    ),
+                    SizedBox(height: context.rs(4)),
+                    // Sale carousel (auto-play).
+                    _in(
+                      0.1,
+                      Column(
+                        children: [
+                          // Food photo banners (8:3) with a bottom scrim
+                          // and title/sub/CTA overlay; gradient + icon
+                          // fallback on load failure.
+                          AspectRatio(
+                            aspectRatio: 2048 / 768,
+                            child: PageView.builder(
+                              controller: _bannerCtrl,
+                              itemCount: homeBanners.length,
+                              onPageChanged: (i) => setState(() => _banner = i),
+                              itemBuilder: (_, i) {
+                                final b = homeBanners[i];
+                                return AnimatedBuilder(
+                                  animation: _bannerCtrl,
+                                  builder: (context, _) {
+                                    double scale = 1.0;
+                                    if (_bannerCtrl.position.haveDimensions) {
+                                      final page = _bannerCtrl.page ?? 0;
+                                      scale = (1 - ((page - i).abs() * 0.08))
+                                          .clamp(0.9, 1.0);
+                                    }
+                                    return Transform.scale(
+                                      scale: scale,
+                                      child: GestureDetector(
+                                        key: ValueKey('banner_cta_$i'),
+                                        onTap: () {
+                                          final ci =
+                                              bannerCategoryIndex[i %
+                                                  bannerCategoryIndex.length];
+                                          // -1 sentinel: All-in-One
+                                          // opens the Categories tab.
+                                          if (ci < 0) {
+                                            _switchTab(1);
+                                            return;
+                                          }
+                                          pushScreen(
+                                            context,
+                                            SubCategoryScreen(
+                                              category: homeCategories[ci],
+                                            ),
+                                          );
+                                        },
+                                        behavior: HitTestBehavior.opaque,
+                                        child: Container(
+                                          margin: EdgeInsets.symmetric(
+                                            horizontal: context.rs(6),
+                                          ),
+                                          decoration: BoxDecoration(
+                                            gradient: LinearGradient(
+                                              colors: b.colors,
+                                            ),
+                                            borderRadius: BorderRadius.circular(
+                                              18,
+                                            ),
+                                            boxShadow: [
+                                              BoxShadow(
+                                                color: b.colors.last.withValues(
+                                                  alpha: 0.35,
+                                                ),
+                                                blurRadius: 16,
+                                                offset: const Offset(0, 8),
+                                              ),
+                                            ],
+                                          ),
+                                          child: ClipRRect(
+                                            borderRadius: BorderRadius.circular(
+                                              18,
+                                            ),
+                                            child: Stack(
+                                              fit: StackFit.expand,
+                                              children: [
+                                                // Network food photo;
+                                                // gradient + icon shows
+                                                // while loading / offline.
+                                                if (b.imageUrl == null)
+                                                  _bannerFallback(context, b)
+                                                else
+                                                  Image.network(
+                                                    b.imageUrl!,
+                                                    fit: BoxFit.cover,
+                                                    loadingBuilder:
+                                                        (
+                                                          ctx,
+                                                          child,
+                                                          progress,
+                                                        ) => progress == null
+                                                        ? child
+                                                        : _bannerFallback(
+                                                            context,
+                                                            b,
+                                                          ),
+                                                    errorBuilder:
+                                                        (ctx, err, stack) =>
+                                                            _bannerFallback(
+                                                              context,
+                                                              b,
+                                                            ),
+                                                  ),
+                                                // Bottom scrim keeps the
+                                                // copy legible over art.
+                                                DecoratedBox(
+                                                  decoration: BoxDecoration(
+                                                    gradient: LinearGradient(
+                                                      begin:
+                                                          Alignment.topCenter,
+                                                      end: Alignment
+                                                          .bottomCenter,
+                                                      colors: [
+                                                        Colors.transparent,
+                                                        Colors.black.withValues(
+                                                          alpha: 0.55,
+                                                        ),
+                                                      ],
+                                                      stops: const [0.4, 1.0],
+                                                    ),
+                                                  ),
+                                                ),
+                                                Padding(
+                                                  padding: EdgeInsets.fromLTRB(
+                                                    context.rs(14),
+                                                    0,
+                                                    context.rs(14),
+                                                    context.rs(10),
+                                                  ),
+                                                  child: Column(
+                                                    mainAxisAlignment:
+                                                        MainAxisAlignment.end,
+                                                    crossAxisAlignment:
+                                                        CrossAxisAlignment
+                                                            .start,
+                                                    children: [
+                                                      Text(
+                                                        b.title,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: TextStyle(
+                                                          color: Colors.white,
+                                                          fontSize: context.rs(
+                                                            15,
+                                                          ),
+                                                          fontWeight:
+                                                              FontWeight.w800,
+                                                        ),
+                                                      ),
+                                                      Text(
+                                                        b.sub,
+                                                        maxLines: 1,
+                                                        overflow: TextOverflow
+                                                            .ellipsis,
+                                                        style: TextStyle(
+                                                          color: Colors.white
+                                                              .withValues(
+                                                                alpha: 0.9,
+                                                              ),
+                                                          fontSize: context.rs(
+                                                            11,
+                                                          ),
+                                                          fontWeight:
+                                                              FontWeight.w500,
+                                                        ),
+                                                      ),
+                                                      SizedBox(
+                                                        height: context.rs(6),
+                                                      ),
+                                                      Container(
+                                                        padding:
+                                                            EdgeInsets.symmetric(
+                                                              horizontal:
+                                                                  context.rs(
+                                                                    10,
+                                                                  ),
+                                                              vertical: context
+                                                                  .rs(4),
+                                                            ),
+                                                        decoration: BoxDecoration(
+                                                          color: Colors.white,
+                                                          borderRadius:
+                                                              BorderRadius.circular(
+                                                                20,
+                                                              ),
+                                                        ),
+                                                        child: Text(
+                                                          b.cta,
+                                                          style: TextStyle(
+                                                            color: OxroColors
+                                                                .buttonBlue,
+                                                            fontSize: context
+                                                                .rs(10),
+                                                            fontWeight:
+                                                                FontWeight.w700,
+                                                          ),
+                                                        ),
+                                                      ),
+                                                    ],
+                                                  ),
+                                                ),
+                                              ],
+                                            ),
+                                          ),
+                                        ),
+                                      ),
+                                    );
+                                  },
+                                );
+                              },
+                            ),
+                          ),
+                          SizedBox(height: context.rs(8)),
+                          Row(
+                            mainAxisAlignment: MainAxisAlignment.center,
+                            children: List.generate(
+                              homeBanners.length,
+                              (i) => AnimatedContainer(
+                                duration: const Duration(milliseconds: 250),
+                                margin: const EdgeInsets.symmetric(
+                                  horizontal: 2.5,
+                                ),
+                                width: _banner == i ? 14 : 6,
+                                height: 6,
+                                decoration: BoxDecoration(
+                                  color: _banner == i
+                                      ? OxroColors.primary
+                                      : OxroColors.muted,
+                                  borderRadius: BorderRadius.circular(4),
+                                ),
                               ),
                             ),
                           ),
-                        ),
-                        SizedBox(height: context.rs(10)),
-                        // Blinkit-style mini promo cards (food).
-                        Padding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: context.rs(6),
-                          ),
-                          child: Row(
-                            children: [
-                              _miniPromo(
-                                context,
-                                key: 'mini_new',
-                                title: 'New',
-                                sub: 'Fresh off the grill',
-                                icon: Icons.new_releases_outlined,
-                                colors: const [
-                                  Color(0xFFFF6A00),
-                                  Color(0xFFFFB25E),
-                                ],
-                                onTap: () => _switchTab(1),
-                              ),
-                              SizedBox(width: context.rs(8)),
-                              _miniPromo(
-                                context,
-                                key: 'mini_brands',
-                                title: 'Top Kitchens',
-                                sub: 'Paradise • A2B',
-                                icon: Icons.verified_outlined,
-                                colors: const [
-                                  Color(0xFF082B66),
-                                  Color(0xFF27A9E1),
-                                ],
-                                onTap: () => pushScreen(
-                                  context,
-                                  ProductListingScreen(
-                                    title: 'Top Kitchens',
-                                    leafs: const [
-                                      'Hyderabadi Chicken Biryani',
-                                      'Masala Dosa',
-                                      'Farmhouse Pizza',
-                                      'Butter Chicken',
-                                    ],
-                                    icon: Icons.verified_outlined,
-                                  ),
-                                ),
-                              ),
-                              SizedBox(width: context.rs(8)),
-                              _miniPromo(
-                                context,
-                                key: 'mini_under999',
-                                title: 'Under ₹199',
-                                sub: 'Value bites',
-                                icon: Icons.local_offer_outlined,
-                                colors: const [
-                                  Color(0xFF16A34A),
-                                  Color(0xFF4ADE80),
-                                ],
-                                onTap: () => pushScreen(
-                                  context,
-                                  ProductListingScreen(
-                                    title: "Today's Offers",
-                                    leafs: const [
-                                      'Chicken Biryani',
-                                      'Masala Dosa',
-                                      'Farmhouse Pizza',
-                                      'Butter Chicken',
-                                    ],
-                                    icon: Icons.local_offer_outlined,
-                                  ),
-                                ),
-                              ),
-                            ],
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: context.rs(14)),
-                  // Best Sellers rail (Blinkit pattern, no countdown).
-                  _in(
-                    0.5,
-                    Container(
-                      color: OxroColors.lightGrey,
-                      padding: EdgeInsets.symmetric(vertical: context.rs(14)),
-                      child: Column(
-                        children: [
+                          SizedBox(height: context.rs(10)),
+                          // Blinkit-style mini promo cards (food).
                           Padding(
                             padding: EdgeInsets.symmetric(
-                              horizontal: context.padX,
+                              horizontal: context.rs(6),
                             ),
                             child: Row(
                               children: [
-                                Flexible(
-                                  child: Text(
-                                    'Best Sellers',
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: TextStyle(
-                                      fontSize: context.font(16),
-                                      fontWeight: FontWeight.w800,
+                                _miniPromo(
+                                  context,
+                                  key: 'mini_new',
+                                  title: 'New',
+                                  sub: 'Fresh off the grill',
+                                  icon: Icons.new_releases_outlined,
+                                  colors: const [
+                                    Color(0xFFFF6A00),
+                                    Color(0xFFFFB25E),
+                                  ],
+                                  onTap: () => _switchTab(1),
+                                ),
+                                SizedBox(width: context.rs(8)),
+                                _miniPromo(
+                                  context,
+                                  key: 'mini_brands',
+                                  title: 'Top Kitchens',
+                                  sub: 'Paradise • A2B',
+                                  icon: Icons.verified_outlined,
+                                  colors: const [
+                                    Color(0xFF082B66),
+                                    Color(0xFF27A9E1),
+                                  ],
+                                  onTap: () => pushScreen(
+                                    context,
+                                    ProductListingScreen(
+                                      title: 'Top Kitchens',
+                                      leafs: const [
+                                        'Hyderabadi Chicken Biryani',
+                                        'Masala Dosa',
+                                        'Farmhouse Pizza',
+                                        'Butter Chicken',
+                                      ],
+                                      icon: Icons.verified_outlined,
                                     ),
                                   ),
                                 ),
-                                const SizedBox(width: 8),
-                                Container(
-                                  padding: const EdgeInsets.symmetric(
-                                    horizontal: 8,
-                                    vertical: 4,
-                                  ),
-                                  decoration: BoxDecoration(
-                                    color: OxroColors.green.withValues(
-                                      alpha: 0.12,
-                                    ),
-                                    borderRadius: BorderRadius.circular(8),
-                                  ),
-                                  child: const Text(
-                                    'TOP RATED',
-                                    style: TextStyle(
-                                      fontSize: 10,
-                                      fontWeight: FontWeight.w800,
-                                      color: OxroColors.green,
-                                    ),
-                                  ),
-                                ),
-                                const Spacer(),
-                                GestureDetector(
+                                SizedBox(width: context.rs(8)),
+                                _miniPromo(
+                                  context,
+                                  key: 'mini_under999',
+                                  title: 'Under ₹199',
+                                  sub: 'Value bites',
+                                  icon: Icons.local_offer_outlined,
+                                  colors: const [
+                                    Color(0xFF16A34A),
+                                    Color(0xFF4ADE80),
+                                  ],
                                   onTap: () => pushScreen(
                                     context,
                                     ProductListingScreen(
@@ -1635,388 +1592,460 @@ class _HomeScreenState extends State<HomeScreen>
                                       icon: Icons.local_offer_outlined,
                                     ),
                                   ),
-                                  child: const Text(
-                                    'See All >',
-                                    maxLines: 1,
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: OxroColors.blue,
-                                    ),
-                                  ),
                                 ),
                               ],
-                            ),
-                          ),
-                          SizedBox(height: context.rs(12)),
-                          SizedBox(
-                            height: context.rs(260),
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: context.padX,
-                              ),
-                              itemCount: 3,
-                              separatorBuilder: (context, _) =>
-                                  SizedBox(width: context.rs(12)),
-                              itemBuilder: (_, i) =>
-                                  _dealCard(homeDeals[i], hero: false),
-                            ),
-                          ),
-                          SizedBox(height: context.rs(14)),
-                          Padding(
-                            padding: EdgeInsets.symmetric(
-                              horizontal: context.padX,
-                            ),
-                            child: Row(
-                              children: [
-                                Text(
-                                  'New Arrivals',
-                                  style: TextStyle(
-                                    fontSize: context.font(15),
-                                    fontWeight: FontWeight.w800,
-                                    color: OxroColors.dark,
-                                  ),
-                                ),
-                                const Spacer(),
-                                GestureDetector(
-                                  key: const ValueKey('new_arrivals_see_all'),
-                                  onTap: () => _soon('New arrivals'),
-                                  child: const Text(
-                                    'See All >',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      fontWeight: FontWeight.w700,
-                                      color: OxroColors.blue,
-                                    ),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                          SizedBox(height: context.rs(10)),
-                          SizedBox(
-                            height: context.rs(260),
-                            child: ListView.separated(
-                              scrollDirection: Axis.horizontal,
-                              padding: EdgeInsets.symmetric(
-                                horizontal: context.padX,
-                              ),
-                              itemCount: 3,
-                              separatorBuilder: (context, _) =>
-                                  SizedBox(width: context.rs(12)),
-                              itemBuilder: (_, i) =>
-                                  _dealCard(homeDeals[3 + i], hero: false),
                             ),
                           ),
                         ],
                       ),
                     ),
-                  ),
-                  SizedBox(height: context.rs(16)),
-                  // Brand strip.
-                  _in(
-                    0.7,
-                    Padding(
-                      padding: EdgeInsets.symmetric(horizontal: context.padX),
-                      child: Container(
-                        width: double.infinity,
-                        padding: EdgeInsets.all(context.rs(14)),
-                        decoration: BoxDecoration(
-                          color: OxroColors.dark,
-                          borderRadius: BorderRadius.circular(16),
-                        ),
-                        child: Row(
+                    SizedBox(height: context.rs(14)),
+                    // Best Sellers rail (Blinkit pattern, no countdown).
+                    _in(
+                      0.5,
+                      Container(
+                        color: OxroColors.lightGrey,
+                        padding: EdgeInsets.symmetric(vertical: context.rs(14)),
+                        child: Column(
                           children: [
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: context.padX,
+                              ),
+                              child: Row(
                                 children: [
-                                  Text(
-                                    '100% Fresh Ingredients',
-                                    style: TextStyle(
-                                      fontSize: context.font(15),
-                                      fontWeight: FontWeight.w800,
-                                      color: Colors.white,
+                                  Flexible(
+                                    child: Text(
+                                      'Best Sellers',
+                                      maxLines: 1,
+                                      overflow: TextOverflow.ellipsis,
+                                      style: TextStyle(
+                                        fontSize: context.font(16),
+                                        fontWeight: FontWeight.w800,
+                                      ),
                                     ),
                                   ),
-                                  const SizedBox(height: 4),
-                                  const Text(
-                                    'Paradise • A2B • Domino’s • KFC',
-                                    style: TextStyle(
-                                      fontSize: 12,
-                                      color: Colors.white70,
+                                  const SizedBox(width: 8),
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(
+                                      horizontal: 8,
+                                      vertical: 4,
+                                    ),
+                                    decoration: BoxDecoration(
+                                      color: OxroColors.green.withValues(
+                                        alpha: 0.12,
+                                      ),
+                                      borderRadius: BorderRadius.circular(8),
+                                    ),
+                                    child: const Text(
+                                      'TOP RATED',
+                                      style: TextStyle(
+                                        fontSize: 10,
+                                        fontWeight: FontWeight.w800,
+                                        color: OxroColors.green,
+                                      ),
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  GestureDetector(
+                                    onTap: () => pushScreen(
+                                      context,
+                                      ProductListingScreen(
+                                        title: "Today's Offers",
+                                        leafs: const [
+                                          'Chicken Biryani',
+                                          'Masala Dosa',
+                                          'Farmhouse Pizza',
+                                          'Butter Chicken',
+                                        ],
+                                        icon: Icons.local_offer_outlined,
+                                      ),
+                                    ),
+                                    child: const Text(
+                                      'See All >',
+                                      maxLines: 1,
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: OxroColors.blue,
+                                      ),
                                     ),
                                   ),
                                 ],
                               ),
                             ),
-                            const Icon(
-                              Icons.verified_outlined,
-                              size: 36,
-                              color: Colors.white,
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 24),
-                ],
-              ),
-            ),
-            // Recently Viewed rail (Blinkit Order-Again feel).
-            SliverToBoxAdapter(
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Padding(
-                    padding: EdgeInsets.symmetric(horizontal: context.padX),
-                    child: Row(
-                      children: [
-                        Text(
-                          'Recently Viewed',
-                          style: TextStyle(
-                            fontSize: context.font(15),
-                            fontWeight: FontWeight.w800,
-                            color: OxroColors.dark,
-                          ),
-                        ),
-                        const Spacer(),
-                        GestureDetector(
-                          key: const ValueKey('recent_see_all'),
-                          onTap: () => _soon('Recently viewed'),
-                          child: const Text(
-                            'See All >',
-                            style: TextStyle(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w700,
-                              color: OxroColors.blue,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                  SizedBox(height: context.rs(10)),
-                  SizedBox(
-                    height: context.rs(120),
-                    child: ListView.separated(
-                      key: const ValueKey('recent_rail'),
-                      scrollDirection: Axis.horizontal,
-                      padding: EdgeInsets.symmetric(horizontal: context.padX),
-                      itemCount: homeDeals.length > 4 ? 4 : homeDeals.length,
-                      separatorBuilder: (context, _) =>
-                          SizedBox(width: context.rs(12)),
-                      // No AddButton/Hero here: avoids duplicate
-                      // keys + hero tags with the rails above.
-                      itemBuilder: (_, i) =>
-                          _recentThumb(context, homeDeals[i]),
-                    ),
-                  ),
-                  SizedBox(height: context.rs(16)),
-                ],
-              ),
-            ),
-            // Static mid-scroll banner before the feed.
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.fromLTRB(
-                  context.padX,
-                  0,
-                  context.padX,
-                  context.rs(14),
-                ),
-                child: _inlineAdCard(context, slot: 'top', adIndex: 0),
-              ),
-            ),
-            // Today's Offers — infinite product feed.
-            // Scroll pannu panna products show agum.
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.symmetric(horizontal: context.padX),
-                child: Row(
-                  children: [
-                    Text(
-                      "Today's Offers",
-                      style: TextStyle(
-                        fontSize: context.font(16),
-                        fontWeight: FontWeight.w800,
-                        color: OxroColors.charcoal,
-                      ),
-                    ),
-                    const SizedBox(width: 8),
-                    AnimatedContainer(
-                      key: const ValueKey('offers_live'),
-                      duration: const Duration(milliseconds: 500),
-                      curve: Curves.easeInOut,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: 8,
-                        vertical: 4,
-                      ),
-                      decoration: BoxDecoration(
-                        gradient: const LinearGradient(
-                          colors: [Color(0xFF16A34A), Color(0xFF4ADE80)],
-                        ),
-                        borderRadius: BorderRadius.circular(8),
-                        boxShadow: [
-                          BoxShadow(
-                            color: const Color(
-                              0xFF16A34A,
-                            ).withValues(alpha: _liveBlink ? 0.45 : 0.18),
-                            blurRadius: _liveBlink ? 12 : 6,
-                            offset: const Offset(0, 2),
-                          ),
-                        ],
-                      ),
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          AnimatedOpacity(
-                            duration: const Duration(milliseconds: 500),
-                            opacity: _liveBlink ? 1.0 : 0.25,
-                            child: Container(
-                              key: const ValueKey('offers_live_dot'),
-                              width: 8,
-                              height: 8,
-                              decoration: const BoxDecoration(
-                                color: Colors.white,
-                                shape: BoxShape.circle,
+                            SizedBox(height: context.rs(12)),
+                            SizedBox(
+                              height: context.rs(260),
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: context.padX,
+                                ),
+                                itemCount: 3,
+                                separatorBuilder: (context, _) =>
+                                    SizedBox(width: context.rs(12)),
+                                itemBuilder: (_, i) =>
+                                    _dealCard(homeDeals[i], hero: false),
                               ),
                             ),
-                          ),
-                          const SizedBox(width: 5),
-                          const Text(
-                            'LIVE',
-                            style: TextStyle(
-                              fontSize: 11,
-                              fontWeight: FontWeight.w800,
-                              color: Colors.white,
+                            SizedBox(height: context.rs(14)),
+                            Padding(
+                              padding: EdgeInsets.symmetric(
+                                horizontal: context.padX,
+                              ),
+                              child: Row(
+                                children: [
+                                  Text(
+                                    'New Arrivals',
+                                    style: TextStyle(
+                                      fontSize: context.font(15),
+                                      fontWeight: FontWeight.w800,
+                                      color: OxroColors.dark,
+                                    ),
+                                  ),
+                                  const Spacer(),
+                                  GestureDetector(
+                                    key: const ValueKey('new_arrivals_see_all'),
+                                    onTap: () => _soon('New arrivals'),
+                                    child: const Text(
+                                      'See All >',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        fontWeight: FontWeight.w700,
+                                        color: OxroColors.blue,
+                                      ),
+                                    ),
+                                  ),
+                                ],
+                              ),
                             ),
-                          ),
-                        ],
-                      ),
-                    ),
-                    const Spacer(),
-                    GestureDetector(
-                      onTap: () => pushScreen(
-                        context,
-                        ProductListingScreen(
-                          title: "Today's Offers",
-                          leafs: const [
-                            'Chicken Biryani',
-                            'Masala Dosa',
-                            'Farmhouse Pizza',
-                            'Butter Chicken',
+                            SizedBox(height: context.rs(10)),
+                            SizedBox(
+                              height: context.rs(260),
+                              child: ListView.separated(
+                                scrollDirection: Axis.horizontal,
+                                padding: EdgeInsets.symmetric(
+                                  horizontal: context.padX,
+                                ),
+                                itemCount: 3,
+                                separatorBuilder: (context, _) =>
+                                    SizedBox(width: context.rs(12)),
+                                itemBuilder: (_, i) =>
+                                    _dealCard(homeDeals[3 + i], hero: false),
+                              ),
+                            ),
                           ],
-                          icon: Icons.local_offer_outlined,
-                        ),
-                      ),
-                      child: const Text(
-                        'See All >',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: OxroColors.royalBlue,
                         ),
                       ),
                     ),
+                    SizedBox(height: context.rs(16)),
+                    // Brand strip.
+                    _in(
+                      0.7,
+                      Padding(
+                        padding: EdgeInsets.symmetric(horizontal: context.padX),
+                        child: Container(
+                          width: double.infinity,
+                          padding: EdgeInsets.all(context.rs(14)),
+                          decoration: BoxDecoration(
+                            color: OxroColors.dark,
+                            borderRadius: BorderRadius.circular(16),
+                          ),
+                          child: Row(
+                            children: [
+                              Expanded(
+                                child: Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    Text(
+                                      '100% Fresh Ingredients',
+                                      style: TextStyle(
+                                        fontSize: context.font(15),
+                                        fontWeight: FontWeight.w800,
+                                        color: Colors.white,
+                                      ),
+                                    ),
+                                    const SizedBox(height: 4),
+                                    const Text(
+                                      'Paradise • A2B • Domino’s • KFC',
+                                      style: TextStyle(
+                                        fontSize: 12,
+                                        color: Colors.white70,
+                                      ),
+                                    ),
+                                  ],
+                                ),
+                              ),
+                              const Icon(
+                                Icons.verified_outlined,
+                                size: 36,
+                                color: Colors.white,
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                    const SizedBox(height: 24),
                   ],
                 ),
               ),
-            ),
-            SliverToBoxAdapter(child: SizedBox(height: context.rs(12))),
-            ...(_feedFirst && _feed.isEmpty
-                ? [
-                    SliverPadding(
+              // Recently Viewed rail (Blinkit Order-Again feel).
+              SliverToBoxAdapter(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Padding(
                       padding: EdgeInsets.symmetric(horizontal: context.padX),
-                      sliver: SliverGrid(
-                        gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: context.isTablet ? 3 : 2,
-                          mainAxisSpacing: 8,
-                          crossAxisSpacing: 12,
-                          childAspectRatio: 0.58,
-                        ),
-                        delegate: SliverChildBuilderDelegate(
-                          (context, _) => const _FeedSkeleton(),
-                          childCount: 6,
-                        ),
+                      child: Row(
+                        children: [
+                          Text(
+                            'Recently Viewed',
+                            style: TextStyle(
+                              fontSize: context.font(15),
+                              fontWeight: FontWeight.w800,
+                              color: OxroColors.dark,
+                            ),
+                          ),
+                          const Spacer(),
+                          GestureDetector(
+                            key: const ValueKey('recent_see_all'),
+                            onTap: () => _soon('Recently viewed'),
+                            child: const Text(
+                              'See All >',
+                              style: TextStyle(
+                                fontSize: 12,
+                                fontWeight: FontWeight.w700,
+                                color: OxroColors.blue,
+                              ),
+                            ),
+                          ),
+                        ],
                       ),
                     ),
-                  ]
-                : () {
-                    // Chunked feed: every 10 products → full-width ad.
-                    final chunks = (_feed.length / ProductRepo.pageSize).ceil();
-                    return [
-                      for (var c = 0; c < chunks; c++) ...[
-                        SliverPadding(
-                          padding: EdgeInsets.symmetric(
-                            horizontal: context.padX,
-                          ),
-                          sliver: SliverGrid(
-                            gridDelegate:
-                                SliverGridDelegateWithFixedCrossAxisCount(
-                                  crossAxisCount: context.isTablet ? 3 : 2,
-                                  mainAxisSpacing: 8,
-                                  crossAxisSpacing: 12,
-                                  childAspectRatio: 0.58,
-                                ),
-                            delegate: SliverChildBuilderDelegate(
-                              (ctx, i) {
-                                final idx = c * ProductRepo.pageSize + i;
-                                return _dealCard(_feed[idx], feedKey: true);
-                              },
-                              childCount: (c == chunks - 1)
-                                  ? _feed.length - c * ProductRepo.pageSize
-                                  : ProductRepo.pageSize,
-                            ),
-                          ),
-                        ),
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: EdgeInsets.fromLTRB(
-                              context.padX,
-                              context.rs(12),
-                              context.padX,
-                              0,
-                            ),
-                            child: _inlineAdCard(
-                              context,
-                              slot: '$c',
-                              adIndex: (c + 1) % homeInlineAds.length,
-                            ),
-                          ),
-                        ),
-                      ],
-                    ];
-                  }()),
-            SliverToBoxAdapter(
-              child: Padding(
-                padding: EdgeInsets.symmetric(vertical: context.rs(18)),
-                child: Center(
-                  child: _feedMore
-                      ? const SizedBox(
-                          width: 26,
-                          height: 26,
-                          child: CircularProgressIndicator(
-                            strokeWidth: 3,
-                            color: OxroColors.buttonBlue,
-                          ),
-                        )
-                      : _feed.length >= ProductRepo.totalPerLeaf
-                      ? const Text(
-                          "You've seen it all 🎉",
-                          style: TextStyle(
-                            fontSize: 12,
-                            color: OxroColors.muted,
-                            fontWeight: FontWeight.w600,
-                          ),
-                        )
-                      : const SizedBox.shrink(),
+                    SizedBox(height: context.rs(10)),
+                    SizedBox(
+                      height: context.rs(120),
+                      child: ListView.separated(
+                        key: const ValueKey('recent_rail'),
+                        scrollDirection: Axis.horizontal,
+                        padding: EdgeInsets.symmetric(horizontal: context.padX),
+                        itemCount: homeDeals.length > 4 ? 4 : homeDeals.length,
+                        separatorBuilder: (context, _) =>
+                            SizedBox(width: context.rs(12)),
+                        // No AddButton/Hero here: avoids duplicate
+                        // keys + hero tags with the rails above.
+                        itemBuilder: (_, i) =>
+                            _recentThumb(context, homeDeals[i]),
+                      ),
+                    ),
+                    SizedBox(height: context.rs(16)),
+                  ],
                 ),
               ),
-            ),
-          ],
+              // Static mid-scroll banner before the feed.
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.fromLTRB(
+                    context.padX,
+                    0,
+                    context.padX,
+                    context.rs(14),
+                  ),
+                  child: _inlineAdCard(context, slot: 'top', adIndex: 0),
+                ),
+              ),
+              // Today's Offers — infinite product feed.
+              // Scroll pannu panna products show agum.
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(horizontal: context.padX),
+                  child: Row(
+                    children: [
+                      Text(
+                        "Today's Offers",
+                        style: TextStyle(
+                          fontSize: context.font(16),
+                          fontWeight: FontWeight.w800,
+                          color: OxroColors.charcoal,
+                        ),
+                      ),
+                      const SizedBox(width: 8),
+                      AnimatedContainer(
+                        key: const ValueKey('offers_live'),
+                        duration: const Duration(milliseconds: 500),
+                        curve: Curves.easeInOut,
+                        padding: const EdgeInsets.symmetric(
+                          horizontal: 8,
+                          vertical: 4,
+                        ),
+                        decoration: BoxDecoration(
+                          gradient: const LinearGradient(
+                            colors: [Color(0xFF16A34A), Color(0xFF4ADE80)],
+                          ),
+                          borderRadius: BorderRadius.circular(8),
+                          boxShadow: [
+                            BoxShadow(
+                              color: const Color(
+                                0xFF16A34A,
+                              ).withValues(alpha: _liveBlink ? 0.45 : 0.18),
+                              blurRadius: _liveBlink ? 12 : 6,
+                              offset: const Offset(0, 2),
+                            ),
+                          ],
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            AnimatedOpacity(
+                              duration: const Duration(milliseconds: 500),
+                              opacity: _liveBlink ? 1.0 : 0.25,
+                              child: Container(
+                                key: const ValueKey('offers_live_dot'),
+                                width: 8,
+                                height: 8,
+                                decoration: const BoxDecoration(
+                                  color: Colors.white,
+                                  shape: BoxShape.circle,
+                                ),
+                              ),
+                            ),
+                            const SizedBox(width: 5),
+                            const Text(
+                              'LIVE',
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w800,
+                                color: Colors.white,
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                      const Spacer(),
+                      GestureDetector(
+                        onTap: () => pushScreen(
+                          context,
+                          ProductListingScreen(
+                            title: "Today's Offers",
+                            leafs: const [
+                              'Chicken Biryani',
+                              'Masala Dosa',
+                              'Farmhouse Pizza',
+                              'Butter Chicken',
+                            ],
+                            icon: Icons.local_offer_outlined,
+                          ),
+                        ),
+                        child: const Text(
+                          'See All >',
+                          style: TextStyle(
+                            fontSize: 12,
+                            fontWeight: FontWeight.w700,
+                            color: OxroColors.royalBlue,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              SliverToBoxAdapter(child: SizedBox(height: context.rs(12))),
+              ...(_feedFirst && _feed.isEmpty
+                  ? [
+                      SliverPadding(
+                        padding: EdgeInsets.symmetric(horizontal: context.padX),
+                        sliver: SliverGrid(
+                          gridDelegate:
+                              SliverGridDelegateWithFixedCrossAxisCount(
+                                crossAxisCount: context.isTablet ? 3 : 2,
+                                mainAxisSpacing: 8,
+                                crossAxisSpacing: 12,
+                                childAspectRatio: 0.58,
+                              ),
+                          delegate: SliverChildBuilderDelegate(
+                            (context, _) => const _FeedSkeleton(),
+                            childCount: 6,
+                          ),
+                        ),
+                      ),
+                    ]
+                  : () {
+                      // Chunked feed: every 10 products → full-width ad.
+                      final chunks = (_feed.length / ProductRepo.pageSize)
+                          .ceil();
+                      return [
+                        for (var c = 0; c < chunks; c++) ...[
+                          SliverPadding(
+                            padding: EdgeInsets.symmetric(
+                              horizontal: context.padX,
+                            ),
+                            sliver: SliverGrid(
+                              gridDelegate:
+                                  SliverGridDelegateWithFixedCrossAxisCount(
+                                    crossAxisCount: context.isTablet ? 3 : 2,
+                                    mainAxisSpacing: 8,
+                                    crossAxisSpacing: 12,
+                                    childAspectRatio: 0.58,
+                                  ),
+                              delegate: SliverChildBuilderDelegate(
+                                (ctx, i) {
+                                  final idx = c * ProductRepo.pageSize + i;
+                                  return _dealCard(_feed[idx], feedKey: true);
+                                },
+                                childCount: (c == chunks - 1)
+                                    ? _feed.length - c * ProductRepo.pageSize
+                                    : ProductRepo.pageSize,
+                              ),
+                            ),
+                          ),
+                          SliverToBoxAdapter(
+                            child: Padding(
+                              padding: EdgeInsets.fromLTRB(
+                                context.padX,
+                                context.rs(12),
+                                context.padX,
+                                0,
+                              ),
+                              child: _inlineAdCard(
+                                context,
+                                slot: '$c',
+                                adIndex: (c + 1) % homeInlineAds.length,
+                              ),
+                            ),
+                          ),
+                        ],
+                      ];
+                    }()),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: EdgeInsets.symmetric(vertical: context.rs(18)),
+                  child: Center(
+                    child: _feedMore
+                        ? const SizedBox(
+                            width: 26,
+                            height: 26,
+                            child: CircularProgressIndicator(
+                              strokeWidth: 3,
+                              color: OxroColors.buttonBlue,
+                            ),
+                          )
+                        : _feed.length >= ProductRepo.totalPerLeaf
+                        ? const Text(
+                            "You've seen it all 🎉",
+                            style: TextStyle(
+                              fontSize: 12,
+                              color: OxroColors.muted,
+                              fontWeight: FontWeight.w600,
+                            ),
+                          )
+                        : const SizedBox.shrink(),
+                  ),
+                ),
+              ),
+            ],
+          ),
         ),
       ],
     );
