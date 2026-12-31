@@ -1715,7 +1715,7 @@ class _CheckoutScreenState extends State<CheckoutScreen>
                 Expanded(
                   child: _tipChip(
                     key: ValueKey('tip_${presets[i]}'),
-                    label: 'Rs ${presets[i]}',
+                    label: '₹${presets[i]}',
                     selected: pay.tip == presets[i],
                     onTap: () {
                       HapticFeedback.selectionClick();
